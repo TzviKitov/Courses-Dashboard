@@ -331,21 +331,21 @@ export function fitLines(
  * Rules (agreed with the product owner): the text is always centred, always on a
  * transparent dark box, never over a head, and never smaller than a readable size.
  */
-export async function drawHeadline(
+async function renderHeadline(
   bannerBytes: Uint8Array,
   text: HeadlineText,
   zones: { logoCount: number; hasDetailsLine: boolean; composition?: string },
   people: Rect[] = []
-): Promise<Uint8Array> {
+): Promise<{ bytes: Uint8Array; clean: boolean }> {
   const canvasMod = await loadCanvas();
   const title = text.title.trim();
-  if (!title || !canvasMod) return bannerBytes;
+  if (!title || !canvasMod) return { bytes: bannerBytes, clean: true };
   const subtitle = text.subtitle && text.subtitle.trim() !== title ? text.subtitle.trim() : "";
 
   const meta = await sharp(Buffer.from(bannerBytes)).metadata();
   const W = meta.width;
   const H = meta.height;
-  if (!W || !H) return bannerBytes;
+  if (!W || !H) return { bytes: bannerBytes, clean: true };
 
   const { createCanvas } = canvasMod;
   const font = await ensureBannerFont(text.fontId);
@@ -412,6 +412,7 @@ export async function drawHeadline(
   // subtitle is dropped only as a last resort, so the headline never lands on a face.
   let best: { layout: ReturnType<typeof layoutAt>; placement: Placement } | null = null;
   let topThird = false;
+  let droppedSubtitle = false;
   {
     const yTop = Math.round((H * zonesPct.topPct) / 100) + Math.round(H * 0.02);
     const { heads: headAreas, bodies: bodyAreas } = splitPeople(padded);
@@ -479,7 +480,10 @@ export async function drawHeadline(
             },
           };
           topThird = true;
-          if (!withSubtitle) console.warn("Subtitle dropped: no room above the people");
+          if (!withSubtitle) {
+            droppedSubtitle = true;
+            console.warn("Subtitle dropped: no room above the people");
+          }
           break search;
         }
       }
@@ -560,29 +564,51 @@ export async function drawHeadline(
   ];
 
   const out = await sharp(Buffer.from(bannerBytes)).composite(overlays).png().toBuffer();
-  return new Uint8Array(out);
+  // Clean = no head covered, the subtitle kept, and at most a small part over bodies.
+  const clean = placement.overlap === 0 && !droppedSubtitle && placement.bodyOverlap <= 0.3;
+  return { bytes: new Uint8Array(out), clean };
+}
+
+export async function drawHeadline(
+  bannerBytes: Uint8Array,
+  text: HeadlineText,
+  zones: { logoCount: number; hasDetailsLine: boolean; composition?: string },
+  people: Rect[] = []
+): Promise<Uint8Array> {
+  return (await renderHeadline(bannerBytes, text, zones, people)).bytes;
 }
 
 /**
- * drawHeadline that never fails the banner: if the placement logic throws, it is retried
- * once without the people boxes, and if that also fails the scene is returned as it is
- * (the logos and the details line are still added by the caller).
+ * Draws the headline and says whether it landed cleanly (no head covered, subtitle kept).
+ * It never fails the banner: if the placement logic throws, it is retried once without the
+ * people boxes, and if that also fails the scene is returned as it is (the logos and the
+ * details line are still added by the caller). `clean` lets the caller ask for a new scene
+ * when the picture left no good place for the text.
  */
+export async function drawHeadlineReport(
+  bannerBytes: Uint8Array,
+  text: HeadlineText,
+  zones: { logoCount: number; hasDetailsLine: boolean; composition?: string },
+  people: Rect[] = []
+): Promise<{ bytes: Uint8Array; clean: boolean }> {
+  try {
+    return await renderHeadline(bannerBytes, text, zones, people);
+  } catch (error) {
+    console.warn("Headline drawing failed, retrying without people boxes:", error);
+  }
+  try {
+    return await renderHeadline(bannerBytes, text, zones, []);
+  } catch (error) {
+    console.error("Headline drawing failed, keeping the scene without it:", error);
+    return { bytes: bannerBytes, clean: true };
+  }
+}
+
 export async function drawHeadlineSafe(
   bannerBytes: Uint8Array,
   text: HeadlineText,
   zones: { logoCount: number; hasDetailsLine: boolean; composition?: string },
   people: Rect[] = []
 ): Promise<Uint8Array> {
-  try {
-    return await drawHeadline(bannerBytes, text, zones, people);
-  } catch (error) {
-    console.warn("Headline drawing failed, retrying without people boxes:", error);
-  }
-  try {
-    return await drawHeadline(bannerBytes, text, zones, []);
-  } catch (error) {
-    console.error("Headline drawing failed, keeping the scene without it:", error);
-    return bannerBytes;
-  }
+  return (await drawHeadlineReport(bannerBytes, text, zones, people)).bytes;
 }

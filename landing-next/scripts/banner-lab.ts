@@ -12,7 +12,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { GoogleGenAI } from "@google/genai";
 import { buildArtDirection, buildBannerScenePrompt } from "../lib/banner/prompts";
-import { drawHeadline } from "../lib/banner/headline";
+import { drawHeadlineReport } from "../lib/banner/headline";
 import { detectPeople } from "../lib/banner/placement-ai";
 import { compositeLogosOntoBanner, MAX_LOGOS } from "../lib/logos/composite-banner";
 import { buildDetailsText, detailsLineAvailable, drawDetailsLine } from "../lib/logos/details-line";
@@ -100,6 +100,7 @@ async function runScenario(client: GoogleGenAI, sc: Scenario, outDir: string, re
   const prompt = buildBannerScenePrompt({ course, art, brandColorDesc: "", logoCount: sc.logos, hasDetailsLine: Boolean(detailsText) });
 
   let raw: Uint8Array | null = null;
+  let retried = false;
   if (reuseDir) {
     try {
       raw = new Uint8Array(readFileSync(join(reuseDir, "raw", `${sc.id}.png`)));
@@ -126,8 +127,35 @@ async function runScenario(client: GoogleGenAI, sc: Scenario, outDir: string, re
   if (!reuseDir) writeFileSync(join(outDir, "raw", `${sc.id}.png`), Buffer.from(raw));
   const rawMeta = await sharp(Buffer.from(raw)).metadata();
   let bytes: Uint8Array = raw;
-  const people = await detectPeople(client, bytes);
-  bytes = await drawHeadline(bytes, { title: sc.title, subtitle: sc.subtitle, fontId: process.env.LAB_FONT }, { logoCount: sc.logos, hasDetailsLine: Boolean(detailsText), composition: sc.composition }, people);
+  let people = await detectPeople(client, bytes);
+  const headlineArgs = [{ title: sc.title, subtitle: sc.subtitle, fontId: process.env.LAB_FONT }, { logoCount: sc.logos, hasDetailsLine: Boolean(detailsText), composition: sc.composition }] as const;
+  let drawn = await drawHeadlineReport(bytes, headlineArgs[0], headlineArgs[1], people);
+  // Same rule as the real route: one new scene when the text had no clean place.
+  if (!drawn.clean && !reuseDir) {
+    retried = true;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const response = await client.models.generateContent({
+          model: MODEL,
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          config: { responseModalities: ["TEXT", "IMAGE"] },
+        });
+        const second = imageFrom(response);
+        if (second) {
+          raw = second;
+          bytes = second;
+          people = await detectPeople(client, bytes);
+          drawn = await drawHeadlineReport(bytes, headlineArgs[0], headlineArgs[1], people);
+          writeFileSync(join(outDir, "raw", `${sc.id}.png`), Buffer.from(second));
+        }
+        break;
+      } catch (e) {
+        console.error(sc.id, "retry attempt", attempt, String(e).slice(0, 160));
+        await new Promise((r) => setTimeout(r, 4000 * attempt));
+      }
+    }
+  }
+  bytes = drawn.bytes;
   bytes = await drawDetailsLine(bytes, detailsText);
   if (sc.logos > 0) bytes = await compositeLogosOntoBanner(bytes, logoFiles(sc.logos), people);
   const finalMeta = await sharp(Buffer.from(bytes)).metadata();
@@ -139,6 +167,8 @@ async function runScenario(client: GoogleGenAI, sc: Scenario, outDir: string, re
     rawH: rawMeta.height,
     finalH: finalMeta.height,
     extended: (finalMeta.height ?? 0) > (rawMeta.height ?? 0),
+    clean: drawn.clean,
+    retried,
   };
 }
 

@@ -35,7 +35,7 @@ export interface ArtDirection {
 const COMPOSITION: Record<string, string> = {
   pyramid: "one continuous photograph: the main subject and every face in the lower two thirds of the frame, with the natural background (sky, trees or wall) continuing above them to the top edge in the same focus and lighting, with nothing important up there",
   hero_center: "a gently soft, atmospheric scene with shallow depth of field; the middle of the frame is calm and uncluttered, with no people and no sharp objects, because a large headline is placed there; any subject or detail stays toward the edges",
-  modular_grid: "two rows of three equal photo tiles that start well below the top of the frame, so that the whole upper part of the frame is the plain empty background wall (no tiles, no people) continuing to the top edge in the same focus and lighting",
+  modular_grid: "two rows of three equal photo tiles that all sit in the lower half of the frame, with generous plain empty background wall around them; the whole upper part of the frame down to the middle is bare wall only (no tiles, no pictures, no people) in the same focus and lighting, and the tiles never reach the top edge",
 };
 
 export function buildArtDirection(design?: GuideDesignPreferences): ArtDirection {
