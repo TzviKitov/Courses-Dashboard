@@ -23,7 +23,7 @@ import {
   buildBannerScenePrompt,
   cleanRevisionNote,
 } from "@/lib/banner/prompts";
-import { drawHeadlineSafe } from "@/lib/banner/headline";
+import { drawHeadlineReport } from "@/lib/banner/headline";
 import { drawDetailsLineSafe, compositeLogosSafe } from "@/lib/banner/safe-steps";
 import { detectPeople } from "@/lib/banner/placement-ai";
 import { detectFileKind, looksLikeSvg } from "@/lib/security/file-magic";
@@ -635,42 +635,58 @@ export async function POST(req: Request) {
             progress: 15,
           });
 
-          let bannerBytes = await generateBannerImage(
-            client,
-            course,
-            design,
-            branding,
-            inspirationBase64,
-            (attempt, maxRetries, delaySec) => {
-              send({
-                type: "retry",
-                step: "banner",
-                attempt,
-                maxRetries,
-                waitSeconds: delaySec,
-                message: `מגבלת קצב API. ממתין ${delaySec} שניות... (ניסיון ${attempt}/${maxRetries})`,
-              });
-            },
-            signal,
-            revisionNote
-          );
-
-          throwIfAborted(signal);
-
-          // Headline and subtitle drawn by us, placed on the calmest area without faces.
           const detailsText = buildDetailsText(course);
-          // A vision model finds the people; the text is placed where it covers none of them.
-          const people = await detectPeople(client, bannerBytes);
-          bannerBytes = await drawHeadlineSafe(
-            bannerBytes,
-            { title: course.title_he, subtitle: course.subtitle_he, fontId: design?.fonts?.banner_font_id },
-            {
-              logoCount: logoBuffers.length,
-              hasDetailsLine: Boolean(detailsText),
-              composition: design?.compositions?.[0],
-            },
-            people
-          );
+          const headlineText = {
+            title: course.title_he,
+            subtitle: course.subtitle_he,
+            fontId: design?.fonts?.banner_font_id,
+          };
+          const headlineZones = {
+            logoCount: logoBuffers.length,
+            hasDetailsLine: Boolean(detailsText),
+            composition: design?.compositions?.[0],
+          };
+          const onRetry = (attempt: number, maxRetries: number, delaySec: number) => {
+            send({
+              type: "retry",
+              step: "banner",
+              attempt,
+              maxRetries,
+              waitSeconds: delaySec,
+              message: `מגבלת קצב API. ממתין ${delaySec} שניות... (ניסיון ${attempt}/${maxRetries})`,
+            });
+          };
+
+          // The scene comes from the image model; the text is drawn by us on the calmest
+          // place without faces. If the picture left no clean place (e.g. a grid that fills
+          // the whole frame), ask for one new scene before settling for the best placement.
+          let bannerBytes: Uint8Array = new Uint8Array();
+          let people: Awaited<ReturnType<typeof detectPeople>> = [];
+          for (let sceneTry = 1; sceneTry <= 2; sceneTry++) {
+            const scene = await generateBannerImage(
+              client,
+              course,
+              design,
+              branding,
+              inspirationBase64,
+              onRetry,
+              signal,
+              revisionNote
+            );
+            throwIfAborted(signal);
+            // A vision model finds the people; the text is placed where it covers none of them.
+            const found = await detectPeople(client, scene);
+            const drawn = await drawHeadlineReport(scene, headlineText, headlineZones, found);
+            bannerBytes = drawn.bytes;
+            people = found;
+            if (drawn.clean || sceneTry === 2) break;
+            send({
+              type: "progress",
+              step: "banner",
+              message: "התמונה לא השאירה מקום נקי לכיתוב, יוצר גרסה נוספת...",
+              progress: 30,
+            });
+          }
 
           // Exact dates/place/sessions drawn by us (the model garbles small Hebrew + numbers).
           bannerBytes = await drawDetailsLineSafe(bannerBytes, detailsText);

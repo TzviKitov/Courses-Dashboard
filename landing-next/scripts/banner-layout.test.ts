@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import sharp from "sharp";
 import {
   drawHeadline,
+  drawHeadlineReport,
   drawHeadlineSafe,
   fitLines,
   minSubtitleSize,
@@ -126,6 +127,26 @@ describe("headline: centred, on a box, never over a head", () => {
       assert.equal(meta.width, W, composition);
       assert.equal(meta.height, H, composition);
     }
+  });
+
+  it("reports when the picture left no clean place for the text, so a new scene can be asked for", async () => {
+    const before = await scene();
+    // A grid that fills the whole frame: people from the top edge to the bottom.
+    const fullGrid = [0, 1, 2].flatMap((c) => [0, 1].map((r) => ({ x: c / 3, y: 0.14 + r * 0.43, w: 0.33, h: 0.42 })));
+    const crowded = await drawHeadlineReport(
+      new Uint8Array(before),
+      { title: "בית ספר לחיים", subtitle: "מיומנויות לחיים לבני נוער" },
+      { logoCount: 5, hasDetailsLine: true, composition: "modular_grid" },
+      fullGrid
+    );
+    assert.equal(crowded.clean, false, "a full-frame grid leaves no clean place");
+    const empty = await drawHeadlineReport(
+      new Uint8Array(before),
+      { title: "בית ספר לחיים", subtitle: "מיומנויות לחיים לבני נוער" },
+      { logoCount: 5, hasDetailsLine: true, composition: "modular_grid" },
+      [{ x: 0.1, y: 0.5, w: 0.8, h: 0.4 }]
+    );
+    assert.equal(empty.clean, true, "tiles in the lower half leave the wall for the text");
   });
 
   it("returns the scene untouched instead of throwing when the text step fails", async () => {
