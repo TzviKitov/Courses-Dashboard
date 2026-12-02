@@ -54,6 +54,7 @@ export default async function EditCoursePage({
 
   const initial: EditCourseValues = {
     title: str(course.title),
+    subtitle: str(course.subtitle),
     description: str(course.description),
     extendedDescription: str(course.extendedDescription),
     faqText: str(course.faqText),

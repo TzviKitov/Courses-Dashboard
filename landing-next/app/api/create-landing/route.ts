@@ -87,6 +87,7 @@ function normalizeStartDate(value: unknown): string | null {
 interface CourseData {
   course_details?: {
     title?: string;
+    subtitle?: string;
     description?: string;
     schedule?: {
       start_date?: string;
@@ -271,6 +272,7 @@ export async function POST(req: Request) {
 
     const courseRecord = {
       title: details.title || "",
+      subtitle: details.subtitle?.trim() || undefined,
       description: details.description || "",
       extendedDescription: landingConfig.extended_description || "",
       faqText: landingConfig.faq_text?.trim() || undefined,

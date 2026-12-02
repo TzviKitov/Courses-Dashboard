@@ -176,7 +176,8 @@ export function CourseForm() {
   ) => {
     setCourseData((prev) => {
       // Clear banner if title or description changes (affects banner content)
-      const shouldClearBanner = field === "title" || field === "description";
+      const shouldClearBanner =
+        field === "title" || field === "subtitle" || field === "description";
       const updated = {
         ...prev,
         course_details: { ...prev.course_details, [field]: value },
@@ -444,7 +445,7 @@ export function CourseForm() {
         body: JSON.stringify({
           course: {
             title_he: courseData.course_details.title,
-            subtitle_he: courseData.course_details.description.slice(0, 80),
+            subtitle_he: (courseData.course_details.subtitle ?? "").trim(),
             duration: courseData.course_details.duration,
             schedule: {
               ...courseData.course_details.schedule,
@@ -695,10 +696,34 @@ export function CourseForm() {
                 />
               </label>
 
+              {/* Flyer subtitle: separate from the description, which stays on the website */}
+              <label className="flex flex-col gap-2">
+                <span className="text-sm font-semibold text-gray-900">
+                  כותרת משנה לפלאייר
+                </span>
+                <span className="text-xs text-gray-500">
+                  משפט קצר שמופיע מתחת לכותרת בפלאייר. אפשר להשאיר ריק.
+                </span>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={courseData.course_details.subtitle ?? ""}
+                  onChange={(e) => updateCourseDetails("subtitle", e.target.value)}
+                  className={fieldClass(
+                    courseData.course_details.subtitle ?? "",
+                    "h-12 px-4 placeholder:text-gray-400"
+                  )}
+                  placeholder="למשל: מרחב בטוח בטבע"
+                />
+              </label>
+
               {/* Description */}
               <label className="flex flex-col gap-2">
                 <span className="text-sm font-semibold text-gray-900">
                   תיאור הקורס <span className="text-red-500">*</span>
+                </span>
+                <span className="text-xs text-gray-500">
+                  מופיע בדף הנחיתה באתר, לא בפלאייר.
                 </span>
                 <textarea
                   value={courseData.course_details.description}
@@ -1131,6 +1156,10 @@ export function CourseForm() {
               />
 
               <DesignGuidePanel
+                textLength={
+                  courseData.course_details.title.length +
+                  (courseData.course_details.subtitle ?? "").length
+                }
                 prefs={courseData.design_preferences}
                 sessionId={courseData.generated_assets.session_id}
                 onChange={updateDesignPreferences}

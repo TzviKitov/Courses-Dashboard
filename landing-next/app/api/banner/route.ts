@@ -15,15 +15,16 @@ import { canCreateCourses } from "@/lib/auth/admin";
 import { assertRateLimit, RateLimitError, rateLimitResponse } from "@/lib/security/rate-limit";
 import { clientIpFromRequest } from "@/lib/security/request-meta";
 import { getServerBaseUrlFromRequest } from "@/lib/server-base-url";
-import { compositeLogosOntoBanner, MAX_LOGOS } from "@/lib/logos/composite-banner";
-import { buildDetailsText, detailsLineAvailable, drawDetailsLine } from "@/lib/logos/details-line";
+import { MAX_LOGOS } from "@/lib/logos/composite-banner";
+import { buildDetailsText, detailsLineAvailable } from "@/lib/logos/details-line";
 import {
   buildArtDirection,
   buildBackgroundPrompt,
   buildBannerScenePrompt,
   cleanRevisionNote,
 } from "@/lib/banner/prompts";
-import { drawHeadline } from "@/lib/banner/headline";
+import { drawHeadlineSafe } from "@/lib/banner/headline";
+import { drawDetailsLineSafe, compositeLogosSafe } from "@/lib/banner/safe-steps";
 import { detectPeople } from "@/lib/banner/placement-ai";
 import { detectFileKind, looksLikeSvg } from "@/lib/security/file-magic";
 import type { DesignPreferences as GuideDesignPreferences } from "@/types/course";
@@ -660,15 +661,19 @@ export async function POST(req: Request) {
           const detailsText = buildDetailsText(course);
           // A vision model finds the people; the text is placed where it covers none of them.
           const people = await detectPeople(client, bannerBytes);
-          bannerBytes = await drawHeadline(
+          bannerBytes = await drawHeadlineSafe(
             bannerBytes,
             { title: course.title_he, subtitle: course.subtitle_he, fontId: design?.fonts?.banner_font_id },
-            { logoCount: logoBuffers.length, hasDetailsLine: Boolean(detailsText) },
+            {
+              logoCount: logoBuffers.length,
+              hasDetailsLine: Boolean(detailsText),
+              composition: design?.compositions?.[0],
+            },
             people
           );
 
           // Exact dates/place/sessions drawn by us (the model garbles small Hebrew + numbers).
-          bannerBytes = await drawDetailsLine(bannerBytes, detailsText);
+          bannerBytes = await drawDetailsLineSafe(bannerBytes, detailsText);
 
           if (logoBuffers.length > 0) {
             send({
@@ -677,7 +682,7 @@ export async function POST(req: Request) {
               message: "משלב לוגואים בבאנר...",
               progress: 48,
             });
-            bannerBytes = await compositeLogosOntoBanner(bannerBytes, logoBuffers);
+            bannerBytes = await compositeLogosSafe(bannerBytes, logoBuffers, people);
           }
 
           bannerBytesForColors = bannerBytes;

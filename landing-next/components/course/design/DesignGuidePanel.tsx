@@ -26,6 +26,49 @@ interface DesignGuidePanelProps {
   onSessionId?: (sessionId: string) => void;
   /** When false, hide flyer-source branch (already chosen elsewhere). */
   showSourceBranch?: boolean;
+  /** Characters in the flyer title + subtitle; a long text gets a hint to use the modular grid. */
+  textLength?: number;
+}
+
+/** A title and subtitle longer than this is a lot of text for a flyer. */
+const LONG_TEXT_CHARS = 55;
+
+/** Small drawing of where the text and the picture go in each composition. */
+function CompositionSketch({ id }: { id: string }) {
+  const frame = "stroke-gray-400";
+  const text = "fill-gray-500";
+  const pic = "fill-course/25 stroke-course";
+  return (
+    <svg viewBox="0 0 96 60" className="w-full h-auto mb-2" aria-hidden="true">
+      <rect x="1" y="1" width="94" height="58" rx="4" className={`fill-white ${frame}`} strokeWidth="1" />
+      {id === "pyramid" && (
+        <>
+          <rect x="22" y="6" width="52" height="5" rx="2" className={text} />
+          <rect x="32" y="13" width="32" height="3" rx="1.5" className={text} opacity="0.6" />
+          <rect x="14" y="21" width="68" height="28" rx="3" className={pic} strokeWidth="1" />
+          <rect x="26" y="52" width="44" height="4" rx="2" className={text} opacity="0.6" />
+        </>
+      )}
+      {id === "hero_center" && (
+        <>
+          <rect x="26" y="6" width="44" height="5" rx="2" className={text} />
+          <circle cx="48" cy="34" r="15" className={pic} strokeWidth="1" />
+          <rect x="30" y="52" width="36" height="4" rx="2" className={text} opacity="0.6" />
+        </>
+      )}
+      {id === "modular_grid" && (
+        <>
+          <rect x="10" y="6" width="76" height="4" rx="2" className={text} />
+          <rect x="10" y="12" width="76" height="3" rx="1.5" className={text} opacity="0.6" />
+          <rect x="10" y="17" width="58" height="3" rx="1.5" className={text} opacity="0.6" />
+          <rect x="10" y="26" width="24" height="22" rx="3" className={pic} strokeWidth="1" />
+          <rect x="36" y="26" width="24" height="22" rx="3" className={pic} strokeWidth="1" />
+          <rect x="62" y="26" width="24" height="22" rx="3" className={pic} strokeWidth="1" />
+          <rect x="26" y="52" width="44" height="4" rx="2" className={text} opacity="0.6" />
+        </>
+      )}
+    </svg>
+  );
 }
 
 async function uploadDesignImage(
@@ -105,6 +148,7 @@ export function DesignGuidePanel({
   onChange,
   onSessionId,
   showSourceBranch = true,
+  textLength = 0,
 }: DesignGuidePanelProps) {
   const [uploading, setUploading] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState("");
@@ -446,6 +490,25 @@ export function DesignGuidePanel({
               <p className="text-xs text-gray-500 mt-1">
                 בחרו קומפוזיציה אחת (האפשרויות סותרות זו את זו)
               </p>
+              {textLength > LONG_TEXT_CHARS && prefs.compositions?.[0] !== "modular_grid" && (
+                <p className="mt-2 text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2">
+                  הכותרת וכותרת המשנה ארוכות. מומלץ גריד מודולרי, אחרת הטקסט יוקטן או יקוצר.{" "}
+                  <button
+                    type="button"
+                    className="underline font-semibold"
+                    onClick={() =>
+                      patch({
+                        compositions: selectComposition(
+                          prefs.compositions || [],
+                          "modular_grid" as CompositionId
+                        ),
+                      })
+                    }
+                  >
+                    מעבר לגריד מודולרי
+                  </button>
+                </p>
+              )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {COMPOSITIONS.map((comp) => {
@@ -480,10 +543,13 @@ export function DesignGuidePanel({
                         : "border-gray-200"
                     }`}
                   >
+                    <CompositionSketch id={comp.id} />
                     <span className="block text-sm font-semibold text-gray-900">
                       {comp.label}
                     </span>
-                    <WhenToChoose text={comp.whenToChoose} />
+                    <p className="mt-1 text-xs text-gray-500 leading-relaxed">
+                      {comp.whenToChoose}
+                    </p>
                   </div>
                 );
               })}
