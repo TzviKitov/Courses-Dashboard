@@ -230,12 +230,18 @@ export function pickPlacement(
   );
 }
 
-function scrimSvg(w: number, h: number, feather: number, color: string, opacity: number): Buffer {
-  const blur = Math.max(2, Math.round(feather * 0.6));
-  const radius = Math.round(Math.min(h * 0.35, 40));
+function scrimSvg(
+  w: number,
+  h: number,
+  feather: number,
+  color: string,
+  opacity: number,
+  radius = Math.round(Math.min(h * 0.35, 40))
+): Buffer {
+  const blur = Math.max(1.5, feather * 0.6);
   return Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w + feather * 2}" height="${h + feather * 2}">` +
-      `<defs><filter id="f" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="${blur}"/></filter></defs>` +
+      `<defs><filter id="f" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="${blur}"/></filter></defs>` +
       `<rect x="${feather}" y="${feather}" width="${w}" height="${h}" rx="${radius}" fill="${color}" fill-opacity="${opacity}" filter="url(#f)"/></svg>`
   );
 }
@@ -519,7 +525,8 @@ async function renderHeadline(
   const ink = "#FFFFFF";
   const scrimColor = "#08121E";
 
-  const pad = Math.round(titleFit.size * (topThird ? 0.4 : 0.3));
+  // Margin of the text layer (room for the soft shadow); the dark boxes are drawn separately.
+  const pad = Math.max(6, Math.round(titleFit.size * 0.2));
   const canvas = createCanvas(block.w + pad * 2, block.h + pad * 2);
   const g = canvas.getContext("2d");
   (g as unknown as { direction: string }).direction = "rtl";
@@ -545,23 +552,44 @@ async function renderHeadline(
     }
   }
 
-  // The transparent box behind the text: always drawn, feathered edges, never a solid panel.
-  const feather = Math.max(
-    6,
-    Math.min(topThird ? 8 : Math.round(titleFit.size * 0.45), placement.x - pad, placement.y - pad)
-  );
-  const textLeft = Math.max(0, placement.x - pad);
-  const textTop = Math.max(0, placement.y - pad);
-  const scrimW = Math.min(W - textLeft - feather, block.w + pad * 2);
-  const scrimH = Math.min(H - textTop - feather, block.h + pad * 2);
-  const overlays: OverlayOptions[] = [
-    {
-      input: scrimSvg(scrimW, scrimH, feather, scrimColor, 0.5),
-      left: Math.max(0, textLeft - feather),
-      top: Math.max(0, textTop - feather),
-    },
-    { input: canvas.toBuffer("image/png"), left: textLeft, top: textTop },
-  ];
+  // The transparent boxes hug the text: a snug padding all round, no wide halo. When the
+  // subtitle is much narrower than the title each gets its own box, so neither has empty
+  // space at the sides.
+  const widthOf = (lines: string[], size: number) => Math.max(...lines.map((l) => measureAt(size)(l)));
+  const titleW = widthOf(titleFit.lines, titleFit.size);
+  const titleH = titleFit.lines.length * titleLH;
+  const subW = subFit ? widthOf(subFit.lines, subFit.size) : 0;
+  const subH = subFit ? subFit.lines.length * subLH : 0;
+  const centreX = placement.x + block.w / 2;
+  const boxAround = (w: number, top: number, h: number, size: number) => ({
+    x: centreX - w / 2 - size * 0.32,
+    y: top - size * 0.1,
+    w: w + size * 0.64,
+    h: h + size * 0.2,
+    r: Math.min(size * 0.38, (h + size * 0.2) / 2),
+  });
+  const boxes: { x: number; y: number; w: number; h: number; r: number }[] = [];
+  if (!subFit || subW / titleW >= 0.72) {
+    boxes.push(boxAround(Math.max(titleW, subW), placement.y, titleH + (subFit ? gap + subH : 0), titleFit.size));
+  } else {
+    boxes.push(boxAround(titleW, placement.y, titleH, titleFit.size));
+    boxes.push(boxAround(subW, placement.y + titleH + gap, subH, subFit.size));
+  }
+  const feather = 3;
+  const overlays: OverlayOptions[] = boxes.map((bx) => {
+    const x = Math.min(Math.max(feather, Math.round(bx.x)), W - feather - Math.round(bx.w));
+    const y = Math.min(Math.max(feather, Math.round(bx.y)), H - feather - Math.round(bx.h));
+    return {
+      input: scrimSvg(Math.round(bx.w), Math.round(bx.h), feather, scrimColor, 0.52, Math.round(bx.r)),
+      left: Math.max(0, x - feather),
+      top: Math.max(0, y - feather),
+    };
+  });
+  overlays.push({
+    input: canvas.toBuffer("image/png"),
+    left: Math.max(0, placement.x - pad),
+    top: Math.max(0, placement.y - pad),
+  });
 
   const out = await sharp(Buffer.from(bannerBytes)).composite(overlays).png().toBuffer();
   // Clean = no head covered, the subtitle kept, and at most a small part over bodies.
