@@ -421,7 +421,38 @@ export async function drawHeadline(
       limits.push(Math.round(headTop - H * 0.01));
     }
     limits.sort((a, b) => b - a);
-    search: for (const withSubtitle of subtitle ? [true, false] : [true]) {
+    // Hero composition: the text sits in the vertical middle of the picture, where the
+    // scene is kept calm. If a person is there, it falls back to the top band below.
+    if (zones.composition === "hero_center") {
+      maxBlockH = Math.round(H * 0.3);
+      const layout = compactLayout(Math.round(H * 0.12));
+      const rect = {
+        x: Math.round((W - layout.block.w) / 2),
+        y: Math.round((H - layout.block.h) / 2),
+        w: layout.block.w,
+        h: layout.block.h,
+      };
+      if (
+        rect.y >= yTop &&
+        rect.y + rect.h <= H * (1 - zonesPct.bottomPct / 100) - H * 0.02 &&
+        overlapFraction(rect, headAreas) === 0 &&
+        overlapFraction(rect, bodyAreas) <= 0.05
+      ) {
+        best = {
+          layout,
+          placement: {
+            x: rect.x,
+            y: rect.y,
+            align: "center",
+            stats: analysis ? regionStats(analysis, rect) : fallbackStats,
+            overlap: 0,
+            bodyOverlap: 0,
+          },
+        };
+        topThird = true;
+      }
+    }
+    search: for (const withSubtitle of best ? [] : subtitle ? [true, false] : [true]) {
       for (const limit of limits) {
         maxBlockH = limit - yTop;
         if (maxBlockH < MIN_TITLE * 1.2) continue;

@@ -619,7 +619,7 @@ describe("reserved banner zones", () => {
     assert.ok(bottom.includes("the bottom") && !bottom.includes("the top"));
     const both = reservedZonesPrompt(3, true);
     assert.ok(both.includes("the top") && both.includes("the bottom"));
-    assert.ok(both.includes("calm, uncluttered scenery") && both.includes("no blurred band"));
+    assert.ok(both.includes("uncluttered scenery") && both.includes("no seam, band"));
   });
 
   it("never contains a digit or a percent sign (the model draws them as labels)", () => {

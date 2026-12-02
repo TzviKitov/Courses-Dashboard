@@ -126,12 +126,10 @@ async function runScenario(client: GoogleGenAI, sc: Scenario, outDir: string, re
   if (!reuseDir) writeFileSync(join(outDir, "raw", `${sc.id}.png`), Buffer.from(raw));
   const rawMeta = await sharp(Buffer.from(raw)).metadata();
   let bytes: Uint8Array = raw;
-  {
-    const people = await detectPeople(client, bytes);
-    bytes = await drawHeadline(bytes, { title: sc.title, subtitle: sc.subtitle, fontId: process.env.LAB_FONT }, { logoCount: sc.logos, hasDetailsLine: Boolean(detailsText) }, people);
-    bytes = await drawDetailsLine(bytes, detailsText);
-  }
-  if (sc.logos > 0) bytes = await compositeLogosOntoBanner(bytes, logoFiles(sc.logos));
+  const people = await detectPeople(client, bytes);
+  bytes = await drawHeadline(bytes, { title: sc.title, subtitle: sc.subtitle, fontId: process.env.LAB_FONT }, { logoCount: sc.logos, hasDetailsLine: Boolean(detailsText), composition: sc.composition }, people);
+  bytes = await drawDetailsLine(bytes, detailsText);
+  if (sc.logos > 0) bytes = await compositeLogosOntoBanner(bytes, logoFiles(sc.logos), people);
   const finalMeta = await sharp(Buffer.from(bytes)).metadata();
 
   writeFileSync(join(outDir, `${sc.id}.png`), Buffer.from(bytes));

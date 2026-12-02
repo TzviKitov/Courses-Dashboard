@@ -1,7 +1,7 @@
 import { userCanManageLanding } from "@/lib/auth/admin";
 import { getSupabaseAdmin, isSupabaseConfigured, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/ssr";
-import { moveStoragePrefix, rewriteStorageUrl } from "@/lib/supabase/storage";
+import { getStoragePublicUrl, moveStoragePrefix, rewriteStorageUrl } from "@/lib/supabase/storage";
 
 /**
  * PATCH /api/landings/[id]/design
@@ -60,9 +60,12 @@ export async function PATCH(
     return Response.json({ success: false, error: "חסר מזהה תמונות" }, { status: 400 });
   }
   const fromPrefix = `tmp/${sessionId}`;
+  // Only images that really live in this session's storage folder are accepted: an
+  // arbitrary URL must never end up as the course image.
+  const allowedBase = `${getStoragePublicUrl(fromPrefix)}/`;
   const urls = [body.banner, body.bannerThumb, body.background, body.backgroundThumb];
   for (const u of urls) {
-    if (u !== undefined && (typeof u !== "string" || !u.includes(`/${fromPrefix}/`))) {
+    if (u !== undefined && (typeof u !== "string" || !u.startsWith(allowedBase) || u.includes(".."))) {
       return Response.json({ success: false, error: "כתובת תמונה לא תקינה" }, { status: 400 });
     }
   }

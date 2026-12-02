@@ -69,5 +69,5 @@ export function reservedZonesPrompt(logoCount: number, hasDetailsLine: boolean):
   if (top > 0) added.push("partner logos are added to the top one afterwards");
   if (bottom > 0) added.push("the course details line is added to the bottom one afterwards");
   const many = free.length > 1;
-  return `Reserve ${free.join(" and ")} of the image: ${many ? "they hold" : "it holds"} only calm, uncluttered scenery (sky, wall, floor or surroundings) that is in the same sharp focus and lighting as the rest and continues the scene seamlessly to the edge, with no text, people or sharp objects, and no blurred band, fade, panel, hard edge, label or marking (${added.join(", ")}).`;
+  return `Compose it as one single continuous photograph. ${free.join(" and ")} of the image ${many ? "show" : "shows"} only plain, uncluttered scenery (sky, wall, floor or surroundings) with no text, people or sharp objects, in exactly the same sharp focus, lighting and colour as the rest, with no seam, band, panel, fade or change of picture across ${many ? "them" : "it"} (${added.join(", ")}).`;
 }
