@@ -592,8 +592,14 @@ async function renderHeadline(
   });
 
   const out = await sharp(Buffer.from(bannerBytes)).composite(overlays).png().toBuffer();
-  // Clean = no head covered, the subtitle kept, and at most a small part over bodies.
-  const clean = placement.overlap === 0 && !droppedSubtitle && placement.bodyOverlap <= 0.3;
+  // Clean = no head covered, the subtitle kept, at most a small part over bodies, and no
+  // skin tones under the text. The skin check backs up the people detector, which can miss
+  // faces (for example small ones inside photo tiles).
+  const clean =
+    placement.overlap === 0 &&
+    !droppedSubtitle &&
+    placement.bodyOverlap <= 0.3 &&
+    placement.stats.skin <= 0.05;
   return { bytes: new Uint8Array(out), clean };
 }
 
