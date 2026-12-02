@@ -60,18 +60,37 @@ export function buildArtDirection(design?: GuideDesignPreferences): ArtDirection
   };
 }
 
+/** Longest correction note accepted from the user. */
+export const MAX_REVISION_NOTE = 300;
+
+/** Clean a user's one-time correction note; "" when there is nothing usable. */
+export function cleanRevisionNote(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return raw.replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_REVISION_NOTE);
+}
+
+/** The user's one-time correction, as a prompt line ("" when none). Applied on top of the concept. */
+function revisionLine(note?: string): string {
+  const clean = cleanRevisionNote(note);
+  return clean
+    ? `Correction requested by the user (apply it to the picture and keep the other requirements; it never asks for writing in the image): ${clean}
+`
+    : "";
+}
+
 /** Prompt for the landing-page hero background. */
 export function buildBackgroundPrompt(
   course: BannerCourse,
   art: ArtDirection,
-  brandColorDesc: string
+  brandColorDesc: string,
+  revisionNote?: string
 ): string {
   return `Create a 16:9 professional background image for a course landing page.
 
 GOAL: Hero background for a course about "${course.title_he}". The image contains no writing of any kind.
 
 BACKGROUND CONCEPT: ${art.backgroundSubject}
-
+${revisionLine(revisionNote)}
 SUBJECT: Visual elements that represent the course theme. Text is overlaid on top of this image later.
 
 CONTEXT: Youth and young adults, professional education, trustworthy brand tone.
@@ -87,6 +106,7 @@ ${brandColorDesc ? `- Brand overrides: ${brandColorDesc}` : ""}
 RULES:
 - No letters, numbers, words, logos or watermarks in any language. Signs, screens, boards, posters, books and papers are blank or show abstract shapes only
 - A reference image, if attached, sets only mood, colors and style: never copy anything written on it
+- One continuous full-bleed photograph, in focus from edge to edge: no blurred band, fade, frame, border, panel or transparent strip along any edge
 - Professional, polished look
 
 OUTPUT: One high-quality 16:9 image, no writing.`;
@@ -99,14 +119,15 @@ export function buildBannerScenePrompt(opts: {
   brandColorDesc: string;
   logoCount: number;
   hasDetailsLine: boolean;
+  revisionNote?: string;
 }): string {
-  const { course, art, brandColorDesc, hasDetailsLine } = opts;
+  const { course, art, brandColorDesc, hasDetailsLine, revisionNote } = opts;
   // The top third is covered by the composition line; only the details line zone is added.
   const zonesLine = reservedZonesPrompt(0, hasDetailsLine);
   return `Create a professional 16:9 marketing image for a course or group for youth and young adults, about "${course.title_he}".
 
 Concept: ${art.backgroundSubject}
-Composition: ${art.composition}
+${revisionLine(revisionNote)}Composition: ${art.composition}
 Style: ${art.visualStyles}
 Color mood: ${art.colors}. The colors appear naturally in the scene, never as swatches, bars or strips
 ${brandColorDesc ? `Brand overrides: ${brandColorDesc}` : ""}
@@ -114,6 +135,7 @@ ${brandColorDesc ? `Brand overrides: ${brandColorDesc}` : ""}
 Rules:
 - The image contains no writing of any kind: no letters, numbers, logos or watermarks, and nothing written on clothing, signs, screens, posters or books
 - Every face and head stays fully visible and inside the frame
+- One continuous full-bleed photograph: no blurred band, fade, frame, border or transparent strip along any edge
 ${zonesLine ? `- ${zonesLine}
 ` : ""}
 Output: one high-quality 16:9 image.`;

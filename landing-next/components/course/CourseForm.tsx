@@ -24,6 +24,7 @@ import {
 import { getFontById } from "@/constants/fonts";
 import { LogoPicker } from "./LogoPicker";
 import { BannerPreview } from "./BannerPreview";
+import { BannerRevision } from "./BannerRevision";
 import { DesignGuidePanel } from "./design/DesignGuidePanel";
 import { CreateWizardProgress } from "./CreateWizardProgress";
 import { useToast } from "@/components/ui/Toast";
@@ -257,6 +258,7 @@ export function CourseForm() {
           banner_thumb_url: "",
           background_url: "",
           background_thumb_url: "",
+          revision_used: false,
         },
       };
       saveToStorage(updated);
@@ -358,7 +360,7 @@ export function CourseForm() {
       .join(" ");
   };
 
-  const generateBanner = async () => {
+  const generateBanner = async (revisionNote?: string) => {
     if (!validateForm()) return;
 
     const prefs = courseData.design_preferences;
@@ -426,6 +428,8 @@ export function CourseForm() {
             prefs.source === "upload"
               ? prev.generated_assets.session_id
               : undefined,
+          // A plain generation gives a fresh correction round; a correction spends it.
+          revision_used: false,
         },
       };
       saveToStorage(updated);
@@ -452,6 +456,7 @@ export function CourseForm() {
             location: courseData.course_details.location,
           },
           design: prefs,
+          revision: revisionNote ? { note: revisionNote } : undefined,
           branding: {
             logos: courseData.branding.logos || [],
             colors: {
@@ -520,6 +525,7 @@ export function CourseForm() {
                     background_url: background,
                     background_thumb_url: backgroundThumb,
                     session_id: sessionId,
+                    revision_used: Boolean(revisionNote),
                   },
                   branding: {
                     ...prev.branding,
@@ -1237,6 +1243,17 @@ export function CourseForm() {
           error={bannerError}
           onCancel={cancelBannerGeneration}
         />
+        <div className="mt-4">
+          <BannerRevision
+            used={Boolean(courseData.generated_assets.revision_used)}
+            hasBanner={
+              Boolean(courseData.generated_assets.banner_url) &&
+              courseData.design_preferences.source === "generate"
+            }
+            busy={isGenerating}
+            onSubmit={(note) => void generateBanner(note)}
+          />
+        </div>
       </div>
       )}
     </div>

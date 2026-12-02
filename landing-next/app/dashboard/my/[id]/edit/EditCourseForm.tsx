@@ -200,7 +200,11 @@ export function EditCourseForm({
       </section>
 
       <p className="text-xs text-gray-500">
-        תמונת הבאנר ותמונת הרקע לא משתנות כאן. אפשר להוריד אותן מעמוד הניהול.
+        רוצים לשנות את הבאנר, הרקע, הצבעים או הגופן?{" "}
+        <a href={`/dashboard/my/${landingId}/design`} className="underline font-semibold">
+          לעריכת העיצוב
+        </a>
+        . שינויים שלא נשמרו כאן יאבדו, אז שמרו קודם.
       </p>
 
       <div className="flex gap-3">

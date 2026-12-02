@@ -2,60 +2,16 @@ import sharp, { type OverlayOptions } from "sharp";
 import { LOGOS_PER_ROW, logoRowFraction } from "@/lib/logos/reserved-bands";
 
 export const MAX_LOGOS = 15;
-/** Gradient above this counts as crisp detail (text edges). */
-const EDGE_THRESHOLD = 48;
-/** Above this share of crisp pixels a spot is treated as holding text. */
-const BUSY_LIMIT = 0.035;
 
 type Rect = { left: number; top: number; width: number; height: number };
-
-/** Share of strong-edge pixels (text, sharp detail) in each candidate rectangle. */
-async function measureBusyness(
-  bannerBytes: Uint8Array,
-  bannerW: number,
-  bannerH: number,
-  rects: Rect[]
-): Promise<number[]> {
-  const sw = 480;
-  const k = sw / bannerW;
-  const sh = Math.max(1, Math.round(bannerH * k));
-  const { data } = await sharp(Buffer.from(bannerBytes))
-    .resize(sw, sh, { fit: "fill" })
-    .greyscale()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const edge = (x: number, y: number) => {
-    const i = y * sw + x;
-    return Math.abs(data[i] - data[i + 1]) + Math.abs(data[i] - data[i + sw]);
-  };
-  return rects.map((r) => {
-    const x0 = Math.max(0, Math.floor(r.left * k));
-    const y0 = Math.max(0, Math.floor(r.top * k));
-    const x1 = Math.min(sw - 2, Math.ceil((r.left + r.width) * k));
-    const y1 = Math.min(sh - 2, Math.ceil((r.top + r.height) * k));
-    let strong = 0;
-    let total = 0;
-    for (let y = y0; y < y1; y++) {
-      for (let x = x0; x < x1; x++) {
-        total++;
-        if (edge(x, y) > EDGE_THRESHOLD) strong++;
-      }
-    }
-    return total === 0 ? 1 : strong / total;
-  });
-}
-
 
 /**
  * Overlay actual logo images onto a generated banner.
  * Gemini often draws labeled placeholder boxes instead of using reference
  * images; compositing after generation keeps the real marks.
  *
- * Placement: all logos in one row on a small light chip (first logo is the
- * municipality). The chip prefers the top-left corner, but we measure where the
- * banner has crisp text-like detail and move it to the quietest spot. If no spot
- * is clear, the banner is extended with a plain logo strip so nothing is ever
- * covered.
+ * Placement: all logos on a small light chip (first logo is the municipality),
+ * always in the top-left corner.
  */
 type Placed = { buf: Buffer; dx: number; dy: number };
 type Layout = { items: Placed[]; width: number; height: number };
@@ -149,66 +105,11 @@ export async function compositeLogosOntoBanner(
   const pad = Math.max(10, Math.round(Math.min(bannerW, bannerH) * 0.02));
   const layout = await layoutLogos(logos, bannerW, bannerH, 0.92, LOGOS_PER_ROW, pad);
   if (!layout) return bannerBytes;
-  const chipW = layout.width;
-  const chipH = layout.height;
-
-  // Candidate spots, in order of preference. The bottom ~16% (date strip) is never used.
-  const margin = pad;
-  const lowY = Math.round(bannerH * 0.62);
-  const candidates: Rect[] = [
-    { left: pad, top: pad, width: chipW, height: chipH },
-    { left: bannerW - pad - chipW, top: pad, width: chipW, height: chipH },
-    { left: pad, top: lowY, width: chipW, height: chipH },
-    { left: bannerW - pad - chipW, top: lowY, width: chipW, height: chipH },
-  ].filter((r) => r.top + r.height <= bannerH * 0.84);
-  const scores = candidates.length
-    ? await measureBusyness(
-        bannerBytes,
-        bannerW,
-        bannerH,
-        candidates.map((r) => ({
-          left: r.left - margin,
-          top: r.top - margin,
-          width: r.width + margin * 2,
-          height: r.height + margin * 2,
-        }))
-      )
-    : [];
-  // Take the first preferred spot that is quiet; otherwise the quietest, if quiet enough.
-  let pick = scores.findIndex((v) => v <= BUSY_LIMIT);
-  if (pick < 0 && scores.length) {
-    const min = Math.min(...scores);
-    pick = min <= BUSY_LIMIT * 1.6 ? scores.indexOf(min) : -1;
-  }
-
-  let base = Buffer.from(bannerBytes);
-  let spot: Rect;
-  let placed = layout;
-  if (pick >= 0) {
-    spot = candidates[pick];
-  } else {
-    // No clear spot: add a plain strip above the banner and put the logos there,
-    // using the full width so many logos stay in few rows.
-    const wide = await layoutLogos(logos, bannerW, bannerH, 0.92, LOGOS_PER_ROW, pad);
-    placed = wide ?? layout;
-    const edge = Math.round(pad * 0.7);
-    const strip = placed.height + edge * 2;
-    // Strip takes the banner's own top-edge colour so it reads as part of the image.
-    const px = await sharp(base)
-      .extract({ left: 0, top: 0, width: bannerW, height: Math.min(6, bannerH) })
-      .resize(1, 1)
-      .removeAlpha()
-      .raw()
-      .toBuffer();
-    base = await sharp(base)
-      .extend({
-        top: strip,
-        background: { r: px[0] ?? 255, g: px[1] ?? 248, b: px[2] ?? 230, alpha: 1 },
-      })
-      .png()
-      .toBuffer();
-    spot = { left: pad, top: edge, width: placed.width, height: placed.height };
-  }
+  // Agreed rule: logos always sit in the top-left corner. The scene prompt and the
+  // headline both keep that corner free, so there is no other corner to fall back to.
+  const placed = layout;
+  const spot: Rect = { left: pad, top: pad, width: placed.width, height: placed.height };
+  const base = Buffer.from(bannerBytes);
 
   // Soft edge room around the strip; never larger than the gap to the banner edge.
   const feather = Math.max(

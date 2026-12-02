@@ -158,6 +158,9 @@ export default async function ManageCoursePage({
             <Link href={`/dashboard/my/${id}/edit`} className="av-btn av-btn-primary">
               עריכת הקורס ודף הנחיתה
             </Link>
+            <Link href={`/dashboard/my/${id}/design`} className="av-btn av-btn-primary">
+              עריכת עיצוב הבאנר והדף
+            </Link>
             <Link
               href={`/dashboard/my/${id}/registrants`}
               className="px-4 h-12 inline-flex items-center rounded-lg border text-sm font-medium"

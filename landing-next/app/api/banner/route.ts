@@ -21,6 +21,7 @@ import {
   buildArtDirection,
   buildBackgroundPrompt,
   buildBannerScenePrompt,
+  cleanRevisionNote,
 } from "@/lib/banner/prompts";
 import { drawHeadline } from "@/lib/banner/headline";
 import { detectPeople } from "@/lib/banner/placement-ai";
@@ -61,6 +62,8 @@ interface BannerRequest {
   };
   /** Reuse tmp session from prior flyer/inspiration upload */
   sessionId?: string;
+  /** The one-time AI correction round: free text, applied on top of the same design. */
+  revision?: { note?: string };
 }
 
 type ContentPart =
@@ -302,7 +305,8 @@ async function generateHeroBackground(
   branding?: { logos?: Logo[]; colors?: BrandingColors },
   inspirationBase64?: { mimeType: string; data: string } | null,
   onRetry?: (attempt: number, maxRetries: number, delaySec: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  revisionNote?: string
 ): Promise<Uint8Array> {
   const art = buildArtDirection(design);
 
@@ -310,7 +314,7 @@ async function generateHeroBackground(
     ? `Also emphasize ${branding.colors.primary} as primary${branding.colors.accent ? ` and ${branding.colors.accent} as accent` : ""}`
     : "";
 
-  const promptText = buildBackgroundPrompt(course, art, brandColorDesc);
+  const promptText = buildBackgroundPrompt(course, art, brandColorDesc, revisionNote);
 
   console.log("Generating hero background with model:", MODEL);
 
@@ -355,7 +359,8 @@ async function generateBannerImage(
   branding?: { logos?: Logo[]; colors?: BrandingColors },
   inspirationBase64?: { mimeType: string; data: string } | null,
   onRetry?: (attempt: number, maxRetries: number, delaySec: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  revisionNote?: string
 ): Promise<Uint8Array> {
   const art = buildArtDirection(design);
 
@@ -373,6 +378,7 @@ async function generateBannerImage(
     brandColorDesc,
     logoCount: Math.min(branding?.logos?.length ?? 0, MAX_LOGOS),
     hasDetailsLine: Boolean(buildDetailsText(course)),
+    revisionNote,
   });
 
   console.log("Generating banner with prompt:", promptText);
@@ -492,6 +498,7 @@ export async function POST(req: Request) {
   }
 
   const { course, design, branding } = body;
+  const revisionNote = cleanRevisionNote(body.revision?.note);
   if (!course) {
     return Response.json(
       { ok: false, error: "Missing 'course' in request body" },
@@ -643,7 +650,8 @@ export async function POST(req: Request) {
                 message: `מגבלת קצב API. ממתין ${delaySec} שניות... (ניסיון ${attempt}/${maxRetries})`,
               });
             },
-            signal
+            signal,
+            revisionNote
           );
 
           throwIfAborted(signal);
@@ -716,7 +724,8 @@ export async function POST(req: Request) {
               message: `מגבלת קצב API. ממתין ${delaySec} שניות... (ניסיון ${attempt}/${maxRetries})`,
             });
           },
-          signal
+          signal,
+          revisionNote
         );
 
         throwIfAborted(signal);
