@@ -97,6 +97,20 @@ describe("headline: centred, on a box, never over a head", () => {
     assert.ok(box.count > (box.x1 - box.x0) * (box.y1 - box.y0) * 0.5, "a box sits behind the text");
   });
 
+  it("puts the hero headline in the vertical middle of the picture", async () => {
+    const before = await scene();
+    const out = await drawHeadline(
+      new Uint8Array(before),
+      { title: "מועדון קריאה לנוער", subtitle: "ספרים, שיחות וקפה" },
+      { logoCount: 3, hasDetailsLine: true, composition: "hero_center" },
+      []
+    );
+    const box = await changedBox(before, out);
+    const middle = (box.y0 + box.y1) / 2;
+    assert.ok(Math.abs(middle - H / 2) <= H * 0.08, `vertical middle, got ${middle}`);
+    assert.ok(Math.abs((box.x0 + box.x1) / 2 - W / 2) <= W * 0.02, "centred");
+  });
+
   it("keeps the same size and never throws for every composition with a very long text", async () => {
     const before = await scene();
     const title = "קורס הכשרה מקיף ומעמיק למדריכים ולמדריכות בתחומי הנוער והקהילה בירושלים ובסביבתה";

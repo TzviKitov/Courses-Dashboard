@@ -5,7 +5,6 @@ import { OptimizedImage } from "@/components/ui/OptimizedImage";
 import type { DesignPreferences } from "@/types/course";
 import {
   COLOR_PALETTES,
-  COMPOSITIONS,
   VISUAL_STYLES,
   selectComposition,
   toggleVisualStyle,
@@ -17,6 +16,7 @@ import {
   buildAllGoogleFontUrls,
   type HebrewFont,
 } from "@/constants/fonts";
+import { CompositionPicker } from "./CompositionPicker";
 import { WhenToChoose } from "./WhenToChoose";
 
 interface DesignGuidePanelProps {
@@ -32,44 +32,6 @@ interface DesignGuidePanelProps {
 
 /** A title and subtitle longer than this is a lot of text for a flyer. */
 const LONG_TEXT_CHARS = 55;
-
-/** Small drawing of where the text and the picture go in each composition. */
-function CompositionSketch({ id }: { id: string }) {
-  const frame = "stroke-gray-400";
-  const text = "fill-gray-500";
-  const pic = "fill-course/25 stroke-course";
-  return (
-    <svg viewBox="0 0 96 60" className="w-full h-auto mb-2" aria-hidden="true">
-      <rect x="1" y="1" width="94" height="58" rx="4" className={`fill-white ${frame}`} strokeWidth="1" />
-      {id === "pyramid" && (
-        <>
-          <rect x="22" y="6" width="52" height="5" rx="2" className={text} />
-          <rect x="32" y="13" width="32" height="3" rx="1.5" className={text} opacity="0.6" />
-          <rect x="14" y="21" width="68" height="28" rx="3" className={pic} strokeWidth="1" />
-          <rect x="26" y="52" width="44" height="4" rx="2" className={text} opacity="0.6" />
-        </>
-      )}
-      {id === "hero_center" && (
-        <>
-          <rect x="26" y="6" width="44" height="5" rx="2" className={text} />
-          <circle cx="48" cy="34" r="15" className={pic} strokeWidth="1" />
-          <rect x="30" y="52" width="36" height="4" rx="2" className={text} opacity="0.6" />
-        </>
-      )}
-      {id === "modular_grid" && (
-        <>
-          <rect x="10" y="6" width="76" height="4" rx="2" className={text} />
-          <rect x="10" y="12" width="76" height="3" rx="1.5" className={text} opacity="0.6" />
-          <rect x="10" y="17" width="58" height="3" rx="1.5" className={text} opacity="0.6" />
-          <rect x="10" y="26" width="24" height="22" rx="3" className={pic} strokeWidth="1" />
-          <rect x="36" y="26" width="24" height="22" rx="3" className={pic} strokeWidth="1" />
-          <rect x="62" y="26" width="24" height="22" rx="3" className={pic} strokeWidth="1" />
-          <rect x="26" y="52" width="44" height="4" rx="2" className={text} opacity="0.6" />
-        </>
-      )}
-    </svg>
-  );
-}
 
 async function uploadDesignImage(
   file: File,
@@ -510,50 +472,14 @@ export function DesignGuidePanel({
                 </p>
               )}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {COMPOSITIONS.map((comp) => {
-                const selected = prefs.compositions?.[0] === comp.id;
-                return (
-                  <div
-                    key={comp.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() =>
-                      patch({
-                        compositions: selectComposition(
-                          prefs.compositions || [],
-                          comp.id as CompositionId
-                        ),
-                      })
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        patch({
-                          compositions: selectComposition(
-                            prefs.compositions || [],
-                            comp.id as CompositionId
-                          ),
-                        });
-                      }
-                    }}
-                    className={`rounded-xl border p-3 text-right hover-nudge cursor-pointer ${
-                      selected
-                        ? "border-course bg-course/5 ring-1 ring-course/40"
-                        : "border-gray-200"
-                    }`}
-                  >
-                    <CompositionSketch id={comp.id} />
-                    <span className="block text-sm font-semibold text-gray-900">
-                      {comp.label}
-                    </span>
-                    <p className="mt-1 text-xs text-gray-500 leading-relaxed">
-                      {comp.whenToChoose}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
+            <CompositionPicker
+              value={prefs.compositions?.[0]}
+              onSelect={(id) =>
+                patch({
+                  compositions: selectComposition(prefs.compositions || [], id),
+                })
+              }
+            />
           </section>
 
           {/* 5. Colors */}
