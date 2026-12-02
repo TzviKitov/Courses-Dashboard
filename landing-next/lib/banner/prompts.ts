@@ -35,7 +35,7 @@ export interface ArtDirection {
 const COMPOSITION: Record<string, string> = {
   pyramid: "one continuous photograph: the main subject and every face in the lower two thirds of the frame, with the natural background (sky, trees or wall) continuing above them to the top edge in the same focus and lighting, with nothing important up there",
   hero_center: "a gently soft, atmospheric scene with shallow depth of field; the middle of the frame is calm and uncluttered, with no people and no sharp objects, because a large headline is placed there; any subject or detail stays toward the edges",
-  modular_grid: "two rows of three equal photo tiles that all sit in the lower half of the frame, with generous plain empty background wall around them; the whole upper part of the frame down to the middle is bare wall only (no tiles, no pictures, no people) in the same focus and lighting, and the tiles never reach the top edge",
+  modular_grid: "two rows of three equal photo tiles, each a simple shot with one or two people, that all sit in the lower half of the frame, with generous plain empty background wall around them; the whole upper part of the frame down to the middle is bare wall only (no tiles, no pictures, no people) in the same focus and lighting, and the tiles never reach the top edge",
 };
 
 export function buildArtDirection(design?: GuideDesignPreferences): ArtDirection {
@@ -131,9 +131,11 @@ ${revisionLine(revisionNote)}Composition: ${art.composition}
 Style: ${art.visualStyles}
 Color mood: ${art.colors}. The colors appear naturally in the scene, never as swatches, bars or strips
 ${brandColorDesc ? `Brand overrides: ${brandColorDesc}` : ""}
+Mood: polished and trustworthy, atmospheric, interesting but never busy, with subtle elegant details. This one picture is also used as the background of the course web page.
 
 Rules:
 - The image contains no writing of any kind: no letters, numbers, logos or watermarks, and nothing written on clothing, signs, screens, posters or books
+- Keep it simple and calm: one clear idea that carries the message at a glance. In any one shot show at most three people (one person is fine, and so is nobody when an object or a place tells the story better). No crowds, no clutter
 - Every face and head stays fully visible and inside the frame
 - One continuous full-bleed photograph: no blurred band, fade, frame, border or transparent strip along any edge
 ${zonesLine ? `- ${zonesLine}

@@ -601,6 +601,8 @@ export async function POST(req: Request) {
 
         let bannerVariants: { fullUrl: string; thumbUrl: string };
         let bannerBytesForColors: Uint8Array | null = null;
+        /** The text-free scene of the banner: it is also used as the landing-page background. */
+        let sharedScene: Uint8Array | null = null;
 
         throwIfAborted(signal);
 
@@ -678,6 +680,7 @@ export async function POST(req: Request) {
             const found = await detectPeople(client, scene);
             const drawn = await drawHeadlineReport(scene, headlineText, headlineZones, found);
             bannerBytes = drawn.bytes;
+            sharedScene = scene;
             people = found;
             if (drawn.clean || sceneTry === 2) break;
             send({
@@ -721,33 +724,40 @@ export async function POST(req: Request) {
 
         throwIfAborted(signal);
 
-        // Step 3: Generate hero background
-        send({
-          type: "progress",
-          step: "background",
-          message: "מייצר תמונת רקע... (בדרך כלל 15-30 שניות)",
-          progress: 55,
-        });
+        // Step 3: the landing-page background. When the banner was generated, it is the same
+        // scene without the text and logos, so the banner and the page match and one image is
+        // saved. Only an uploaded flyer with a generated background needs its own image.
+        let heroBytes: Uint8Array;
+        if (sharedScene) {
+          heroBytes = sharedScene;
+        } else {
+          send({
+            type: "progress",
+            step: "background",
+            message: "מייצר תמונת רקע... (בדרך כלל 15-30 שניות)",
+            progress: 55,
+          });
 
-        const heroBytes = await generateHeroBackground(
-          client,
-          course,
-          design,
-          branding,
-          inspirationBase64,
-          (attempt, maxRetries, delaySec) => {
-            send({
-              type: "retry",
-              step: "background",
-              attempt,
-              maxRetries,
-              waitSeconds: delaySec,
-              message: `מגבלת קצב API. ממתין ${delaySec} שניות... (ניסיון ${attempt}/${maxRetries})`,
-            });
-          },
-          signal,
-          revisionNote
-        );
+          heroBytes = await generateHeroBackground(
+            client,
+            course,
+            design,
+            branding,
+            inspirationBase64,
+            (attempt, maxRetries, delaySec) => {
+              send({
+                type: "retry",
+                step: "background",
+                attempt,
+                maxRetries,
+                waitSeconds: delaySec,
+                message: `מגבלת קצב API. ממתין ${delaySec} שניות... (ניסיון ${attempt}/${maxRetries})`,
+              });
+            },
+            signal,
+            revisionNote
+          );
+        }
 
         throwIfAborted(signal);
 
