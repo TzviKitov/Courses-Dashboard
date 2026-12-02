@@ -244,7 +244,11 @@ export function DesignGuidePanel({
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
               className="hidden"
-              onChange={(e) => void handleFlyerUpload(e.target.files?.[0] || null)}
+              onChange={(e) => {
+                void handleFlyerUpload(e.target.files?.[0] || null);
+                // lets the same file be chosen again after it was removed
+                e.target.value = "";
+              }}
             />
             {prefs.uploaded_flyer_url && (
               <span className="relative inline-block h-16 w-24 overflow-hidden rounded-lg border border-gray-200">
@@ -255,6 +259,22 @@ export function DesignGuidePanel({
                   sizes="96px"
                   className="object-cover"
                 />
+                <button
+                  type="button"
+                  aria-label="הסרת התמונה שהועלתה"
+                  title="הסרת התמונה"
+                  onClick={() =>
+                    patch({
+                      uploaded_flyer_url: undefined,
+                      uploaded_flyer_thumb_url: undefined,
+                    })
+                  }
+                  className="absolute top-1 left-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 focus-visible:outline-2"
+                >
+                  <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 16 }}>
+                    close
+                  </span>
+                </button>
               </span>
             )}
           </div>
