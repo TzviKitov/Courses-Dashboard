@@ -8,7 +8,12 @@ export interface FractionRect {
   h: number;
 }
 
-const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || "gemini-2.5-flash";
+/**
+ * Model that finds the people. Measured on 30 saved real banner scenes: gemini-2.5-flash
+ * answered "nobody" for 6 of them (4 wrongly), gemini-3.5-flash only for the 2 that really
+ * have no people, and gemini-2.5-pro returned nothing usable.
+ */
+const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || "gemini-3.5-flash";
 
 /**
  * Turn a model answer into people boxes. Accepts a JSON array of
@@ -40,15 +45,12 @@ export function parsePeopleBoxes(raw: unknown): FractionRect[] {
   return boxes;
 }
 
-/**
- * Ask a vision model for the bounding box of every person. The headline code keeps
- * the text off these boxes. Empty when nobody is found or the call fails.
- */
-export async function detectPeople(
+/** One attempt: the boxes, or null when the call failed. */
+async function detectOnce(
   client: GoogleGenAI,
   imageBytes: Uint8Array,
-  mimeType = "image/png"
-): Promise<FractionRect[]> {
+  mimeType: string
+): Promise<FractionRect[] | null> {
   try {
     const response = await client.models.generateContent({
       model: TEXT_MODEL,
@@ -57,7 +59,7 @@ export async function detectPeople(
           role: "user",
           parts: [
             {
-              text: 'Detect every person in this image, including small and partly visible ones. For each person return the bounding box of the whole visible person, from the top of the head to the lowest visible part. Reply with JSON only: [{"box_2d":[ymin,xmin,ymax,xmax]}] with values from 0 to 1000.',
+              text: 'Detect every person in this image, including small and partly visible ones, and people shown inside photos, tiles or frames that are part of the image. For each person return the bounding box of the whole visible person, from the top of the head to the lowest visible part. Reply with JSON only: [{"box_2d":[ymin,xmin,ymax,xmax]}] with values from 0 to 1000.',
             },
             { inlineData: { mimeType, data: Buffer.from(imageBytes).toString("base64") } },
           ],
@@ -68,7 +70,33 @@ export async function detectPeople(
     const text = (response as { text?: string }).text;
     return parsePeopleBoxes(text ?? null);
   } catch (error) {
-    console.warn("People detection failed:", error instanceof Error ? error.message : error);
-    return [];
+    console.warn("People detection call failed:", error instanceof Error ? error.message.slice(0, 160) : error);
+    return null;
   }
+}
+
+/**
+ * Ask a vision model for the bounding box of every person. The headline code keeps
+ * the text off these boxes. A failed call (rate limit, overload) is retried with a short
+ * wait, and an empty answer is asked once more, because the model sometimes misses people
+ * that are plainly there. Empty only when nobody was found after that.
+ */
+export async function detectPeople(
+  client: GoogleGenAI,
+  imageBytes: Uint8Array,
+  mimeType = "image/png"
+): Promise<FractionRect[]> {
+  let sawEmpty = false;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    const boxes = await detectOnce(client, imageBytes, mimeType);
+    if (boxes && boxes.length > 0) return boxes;
+    if (boxes && boxes.length === 0) {
+      if (sawEmpty) return [];
+      sawEmpty = true;
+    } else {
+      await new Promise((r) => setTimeout(r, 700 * attempt));
+    }
+  }
+  console.warn("People detection gave no answer after retries; placing text without it");
+  return [];
 }

@@ -337,21 +337,28 @@ export function fitLines(
  * Rules (agreed with the product owner): the text is always centred, always on a
  * transparent dark box, never over a head, and never smaller than a readable size.
  */
+/** Result of drawing the headline: `skin` is the share of skin-tone pixels under the text. */
+export interface HeadlineReport {
+  bytes: Uint8Array;
+  clean: boolean;
+  skin: number;
+}
+
 async function renderHeadline(
   bannerBytes: Uint8Array,
   text: HeadlineText,
   zones: { logoCount: number; hasDetailsLine: boolean; composition?: string },
   people: Rect[] = []
-): Promise<{ bytes: Uint8Array; clean: boolean }> {
+): Promise<HeadlineReport> {
   const canvasMod = await loadCanvas();
   const title = text.title.trim();
-  if (!title || !canvasMod) return { bytes: bannerBytes, clean: true };
+  if (!title || !canvasMod) return { bytes: bannerBytes, clean: true, skin: 0 };
   const subtitle = text.subtitle && text.subtitle.trim() !== title ? text.subtitle.trim() : "";
 
   const meta = await sharp(Buffer.from(bannerBytes)).metadata();
   const W = meta.width;
   const H = meta.height;
-  if (!W || !H) return { bytes: bannerBytes, clean: true };
+  if (!W || !H) return { bytes: bannerBytes, clean: true, skin: 0 };
 
   const { createCanvas } = canvasMod;
   const font = await ensureBannerFont(text.fontId);
@@ -592,15 +599,11 @@ async function renderHeadline(
   });
 
   const out = await sharp(Buffer.from(bannerBytes)).composite(overlays).png().toBuffer();
-  // Clean = no head covered, the subtitle kept, at most a small part over bodies, and no
-  // skin tones under the text. The skin check backs up the people detector, which can miss
-  // faces (for example small ones inside photo tiles).
-  const clean =
-    placement.overlap === 0 &&
-    !droppedSubtitle &&
-    placement.bodyOverlap <= 0.3 &&
-    placement.stats.skin <= 0.05;
-  return { bytes: new Uint8Array(out), clean };
+  // Clean = no head covered, the subtitle kept, and at most a small part over bodies.
+  // (A skin-tone check was tried as a backup for the people detector, but warm walls, wood
+  // and sunsets read as skin, so it flagged nearly every scene and doubled the image calls.)
+  const clean = placement.overlap === 0 && !droppedSubtitle && placement.bodyOverlap <= 0.3;
+  return { bytes: new Uint8Array(out), clean, skin: placement.stats.skin };
 }
 
 export async function drawHeadline(
@@ -624,7 +627,7 @@ export async function drawHeadlineReport(
   text: HeadlineText,
   zones: { logoCount: number; hasDetailsLine: boolean; composition?: string },
   people: Rect[] = []
-): Promise<{ bytes: Uint8Array; clean: boolean }> {
+): Promise<HeadlineReport> {
   try {
     return await renderHeadline(bannerBytes, text, zones, people);
   } catch (error) {
@@ -634,7 +637,7 @@ export async function drawHeadlineReport(
     return await renderHeadline(bannerBytes, text, zones, []);
   } catch (error) {
     console.error("Headline drawing failed, keeping the scene without it:", error);
-    return { bytes: bannerBytes, clean: true };
+    return { bytes: bannerBytes, clean: true, skin: 0 };
   }
 }
 
