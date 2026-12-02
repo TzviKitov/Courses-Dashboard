@@ -35,7 +35,7 @@ export interface ArtDirection {
 const COMPOSITION: Record<string, string> = {
   pyramid: "the main subject in the lower two thirds of the frame; the upper third is calm open space (sky, wall or soft surroundings) that continues naturally into the scene, with no people and no sharp objects in it",
   hero_center: "one central focal subject in the lower two thirds of the frame; the upper third is calm open space that continues naturally into the scene, with no people in it",
-  modular_grid: "clean, separate blocks of similar visual weight in the lower two thirds of the frame; the upper third is calm open space with no people in it",
+  modular_grid: "clean, separate blocks of similar visual weight in the lower three fifths of the frame; the upper two fifths are calm open space with no people in it",
 };
 
 export function buildArtDirection(design?: GuideDesignPreferences): ArtDirection {

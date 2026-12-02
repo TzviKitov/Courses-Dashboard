@@ -18,6 +18,7 @@ import {
 
 export interface DesignEditorCourse {
   title: string;
+  subtitle: string;
   description: string;
   duration: string;
   location: string;
@@ -105,7 +106,7 @@ export function DesignEditor({
         {
           course: {
             title_he: initial.title,
-            subtitle_he: initial.description.slice(0, 80),
+            subtitle_he: initial.subtitle.trim(),
             duration: initial.duration,
             schedule: { dates: initial.dates, days: initial.days, time: initial.time },
             location: initial.location,
@@ -180,6 +181,7 @@ export function DesignEditor({
           </p>
           <LogoPicker selectedLogos={logos} onSelect={setLogos} />
           <DesignGuidePanel
+            textLength={initial.title.length + initial.subtitle.length}
             prefs={prefs}
             sessionId={uploadSession}
             onChange={changePrefs}

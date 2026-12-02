@@ -6,6 +6,7 @@ import { useToast } from "@/components/ui/Toast";
 
 export interface EditCourseValues {
   title: string;
+  subtitle: string;
   description: string;
   extendedDescription: string;
   faqText: string;
@@ -135,7 +136,8 @@ export function EditCourseForm({
       <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">
         <h2 className="text-base font-bold text-gray-900">פרטי הקורס</h2>
         {field("title", "שם הקורס", { required: true })}
-        {area("description", "תיאור קצר", 3)}
+        {field("subtitle", "כותרת משנה לפלאייר (לא מופיעה בדף, משפיעה על הבאנר הבא)")}
+        {area("description", "תיאור קצר (מופיע בדף הנחיתה)", 3)}
         {area(
           "extendedDescription",
           "מידע נוסף על הקורס",

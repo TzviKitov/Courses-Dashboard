@@ -26,7 +26,8 @@ async function layoutLogos(
   bannerH: number,
   widthFrac: number,
   perRowMax: number,
-  pad: number
+  pad: number,
+  scale = 1
 ): Promise<Layout | null> {
   const chipPad = Math.max(6, Math.round(pad * 0.45));
   const gap = Math.max(8, Math.round(pad * 0.7));
@@ -34,10 +35,10 @@ async function layoutLogos(
   const perRow = Math.ceil(logos.length / rows);
   const maxH = Math.max(
     24,
-    Math.round(bannerH * logoRowFraction(rows))
+    Math.round(bannerH * logoRowFraction(rows) * scale)
   );
   const rowBudget = bannerW * widthFrac - chipPad * 2 - gap * (perRow - 1);
-  const maxW = Math.max(24, Math.round(Math.min(bannerW * 0.2, rowBudget / perRow)));
+  const maxW = Math.max(24, Math.round(Math.min(bannerW * 0.2 * scale, rowBudget / perRow)));
 
   const prepared: { buf: Buffer; width: number; height: number }[] = [];
   for (const raw of logos) {
@@ -92,7 +93,9 @@ function chipSvg(w: number, h: number, feather: number): Buffer {
 
 export async function compositeLogosOntoBanner(
   bannerBytes: Uint8Array,
-  logoBuffers: Uint8Array[]
+  logoBuffers: Uint8Array[],
+  /** People boxes as fractions of the image: the chip shrinks if it would sit on a head. */
+  people: { x: number; y: number; w: number; h: number }[] = []
 ): Promise<Uint8Array> {
   const logos = logoBuffers.filter((buf) => buf.length > 0).slice(0, MAX_LOGOS);
   if (logos.length === 0) return bannerBytes;
@@ -103,8 +106,17 @@ export async function compositeLogosOntoBanner(
   if (!bannerW || !bannerH) return bannerBytes;
 
   const pad = Math.max(10, Math.round(Math.min(bannerW, bannerH) * 0.02));
-  const layout = await layoutLogos(logos, bannerW, bannerH, 0.92, LOGOS_PER_ROW, pad);
+  let layout = await layoutLogos(logos, bannerW, bannerH, 0.92, LOGOS_PER_ROW, pad);
   if (!layout) return bannerBytes;
+  const headOverChip = (l: Layout) =>
+    people.some((p) => {
+      const head = { x: p.x * bannerW, y: p.y * bannerH, w: p.w * bannerW, h: p.h * bannerH * 0.3 };
+      return head.x < pad + l.width && head.x + head.w > pad && head.y < pad + l.height && head.y + head.h > pad;
+    });
+  if (headOverChip(layout)) {
+    console.warn("A head is under the logo chip; shrinking the logos");
+    layout = (await layoutLogos(logos, bannerW, bannerH, 0.92, LOGOS_PER_ROW, pad, 0.7)) ?? layout;
+  }
   // Agreed rule: logos always sit in the top-left corner. The scene prompt and the
   // headline both keep that corner free, so there is no other corner to fall back to.
   const placed = layout;

@@ -111,22 +111,22 @@ export const VISUAL_STYLES: VisualStyleOption[] = [
 export const COMPOSITIONS: CompositionOption[] = [
   {
     id: "pyramid",
-    label: "פירמידה",
-    whenToChoose: "אירועים/גיוס פשוט עם תאריכים שעות ומקום",
+    label: "פירמידה (ברירת מחדל)",
+    whenToChoose: "מומלץ לרוב הפלאיירים: כותרת קצרה למעלה, ומתחתיה התמונה והפרטים",
     accessibility: "כותרות היררכיות",
     aiDescription: "סדר מלמעלה למטה פרטים שעות וכו'",
   },
   {
     id: "hero_center",
     label: "גיבור באמצע",
-    whenToChoose: "סיפורים רגשיים — כותרת אחת מרכזית בלבד",
+    whenToChoose: "מומלץ לפרסומים ברשתות חברתיות: דמות או חפץ אחד במרכז וכותרת קצרה",
     accessibility: "alt-text על תמונה מרכזית",
     aiDescription: "רגש ראשון, פרטים אחר כך",
   },
   {
     id: "modular_grid",
     label: "גריד מודולרי",
-    whenToChoose: "מגוון מידע/שירותים — קוביות תוכן",
+    whenToChoose: "מומלץ כשיש הרבה טקסט: אזור כיתוב גבוה יותר, עד שלוש שורות",
     accessibility: "בלוקים נפרדים ל-screen reader",
     aiDescription: "מידע מאורגן בקוביות",
   },

@@ -4,6 +4,7 @@ import { resolveIsPublic } from "./visibility";
 /** Fields a guide can change after the course was created. */
 export interface CourseEdits {
   title?: unknown;
+  subtitle?: unknown;
   description?: unknown;
   extendedDescription?: unknown;
   faqText?: unknown;
@@ -92,6 +93,7 @@ export function applyCourseEdits(
     if (!title) return { ok: false, error: "חסרה כותרת לקורס" };
     course.title = title;
   }
+  setOptional(course, "subtitle", text(edits.subtitle, 80));
   const description = text(edits.description, 600);
   if (description !== undefined) course.description = description;
 

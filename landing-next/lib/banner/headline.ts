@@ -248,13 +248,93 @@ export interface HeadlineText {
 }
 
 /**
+ * How much room the text gets for each composition. The pyramid (default) and the hero
+ * composition keep the text short and compact; the modular grid is for texts with a lot
+ * of words, so it gets a taller band and more lines.
+ */
+export interface TextLayout {
+  /** Lowest edge of the text band, as a share of the image height (tried from the largest). */
+  bandLimits: number[];
+  titleLines: number;
+  subtitleLines: number;
+  /** Widest line, as a share of the image width. */
+  maxWidth: number;
+}
+
+const TEXT_LAYOUTS: Record<string, TextLayout> = {
+  pyramid: { bandLimits: [0.36, 0.32, 0.28], titleLines: 2, subtitleLines: 2, maxWidth: 0.84 },
+  hero_center: { bandLimits: [0.32, 0.29, 0.26], titleLines: 2, subtitleLines: 1, maxWidth: 0.8 },
+  modular_grid: { bandLimits: [0.46, 0.42, 0.38], titleLines: 3, subtitleLines: 3, maxWidth: 0.88 },
+};
+
+export function textLayoutFor(composition?: string): TextLayout {
+  return TEXT_LAYOUTS[composition ?? ""] ?? TEXT_LAYOUTS.pyramid;
+}
+
+/** Smallest sizes a person can still read on the flyer; the text is cut, never shrunk below these. */
+export function minTitleSize(imageH: number): number {
+  return Math.max(28, Math.round(imageH * 0.05));
+}
+export function minSubtitleSize(imageH: number): number {
+  return Math.max(20, Math.round(imageH * 0.032));
+}
+
+/** Shorten at a word boundary so that it fits `maxLines` lines, ending with an ellipsis. */
+export function truncateToLines(
+  text: string,
+  measure: (s: string) => number,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const lines = wrapWords(text, measure, maxWidth);
+  if (lines.length <= maxLines && lines.every((l) => measure(l) <= maxWidth)) return lines;
+  const kept = lines.slice(0, maxLines);
+  let last = kept[kept.length - 1] ?? "";
+  const words = last.split(" ");
+  // Drop words (then letters, for one very long word) until the line plus the ellipsis fits.
+  while (words.length > 1 && measure(`${words.join(" ")}…`) > maxWidth) words.pop();
+  last = words.join(" ");
+  while (last.length > 1 && measure(`${last}…`) > maxWidth) last = last.slice(0, -1);
+  kept[kept.length - 1] = `${last}…`;
+  return kept;
+}
+
+/**
+ * Largest size (between `minSize` and `startSize`) at which the text fits in `maxLines`
+ * lines. Below the minimum readable size the text is shortened instead of shrunk further.
+ */
+export function fitLines(
+  text: string,
+  measureAt: (size: number) => (s: string) => number,
+  startSize: number,
+  minSize: number,
+  maxWidth: number,
+  maxLines: number
+): { size: number; lines: string[]; truncated: boolean } {
+  let size = Math.max(startSize, minSize);
+  const fits = (lines: string[], s: number) =>
+    lines.length <= maxLines && lines.every((l) => measureAt(s)(l) <= maxWidth);
+  let lines = wrapWords(text, measureAt(size), maxWidth);
+  while (size > minSize && !fits(lines, size)) {
+    size = Math.max(minSize, size - 2);
+    lines = wrapWords(text, measureAt(size), maxWidth);
+  }
+  if (fits(lines, size)) return { size, lines, truncated: false };
+  return { size, lines: truncateToLines(text, measureAt(size), maxWidth, maxLines), truncated: true };
+}
+
+/**
  * Draw the headline and subtitle on a text-free scene. `logoCount` and
- * `hasDetailsLine` size the zones the text must stay out of.
+ * `hasDetailsLine` size the zones the text must stay out of; `composition` decides how
+ * much room the text gets.
+ *
+ * Rules (agreed with the product owner): the text is always centred, always on a
+ * transparent dark box, never over a head, and never smaller than a readable size.
  */
 export async function drawHeadline(
   bannerBytes: Uint8Array,
   text: HeadlineText,
-  zones: { logoCount: number; hasDetailsLine: boolean },
+  zones: { logoCount: number; hasDetailsLine: boolean; composition?: string },
   people: Rect[] = []
 ): Promise<Uint8Array> {
   const canvasMod = await loadCanvas();
@@ -274,9 +354,10 @@ export async function drawHeadline(
     probe.font = `${font.weight} ${size}px ${font.stack}`;
     return probe.measureText(s).width;
   };
-  // The text block (and the soft box behind it) stays compact: never more than
-  // about a sixth of the picture.
-  let maxW = W * 0.68;
+  const cfg = textLayoutFor(zones.composition);
+  const MIN_TITLE = minTitleSize(H);
+  const MIN_SUB = minSubtitleSize(H);
+  const maxW = W * cfg.maxWidth;
   let maxBlockH = H * 0.2;
   // People padded a little, in pixels.
   const pad2 = Math.round(Math.min(W, H) * 0.015);
@@ -287,20 +368,13 @@ export async function drawHeadline(
     h: p.h * H + pad2 * 2,
   }));
 
-  const layoutAt = (titleStart: number) => {
-    // Largest size that keeps the text to at most two lines.
-    const fit = (value: string, startSize: number, minSize: number) => {
-      let size = startSize;
-      let lines = wrapWords(value, measureAt(size), maxW);
-      while (size > minSize && (lines.length > 2 || lines.some((l) => measureAt(size)(l) > maxW))) {
-        size -= 2;
-        lines = wrapWords(value, measureAt(size), maxW);
-      }
-      return { size, lines };
-    };
-    const titleFit = fit(title, titleStart, Math.round(H * 0.04));
-    const subSize = Math.max(18, Math.round(titleFit.size * 0.52));
-    const subFit = subtitle ? fit(subtitle, subSize, Math.max(16, Math.round(subSize * 0.7))) : null;
+  const layoutAt = (titleStart: number, withSubtitle = true) => {
+    const titleFit = fitLines(title, measureAt, titleStart, MIN_TITLE, maxW, cfg.titleLines);
+    const subSize = Math.max(MIN_SUB, Math.round(titleFit.size * 0.52));
+    const subFit =
+      subtitle && withSubtitle
+        ? fitLines(subtitle, measureAt, subSize, MIN_SUB, maxW, cfg.subtitleLines)
+        : null;
     const titleLH = Math.round(titleFit.size * 1.16);
     const subLH = subFit ? Math.round(subFit.size * 1.2) : 0;
     const gap = subFit ? Math.round(titleFit.size * 0.22) : 0;
@@ -314,13 +388,13 @@ export async function drawHeadline(
     };
     return { titleFit, subFit, titleLH, subLH, gap, block };
   };
-  /** Layout at the largest title size that stays within the compact cap. */
-  const compactLayout = (titleStart: number) => {
-    let size = titleStart;
-    let layout = layoutAt(size);
-    while (size > Math.round(H * 0.04) && layout.block.h > maxBlockH) {
-      size -= 2;
-      layout = layoutAt(size);
+  /** Layout at the largest title size whose block fits `maxBlockH` (never below the readable minimum). */
+  const compactLayout = (titleStart: number, withSubtitle = true) => {
+    let size = Math.max(titleStart, MIN_TITLE);
+    let layout = layoutAt(size, withSubtitle);
+    while (size > MIN_TITLE && layout.block.h > maxBlockH) {
+      size = Math.max(MIN_TITLE, size - 2);
+      layout = layoutAt(size, withSubtitle);
     }
     return layout;
   };
@@ -332,52 +406,61 @@ export async function drawHeadline(
   };
   const fallbackStats = { edge: 0, skin: 0, meanLum: 128, lumSpread: 0 };
 
-  // First choice: the text sits centred in the top third, right under the logo strip,
-  // on a translucent box. The scene prompt keeps people out of that third, so this is
-  // the normal case; the people check below only guards against a scene that ignored it.
+  // First choice: the text sits centred in the band under the logo strip. The band is
+  // tightened step by step, and also to end just above the highest head, so a smaller
+  // centred headline above the people beats a tiny one pushed into a corner. The
+  // subtitle is dropped only as a last resort, so the headline never lands on a face.
   let best: { layout: ReturnType<typeof layoutAt>; placement: Placement } | null = null;
   let topThird = false;
   {
     const yTop = Math.round((H * zonesPct.topPct) / 100) + Math.round(H * 0.02);
     const { heads: headAreas, bodies: bodyAreas } = splitPeople(padded);
-    maxW = W * 0.84;
-    // Tighten the band step by step: a smaller, centred headline above the people beats a
-    // tiny one pushed into a side corner.
-    for (const limitFrac of [0.36, 0.32, 0.28]) {
-      maxBlockH = Math.max(H * 0.1, Math.round(H * limitFrac) - yTop);
-      const layout = compactLayout(Math.round(H * 0.105));
-      const rect = {
-        x: Math.round((W - layout.block.w) / 2),
-        y: yTop,
-        w: layout.block.w,
-        h: layout.block.h,
-      };
-      const overlap = overlapFraction(rect, headAreas);
-      const bodyOverlap = overlapFraction(rect, bodyAreas);
-      if (overlap === 0 && bodyOverlap <= 0.05 && rect.y + rect.h <= H * 0.42) {
-        best = {
-          layout,
-          placement: {
-            x: rect.x,
-            y: rect.y,
-            align: "center",
-            stats: analysis ? regionStats(analysis, rect) : fallbackStats,
-            overlap,
-            bodyOverlap,
-          },
+    const limits = cfg.bandLimits.map((f) => Math.round(H * f));
+    if (headAreas.length) {
+      const headTop = Math.min(...headAreas.map((r) => r.y));
+      limits.push(Math.round(headTop - H * 0.01));
+    }
+    limits.sort((a, b) => b - a);
+    search: for (const withSubtitle of subtitle ? [true, false] : [true]) {
+      for (const limit of limits) {
+        maxBlockH = limit - yTop;
+        if (maxBlockH < MIN_TITLE * 1.2) continue;
+        const layout = compactLayout(Math.round(H * 0.105), withSubtitle);
+        if (layout.block.h > maxBlockH) continue;
+        const rect = {
+          x: Math.round((W - layout.block.w) / 2),
+          y: yTop,
+          w: layout.block.w,
+          h: layout.block.h,
         };
-        topThird = true;
-        break;
+        const overlap = overlapFraction(rect, headAreas);
+        const bodyOverlap = overlapFraction(rect, bodyAreas);
+        if (overlap === 0 && bodyOverlap <= 0.05) {
+          best = {
+            layout,
+            placement: {
+              x: rect.x,
+              y: rect.y,
+              align: "center",
+              stats: analysis ? regionStats(analysis, rect) : fallbackStats,
+              overlap,
+              bodyOverlap,
+            },
+          };
+          topThird = true;
+          if (!withSubtitle) console.warn("Subtitle dropped: no room above the people");
+          break search;
+        }
       }
     }
-    maxW = W * 0.68;
     maxBlockH = H * 0.2;
   }
 
-  // Otherwise: biggest text first; if it cannot avoid the people, try smaller text.
+  // Otherwise: biggest text first; if it cannot avoid the people, try smaller text
+  // (never below the readable minimum).
   const startSize = Math.round(H * 0.092);
   for (const factor of topThird ? [] : [1, 0.85, 0.72, 0.6]) {
-    const layout = compactLayout(Math.max(Math.round(startSize * factor), Math.round(H * 0.04)));
+    const layout = compactLayout(Math.max(Math.round(startSize * factor), MIN_TITLE));
     const placement = analysis
       ? pickPlacement(analysis, W, H, layout.block, zonesPct, padded)
       : { x: Math.round((W - layout.block.w) / 2), y: Math.round(H * 0.16), align: "center" as Align, stats: fallbackStats, overlap: 0, bodyOverlap: 0 };
@@ -393,6 +476,7 @@ export async function drawHeadline(
     }
   }
   const { layout, placement } = best!;
+  if (placement.overlap > 0) console.warn("Headline could not avoid a head; overlap share:", placement.overlap);
   const { titleFit, subFit, titleLH, subLH, gap, block } = layout;
 
   // Text always sits on a dark translucent box with white ink (same family as the
@@ -408,9 +492,8 @@ export async function drawHeadline(
   g.shadowColor = "rgba(0,0,0,0.55)";
   g.shadowBlur = Math.round(titleFit.size * 0.12);
   g.fillStyle = ink;
-  const anchorX =
-    placement.align === "right" ? pad + block.w : placement.align === "left" ? pad : pad + block.w / 2;
-  g.textAlign = placement.align === "center" ? "center" : placement.align;
+  const anchorX = pad + block.w / 2;
+  g.textAlign = "center";
   let cy = pad;
   g.font = `${font.weight} ${titleFit.size}px ${font.stack}`;
   for (const line of titleFit.lines) {
@@ -427,8 +510,7 @@ export async function drawHeadline(
     }
   }
 
-  // Soft box for contrast: translucent with feathered edges, never a solid panel. It is
-  // stronger over bodies or busy ground, and always only a little bigger than the text.
+  // The transparent box behind the text: always drawn, feathered edges, never a solid panel.
   const feather = Math.max(
     6,
     Math.min(topThird ? 8 : Math.round(titleFit.size * 0.45), placement.x - pad, placement.y - pad)
@@ -437,15 +519,39 @@ export async function drawHeadline(
   const textTop = Math.max(0, placement.y - pad);
   const scrimW = Math.min(W - textLeft - feather, block.w + pad * 2);
   const scrimH = Math.min(H - textTop - feather, block.h + pad * 2);
-  const overlays: OverlayOptions[] = [];
-  // The transparent box behind the text is always drawn.
-  overlays.push({
-    input: scrimSvg(scrimW, scrimH, feather, scrimColor, 0.5),
-    left: Math.max(0, textLeft - feather),
-    top: Math.max(0, textTop - feather),
-  });
-  overlays.push({ input: canvas.toBuffer("image/png"), left: textLeft, top: textTop });
+  const overlays: OverlayOptions[] = [
+    {
+      input: scrimSvg(scrimW, scrimH, feather, scrimColor, 0.5),
+      left: Math.max(0, textLeft - feather),
+      top: Math.max(0, textTop - feather),
+    },
+    { input: canvas.toBuffer("image/png"), left: textLeft, top: textTop },
+  ];
 
   const out = await sharp(Buffer.from(bannerBytes)).composite(overlays).png().toBuffer();
   return new Uint8Array(out);
+}
+
+/**
+ * drawHeadline that never fails the banner: if the placement logic throws, it is retried
+ * once without the people boxes, and if that also fails the scene is returned as it is
+ * (the logos and the details line are still added by the caller).
+ */
+export async function drawHeadlineSafe(
+  bannerBytes: Uint8Array,
+  text: HeadlineText,
+  zones: { logoCount: number; hasDetailsLine: boolean; composition?: string },
+  people: Rect[] = []
+): Promise<Uint8Array> {
+  try {
+    return await drawHeadline(bannerBytes, text, zones, people);
+  } catch (error) {
+    console.warn("Headline drawing failed, retrying without people boxes:", error);
+  }
+  try {
+    return await drawHeadline(bannerBytes, text, zones, []);
+  } catch (error) {
+    console.error("Headline drawing failed, keeping the scene without it:", error);
+    return bannerBytes;
+  }
 }

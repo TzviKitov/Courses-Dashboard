@@ -36,6 +36,8 @@ export type AudienceCategory = "youth" | "young_adults" | "guides";
 
 export interface CourseDetails {
   title: string;
+  /** Short line under the title on the flyer (the description stays on the website). */
+  subtitle?: string;
   description: string;
   duration: string;
   /** Display label derived from audience category, e.g. "נוער" */

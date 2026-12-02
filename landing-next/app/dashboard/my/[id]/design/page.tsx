@@ -52,6 +52,7 @@ export default async function EditDesignPage({
 
   const initial: DesignEditorCourse = {
     title: str(course.title),
+    subtitle: str(course.subtitle),
     description: str(course.description),
     duration: str(course.duration),
     location: str(course.location),
