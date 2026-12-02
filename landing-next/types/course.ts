@@ -126,6 +126,8 @@ export interface GeneratedAssets {
    * Storage files from tmp/{sessionId}/ -> courses/{landingId}/.
    */
   session_id?: string;
+  /** The single AI correction round was used on the current banner. */
+  revision_used?: boolean;
 }
 
 export interface LandingConfig {

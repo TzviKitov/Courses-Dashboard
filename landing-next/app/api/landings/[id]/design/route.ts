@@ -1,0 +1,105 @@
+import { userCanManageLanding } from "@/lib/auth/admin";
+import { getSupabaseAdmin, isSupabaseConfigured, isSupabaseDbEnabled } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/supabase/ssr";
+import { moveStoragePrefix, rewriteStorageUrl } from "@/lib/supabase/storage";
+
+/**
+ * PATCH /api/landings/[id]/design
+ * Replace a course's banner, hero background, theme colours and font after creation.
+ * The images were generated into tmp/{sessionId}/ by /api/banner; they are moved into a
+ * fresh courses/{id}/r{stamp}/ folder (new URLs, so cached old images never show again).
+ */
+type Body = {
+  sessionId?: string;
+  banner?: string;
+  bannerThumb?: string;
+  background?: string;
+  backgroundThumb?: string;
+  colors?: { primary?: string; accent?: string };
+  fontFamily?: string;
+};
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+export async function PATCH(
+  req: Request,
+  ctx: { params: Promise<{ id: string }> }
+) {
+  const { id } = await ctx.params;
+
+  if (!isSupabaseDbEnabled() || !isSupabaseConfigured()) {
+    return Response.json({ success: false, error: "נדרש Supabase" }, { status: 503 });
+  }
+  const user = await getCurrentUser();
+  if (!user) {
+    return Response.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  const admin = getSupabaseAdmin();
+  const { data: existing } = await admin
+    .from("landings")
+    .select("owner_id, assets, theme")
+    .eq("id", id)
+    .maybeSingle();
+  if (!existing) {
+    return Response.json({ success: false, error: "Not found" }, { status: 404 });
+  }
+  if (!(await userCanManageLanding(user, id, existing.owner_id))) {
+    return Response.json({ success: false, error: "Forbidden" }, { status: 403 });
+  }
+
+  let body: Body;
+  try {
+    body = (await req.json()) as Body;
+  } catch {
+    return Response.json({ success: false, error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
+  if (!/^[a-z0-9]{6,40}$/i.test(sessionId)) {
+    return Response.json({ success: false, error: "חסר מזהה תמונות" }, { status: 400 });
+  }
+  const fromPrefix = `tmp/${sessionId}`;
+  const urls = [body.banner, body.bannerThumb, body.background, body.backgroundThumb];
+  for (const u of urls) {
+    if (u !== undefined && (typeof u !== "string" || !u.includes(`/${fromPrefix}/`))) {
+      return Response.json({ success: false, error: "כתובת תמונה לא תקינה" }, { status: 400 });
+    }
+  }
+  if (!body.banner && !body.background) {
+    return Response.json({ success: false, error: "אין תמונות לשמירה" }, { status: 400 });
+  }
+
+  const toPrefix = `courses/${id}/r${Date.now().toString(36)}`;
+  const moved = await moveStoragePrefix(fromPrefix, toPrefix);
+  if (moved.errors.length > 0) {
+    console.warn("Design move had errors:", moved.errors);
+    if (moved.moved.length === 0) {
+      return Response.json({ success: false, error: "שמירת התמונות נכשלה" }, { status: 500 });
+    }
+  }
+
+  const prevAssets = (existing.assets ?? {}) as Record<string, unknown>;
+  const assets: Record<string, unknown> = { ...prevAssets };
+  if (body.banner) {
+    assets.bannerFullUrl = rewriteStorageUrl(body.banner, fromPrefix, toPrefix);
+    assets.bannerThumbUrl = rewriteStorageUrl(body.bannerThumb ?? body.banner, fromPrefix, toPrefix);
+  }
+  if (body.background) {
+    assets.backgroundFullUrl = rewriteStorageUrl(body.background, fromPrefix, toPrefix);
+    assets.backgroundThumbUrl = rewriteStorageUrl(body.backgroundThumb ?? body.background, fromPrefix, toPrefix);
+  }
+
+  const theme: Record<string, unknown> = { ...((existing.theme ?? {}) as Record<string, unknown>) };
+  if (body.colors?.primary && HEX.test(body.colors.primary)) theme.primary = body.colors.primary;
+  if (body.colors?.accent && HEX.test(body.colors.accent)) theme.accent = body.colors.accent;
+  if (typeof body.fontFamily === "string" && /^[\p{L}\p{N} _-]{1,60}$/u.test(body.fontFamily)) {
+    theme.fontFamily = body.fontFamily;
+  }
+
+  const { error } = await admin.from("landings").update({ assets, theme }).eq("id", id);
+  if (error) {
+    return Response.json({ success: false, error: error.message }, { status: 500 });
+  }
+  return Response.json({ success: true, assets });
+}

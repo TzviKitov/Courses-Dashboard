@@ -198,10 +198,9 @@ export function pickPlacement(
   const step = Math.max(2, Math.round(imageH * 0.01));
   const left = margin;
   const right = imageW - margin;
+  // Agreed rule: the headline and subtitle are always centred, never stuck to a side.
   const aligns: { align: Align; x: number; prior: number }[] = [
     { align: "center", x: Math.round((left + right - block.w) / 2), prior: 0 },
-    { align: "right", x: right - block.w, prior: 0.01 },
-    { align: "left", x: left, prior: 0.02 },
   ];
   let best: Placement | null = null;
   let bestCost = Infinity;
@@ -340,32 +339,36 @@ export async function drawHeadline(
   let topThird = false;
   {
     const yTop = Math.round((H * zonesPct.topPct) / 100) + Math.round(H * 0.02);
-    const limit = Math.round(H * 0.36);
-    maxW = W * 0.84;
-    maxBlockH = Math.max(H * 0.1, limit - yTop);
-    const layout = compactLayout(Math.round(H * 0.105));
-    const rect = {
-      x: Math.round((W - layout.block.w) / 2),
-      y: yTop,
-      w: layout.block.w,
-      h: layout.block.h,
-    };
     const { heads: headAreas, bodies: bodyAreas } = splitPeople(padded);
-    const overlap = overlapFraction(rect, headAreas);
-    const bodyOverlap = overlapFraction(rect, bodyAreas);
-    if (overlap === 0 && bodyOverlap <= 0.05 && rect.y + rect.h <= H * 0.42) {
-      best = {
-        layout,
-        placement: {
-          x: rect.x,
-          y: rect.y,
-          align: "center",
-          stats: analysis ? regionStats(analysis, rect) : fallbackStats,
-          overlap,
-          bodyOverlap,
-        },
+    maxW = W * 0.84;
+    // Tighten the band step by step: a smaller, centred headline above the people beats a
+    // tiny one pushed into a side corner.
+    for (const limitFrac of [0.36, 0.32, 0.28]) {
+      maxBlockH = Math.max(H * 0.1, Math.round(H * limitFrac) - yTop);
+      const layout = compactLayout(Math.round(H * 0.105));
+      const rect = {
+        x: Math.round((W - layout.block.w) / 2),
+        y: yTop,
+        w: layout.block.w,
+        h: layout.block.h,
       };
-      topThird = true;
+      const overlap = overlapFraction(rect, headAreas);
+      const bodyOverlap = overlapFraction(rect, bodyAreas);
+      if (overlap === 0 && bodyOverlap <= 0.05 && rect.y + rect.h <= H * 0.42) {
+        best = {
+          layout,
+          placement: {
+            x: rect.x,
+            y: rect.y,
+            align: "center",
+            stats: analysis ? regionStats(analysis, rect) : fallbackStats,
+            overlap,
+            bodyOverlap,
+          },
+        };
+        topThird = true;
+        break;
+      }
     }
     maxW = W * 0.68;
     maxBlockH = H * 0.2;
@@ -427,7 +430,7 @@ export async function drawHeadline(
   // Soft box for contrast: translucent with feathered edges, never a solid panel. It is
   // stronger over bodies or busy ground, and always only a little bigger than the text.
   const feather = Math.max(
-    0,
+    6,
     Math.min(topThird ? 8 : Math.round(titleFit.size * 0.45), placement.x - pad, placement.y - pad)
   );
   const textLeft = Math.max(0, placement.x - pad);
@@ -435,13 +438,12 @@ export async function drawHeadline(
   const scrimW = Math.min(W - textLeft - feather, block.w + pad * 2);
   const scrimH = Math.min(H - textTop - feather, block.h + pad * 2);
   const overlays: OverlayOptions[] = [];
-  if (feather >= 4) {
-    overlays.push({
-      input: scrimSvg(scrimW, scrimH, feather, scrimColor, topThird ? 0.52 : 0.5),
-      left: textLeft - feather,
-      top: textTop - feather,
-    });
-  }
+  // The transparent box behind the text is always drawn.
+  overlays.push({
+    input: scrimSvg(scrimW, scrimH, feather, scrimColor, 0.5),
+    left: Math.max(0, textLeft - feather),
+    top: Math.max(0, textTop - feather),
+  });
   overlays.push({ input: canvas.toBuffer("image/png"), left: textLeft, top: textTop });
 
   const out = await sharp(Buffer.from(bannerBytes)).composite(overlays).png().toBuffer();
