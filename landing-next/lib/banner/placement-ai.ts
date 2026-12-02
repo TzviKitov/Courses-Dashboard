@@ -57,7 +57,7 @@ export async function detectPeople(
           role: "user",
           parts: [
             {
-              text: 'Detect every person in this image, including small and partly visible ones. For each person return the bounding box of the whole visible person, from the top of the head to the lowest visible part. Reply with JSON only: [{"box_2d":[ymin,xmin,ymax,xmax]}] with values from 0 to 1000.',
+              text: 'Detect every person in this image, including small and partly visible ones, and people shown inside photos, tiles or frames that are part of the image. For each person return the bounding box of the whole visible person, from the top of the head to the lowest visible part. Reply with JSON only: [{"box_2d":[ymin,xmin,ymax,xmax]}] with values from 0 to 1000.',
             },
             { inlineData: { mimeType, data: Buffer.from(imageBytes).toString("base64") } },
           ],

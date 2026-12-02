@@ -677,7 +677,9 @@ export async function POST(req: Request) {
             );
             throwIfAborted(signal);
             // A vision model finds the people; the text is placed where it covers none of them.
-            const found = await detectPeople(client, scene);
+            let found = await detectPeople(client, scene);
+            // The detector sometimes returns nothing for a picture with people: ask once more (a cheap text call).
+            if (found.length === 0) found = await detectPeople(client, scene);
             const drawn = await drawHeadlineReport(scene, headlineText, headlineZones, found);
             bannerBytes = drawn.bytes;
             sharedScene = scene;
