@@ -25,6 +25,19 @@ export async function GET(req: Request) {
   const origin = getAuthOrigin(req);
 
   if (!code) {
+    // The provider (for example Microsoft) can send the person back with an error instead of a code,
+    // such as "admin approval required" or "no email from the provider". Say so instead of
+    // silently landing on the home page.
+    const providerError = url.searchParams.get("error_description") || url.searchParams.get("error");
+    if (providerError) {
+      const code2 = url.searchParams.get("error_code") || url.searchParams.get("error") || "provider_error";
+      console.error("OAuth provider returned an error:", providerError);
+      const res = NextResponse.redirect(
+        `${origin}/auth/login?error=${encodeURIComponent("הכניסה לא הושלמה: " + providerError.slice(0, 200))}&why=${encodeURIComponent(code2.slice(0, 60))}`
+      );
+      res.headers.set("Cache-Control", "private, no-store");
+      return res;
+    }
     return NextResponse.redirect(`${origin}${redirect}`);
   }
 
