@@ -18,6 +18,7 @@ import { CreateWizardProgress } from "@/components/course/CreateWizardProgress";
 import { isNonGalleryAudience } from "@/lib/landings/visibility";
 import { COURSE_CREATE_STEP_KEY } from "@/lib/course/create-wizard";
 import { useToast } from "@/components/ui/Toast";
+import { Switch } from "@/components/ui/Switch";
 import {
   HEBREW_FONTS,
   getFontById,
@@ -506,24 +507,15 @@ export default function LandingConfigPage() {
                         : "אין לוגואים שנבחרו בשלב 1"}
                     </p>
                   </div>
-                  <label
-                    className={`relative inline-flex items-center ${
-                      hasLogos ? "cursor-pointer" : "cursor-not-allowed"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={showPartnerLogos && hasLogos}
-                      disabled={!hasLogos}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setShowPartnerLogos(checked);
-                        updateLandingConfig({ show_partner_logos: checked });
-                      }}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-course/20 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-course peer-disabled:opacity-50"></div>
-                  </label>
+                  <Switch
+                    label="הצגת לוגואים בדף הנחיתה"
+                    checked={showPartnerLogos && hasLogos}
+                    disabled={!hasLogos}
+                    onChange={(checked) => {
+                      setShowPartnerLogos(checked);
+                      updateLandingConfig({ show_partner_logos: checked });
+                    }}
+                  />
                 </div>
 
                 {/* Payment link */}
@@ -556,19 +548,14 @@ export default function LandingConfigPage() {
                       אם מופעל, יתווסף שדה &quot;זמינות לראיון&quot; בטופס
                     </p>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={requiresInterview}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setRequiresInterview(checked);
-                        persistFontAndConfig({ requires_interview: checked });
-                      }}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-course/20 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-course"></div>
-                  </label>
+                  <Switch
+                    label="נדרש ראיון קבלה"
+                    checked={requiresInterview}
+                    onChange={(checked) => {
+                      setRequiresInterview(checked);
+                      persistFontAndConfig({ requires_interview: checked });
+                    }}
+                  />
                 </div>
 
                 {/* Co-guide */}
@@ -605,21 +592,16 @@ export default function LandingConfigPage() {
                           : "דלוק: הקורס יופיע בגלריה. אפשר לכבות אם רוצים קורס שמגיעים אליו רק בקישור."}
                     </p>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={!hidden && !forcedHidden}
-                      disabled={forcedHidden}
-                      aria-label="הצגה בגלריה"
-                      onChange={(e) => {
-                        const nextHidden = !e.target.checked;
-                        setHidden(nextHidden);
-                        persistFontAndConfig({ hidden: nextHidden });
-                      }}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-course/20 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-course"></div>
-                  </label>
+                  <Switch
+                    label="הצגה בגלריה"
+                    checked={!hidden && !forcedHidden}
+                    disabled={forcedHidden}
+                    onChange={(checked) => {
+                      const nextHidden = !checked;
+                      setHidden(nextHidden);
+                      persistFontAndConfig({ hidden: nextHidden });
+                    }}
+                  />
                 </div>
 
                 {/* Font: same as banner or custom */}

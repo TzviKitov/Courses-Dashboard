@@ -64,6 +64,7 @@ export default async function EditCoursePage({
     ageRange: str(course.ageRange),
     instructorName: str(course.instructorName),
     organization: str(course.organization),
+    programAreas: Array.isArray(course.programAreas) ? (course.programAreas as string[]) : [],
     role: str(course.role),
     contactPhone: str(course.contactPhone),
     contactEmail: str(course.contactEmail),

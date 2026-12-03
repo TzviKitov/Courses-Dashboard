@@ -42,7 +42,7 @@ export function ManagementBottomNav({
       ? [
           {
             href: "/create",
-            label: "יצירת קורס",
+            label: "צור מענים",
             icon: "add_circle",
             match: (path: string) => path.startsWith("/create"),
           },

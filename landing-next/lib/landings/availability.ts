@@ -30,7 +30,7 @@ export const AVAILABILITY_STATUS_LABEL: Record<
   string
 > = {
   open: "פתוח",
-  year_round: "קבוע (כל השנה)",
+  year_round: "מענה (פתוח כל השנה)",
   ended: "הסתיים",
 };
 

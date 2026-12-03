@@ -24,6 +24,7 @@ import {
 import { getFontById } from "@/constants/fonts";
 import { LogoPicker } from "./LogoPicker";
 import { BannerPreview } from "./BannerPreview";
+import { ProgramAreaPicker } from "./ProgramAreaPicker";
 import { BannerRevision } from "./BannerRevision";
 import { DesignGuidePanel } from "./design/DesignGuidePanel";
 import { CreateWizardProgress } from "./CreateWizardProgress";
@@ -237,6 +238,17 @@ export function CourseForm() {
     });
   };
 
+  const updateProgramAreas = (areas: string[]) => {
+    setCourseData((prev) => {
+      const updated = {
+        ...prev,
+        course_details: { ...prev.course_details, program_areas: areas },
+      };
+      saveToStorage(updated);
+      return updated;
+    });
+  };
+
   const updateDesignPreferences = (next: DesignPreferences) => {
     setCourseData((prev) => {
       const bannerFont = getFontById(next.fonts.banner_font_id);
@@ -308,7 +320,7 @@ export function CourseForm() {
       { value: d.title },
       { value: d.description },
       { value: d.instructor_name },
-      { value: d.organization },
+      { value: (d.program_areas ?? []).join(",") },
       { value: d.role },
     ];
   };
@@ -813,24 +825,11 @@ export function CourseForm() {
                     required
                   />
                 </label>
-                <label className="flex flex-col gap-2">
-                  <span className="text-sm font-semibold text-gray-900">
-                    ארגון <span className="text-red-500">*</span>
-                  </span>
-                  <input
-                    type="text"
-                    value={courseData.course_details.organization}
-                    onChange={(e) =>
-                      updateCourseDetails("organization", e.target.value)
-                    }
-                    className={fieldClass(
-                      courseData.course_details.organization,
-                      "h-12 px-4 placeholder:text-gray-400"
-                    )}
-                    placeholder="שם הארגון"
-                    required
-                  />
-                </label>
+                <ProgramAreaPicker
+                  required
+                  value={courseData.course_details.program_areas ?? []}
+                  onChange={updateProgramAreas}
+                />
                 <label className="flex flex-col gap-2">
                   <span className="text-sm font-semibold text-gray-900">
                     תפקיד <span className="text-red-500">*</span>

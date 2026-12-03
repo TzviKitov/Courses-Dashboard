@@ -41,6 +41,7 @@ export interface LandingPageData {
     courseType?: "one_time" | "training" | "year_round";
     instructorName?: string;
     organization?: string;
+    programAreas?: string[];
     role?: string;
     contactPhone?: string;
     contactEmail?: string;

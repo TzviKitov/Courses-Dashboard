@@ -136,7 +136,7 @@ export async function DashboardNav({
           className={`av-btn av-btn-primary ${hideOnMobile ? "hidden md:inline-flex" : ""}`}
         >
           <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 20 }}>add</span>
-          צור קורס חדש
+          צור מענים
         </Link>
         )}
     </nav>

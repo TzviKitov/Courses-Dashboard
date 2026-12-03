@@ -13,6 +13,7 @@ import {
   ResponsiveRecords,
 } from "@/components/dashboard/ResponsiveRecords";
 import { useToast } from "@/components/ui/Toast";
+import { Switch } from "@/components/ui/Switch";
 import { BulkAddGuides } from "./BulkAddGuides";
 
 interface AccountRow extends ProfileRow {
@@ -444,48 +445,45 @@ function AccountCaps({
   if (row.role === "student") return null;
   return (
     <div className="text-xs space-y-1">
-      <label className="flex items-center gap-1">
-        <input
-          type="checkbox"
+      <div className="flex items-center justify-between gap-2">
+        <span>ייצוא CSV</span>
+        <Switch
+          label="ייצוא CSV"
+          showState={false}
           checked={row.can_export_registrants !== false}
-          onChange={(e) =>
-            void act(row.id, "patch_caps", {
-              can_export_registrants: e.target.checked,
-              can_view_sensitive_notes: Boolean(row.can_view_sensitive_notes),
-              can_export_sensitive_notes: Boolean(row.can_export_sensitive_notes),
-            })
-          }
+          onChange={(checked) => void act(row.id, "patch_caps", {
+              can_export_registrants: checked,
+              can_view_sensitive_notes: Boolean(row.can_view_sensitive_notes),
+              can_export_sensitive_notes: Boolean(row.can_export_sensitive_notes),
+            })}
         />
-        ייצוא CSV
-      </label>
-      <label className="flex items-center gap-1">
-        <input
-          type="checkbox"
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span>צפייה בהערות</span>
+        <Switch
+          label="צפייה בהערות"
+          showState={false}
           checked={Boolean(row.can_view_sensitive_notes)}
-          onChange={(e) =>
-            void act(row.id, "patch_caps", {
-              can_export_registrants: row.can_export_registrants !== false,
-              can_view_sensitive_notes: e.target.checked,
-              can_export_sensitive_notes: Boolean(row.can_export_sensitive_notes),
-            })
-          }
+          onChange={(checked) => void act(row.id, "patch_caps", {
+              can_export_registrants: row.can_export_registrants !== false,
+              can_view_sensitive_notes: checked,
+              can_export_sensitive_notes: Boolean(row.can_export_sensitive_notes),
+            })}
         />
-        צפייה בהערות
-      </label>
-      <label className="flex items-center gap-1">
-        <input
-          type="checkbox"
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span>ייצוא הערות</span>
+        <Switch
+          label="ייצוא הערות"
+          showState={false}
           checked={Boolean(row.can_export_sensitive_notes)}
-          onChange={(e) =>
-            void act(row.id, "patch_caps", {
-              can_export_registrants: row.can_export_registrants !== false,
-              can_view_sensitive_notes: Boolean(row.can_view_sensitive_notes),
-              can_export_sensitive_notes: e.target.checked,
-            })
-          }
+          onChange={(checked) => void act(row.id, "patch_caps", {
+              can_export_registrants: row.can_export_registrants !== false,
+              can_view_sensitive_notes: Boolean(row.can_view_sensitive_notes),
+              can_export_sensitive_notes: checked,
+            })}
         />
-        ייצוא הערות
-      </label>
+      </div>
     </div>
   );
 }

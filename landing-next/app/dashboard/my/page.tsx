@@ -151,7 +151,7 @@ export default async function MyDashboardPage() {
             className="inline-block px-4 py-2 rounded-md text-white text-sm font-bold hover-nudge"
             style={{ background: "var(--brand-accent)" }}
           >
-            צור קורס ראשון
+            צור את המענה הראשון
           </Link>
         </div>
       ) : (

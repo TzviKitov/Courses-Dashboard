@@ -25,6 +25,9 @@ export function sectorColors(sector: string): CSSProperties {
   if (sector === "haredi") {
     return { background: "var(--sector-haredi)", color: "var(--sector-haredi-on)" };
   }
+  if (sector === "religious") {
+    return { background: "var(--sector-religious)", color: "var(--sector-religious-on)" };
+  }
   if (sector === "east_jerusalem") {
     return { background: "var(--sector-east-jerusalem)", color: "var(--sector-east-jerusalem-on)" };
   }

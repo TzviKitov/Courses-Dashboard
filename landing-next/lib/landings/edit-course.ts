@@ -1,4 +1,4 @@
-import { formatScheduleDates } from "../../types/course";
+import { cleanProgramAreas, formatScheduleDates } from "../../types/course";
 import { resolveIsPublic } from "./visibility";
 
 /** Fields a guide can change after the course was created. */
@@ -14,6 +14,7 @@ export interface CourseEdits {
   ageRange?: unknown;
   instructorName?: unknown;
   organization?: unknown;
+  programAreas?: unknown;
   role?: unknown;
   contactPhone?: unknown;
   contactEmail?: unknown;
@@ -105,6 +106,11 @@ export function applyCourseEdits(
   setOptional(course, "ageRange", text(edits.ageRange, SHORT));
   setOptional(course, "instructorName", text(edits.instructorName, SHORT));
   setOptional(course, "organization", text(edits.organization, SHORT));
+  if (edits.programAreas !== undefined) {
+    const areas = cleanProgramAreas(edits.programAreas);
+    if (areas.length > 0) course.programAreas = areas;
+    else delete course.programAreas;
+  }
   setOptional(course, "role", text(edits.role, SHORT));
   setOptional(course, "contactPhone", text(edits.contactPhone, 40));
   setOptional(course, "contactEmail", text(edits.contactEmail, 254));

@@ -48,7 +48,8 @@ export function CourseDetails({ course, partnerLogos }: CourseDetailsProps) {
     { icon: "cake", label: "טווח גילאים", value: course.ageRange },
     { icon: "diversity_3", label: "מגזר", value: sectorLabel },
     { icon: "wc", label: "הפרדה מגדרית", value: genderLabel },
-    { icon: "category", label: "סוג קורס", value: courseTypeLabel },
+    { icon: "category", label: "סוג", value: courseTypeLabel },
+    { icon: "account_tree", label: "מאיפה בקידום", value: course.programAreas?.length ? course.programAreas.join(", ") : undefined },
     { icon: "call", label: "לפרטים נוספים", value: course.contactPhone },
   ].filter((d) => d.value); // Only show items with values
 

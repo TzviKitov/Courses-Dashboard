@@ -10,7 +10,7 @@ export type TargetAudienceTag =
   | "students"
   | "general";
 
-export type Sector = "haredi" | "east_jerusalem" | "general";
+export type Sector = "haredi" | "religious" | "east_jerusalem" | "general";
 
 export type AcceptanceStatus = "accepted" | "rejected";
 export type CompletionStatus = "completed" | "dropped";

@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useToast } from "@/components/ui/Toast";
+import { Switch } from "@/components/ui/Switch";
+import { ProgramAreaPicker } from "@/components/course/ProgramAreaPicker";
 
 export interface EditCourseValues {
   title: string;
@@ -16,6 +18,7 @@ export interface EditCourseValues {
   ageRange: string;
   instructorName: string;
   organization: string;
+  programAreas: string[];
   role: string;
   contactPhone: string;
   contactEmail: string;
@@ -117,18 +120,13 @@ export function EditCourseForm({
     label: string,
     hint: string
   ) => (
-    <label className="flex items-start gap-3">
-      <input
-        type="checkbox"
-        checked={v[key]}
-        onChange={(e) => set(key, e.target.checked)}
-        className="mt-1 h-5 w-5"
-      />
+    <div className="flex items-start justify-between gap-3">
       <span>
         <span className="block text-sm font-semibold text-gray-900">{label}</span>
         <span className="block text-xs text-gray-500">{hint}</span>
       </span>
-    </label>
+      <Switch label={label} checked={v[key]} onChange={(checked) => set(key, checked)} />
+    </div>
   );
 
   return (
@@ -167,10 +165,11 @@ export function EditCourseForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {field("instructorName", "שם המדריך")}
           {field("role", "תפקיד")}
-          {field("organization", "ארגון")}
+          {field("organization", "שם הארגון (אם יש)")}
           {field("contactPhone", "טלפון", { type: "tel", ltr: true })}
           {field("contactEmail", "מייל", { type: "email", ltr: true })}
           {field("price", "מחיר (ש״ח)", { type: "number", ltr: true })}
+          <ProgramAreaPicker value={v.programAreas} onChange={(next) => set("programAreas", next)} />
         </div>
         {field("paymentLink", "לינק תשלום", { type: "url", ltr: true })}
       </section>
@@ -182,14 +181,7 @@ export function EditCourseForm({
           "נדרש ראיון קבלה",
           "יתווסף שדה זמינות לראיון בטופס ההרשמה"
         )}
-        <label className="flex items-start gap-3">
-          <input
-            type="checkbox"
-            checked={!v.hidden && !hiddenLocked}
-            disabled={hiddenLocked}
-            onChange={(e) => set("hidden", !e.target.checked)}
-            className="mt-1 h-5 w-5"
-          />
+        <div className="flex items-start justify-between gap-3">
           <span>
             <span className="block text-sm font-semibold text-gray-900">הצגה בגלריה</span>
             <span className="block text-xs text-gray-500">
@@ -198,7 +190,13 @@ export function EditCourseForm({
                 : "כשזה כבוי הקורס לא מופיע בגלריה, ומי שיש לו את הקישור יכול להיכנס ולהירשם."}
             </span>
           </span>
-        </label>
+          <Switch
+            label="הצגה בגלריה"
+            checked={!v.hidden && !hiddenLocked}
+            disabled={hiddenLocked}
+            onChange={(checked) => set("hidden", !checked)}
+          />
+        </div>
       </section>
 
       <p className="text-xs text-gray-500">

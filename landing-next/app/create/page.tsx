@@ -1,8 +1,8 @@
 import { CourseForm } from "@/components/course";
 
 export const metadata = {
-  title: "יצירת קורס",
-  description: "צור קורס חדש עם דף נחיתה מותאם אישית",
+  title: "צור מענים",
+  description: "צור הכשרה, קבוצה, אירוע או מענה חדש עם דף נחיתה מותאם אישית",
 };
 
 export default function CreateCoursePage() {
