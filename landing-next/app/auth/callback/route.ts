@@ -44,7 +44,7 @@ export async function GET(req: Request) {
       return response;
     }
     response = NextResponse.redirect(
-      `${origin}/auth/login?error=${encodeURIComponent("הכניסה עם Google או Microsoft לא הושלמה. נסו שוב, ואם זה חוזר, היכנסו עם מייל וסיסמה.")}`
+      `${origin}/auth/login?error=${encodeURIComponent("הכניסה עם Google או Microsoft לא הושלמה. נסו שוב, ואם זה חוזר, היכנסו עם מייל וסיסמה.")}&why=${encodeURIComponent(error?.name || error?.message?.slice(0, 40) || "unknown")}`
     );
     response.headers.set("Cache-Control", "private, no-store");
     return response;
