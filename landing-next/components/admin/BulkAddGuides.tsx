@@ -12,7 +12,7 @@ import {
   type RowProblem,
 } from "@/lib/admin/bulk-guides";
 
-type Checked = BulkRow & { exists: boolean };
+type Checked = BulkRow & { exists: boolean; neverSignedIn: boolean };
 
 type ResultStatus =
   | "created"
@@ -101,12 +101,13 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
       const body = await res.json();
       if (!res.ok || !body.success) throw new Error(body.error || "הבדיקה נכשלה");
       setRows(
-        (body.rows as (BulkRow & { problem: RowProblem | null; exists: boolean })[]).map((r) => ({
+        (body.rows as (BulkRow & { problem: RowProblem | null; exists: boolean; neverSignedIn: boolean })[]).map((r) => ({
           line: r.line,
           name: r.name,
           email: r.email,
           problem: r.problem ?? undefined,
           exists: r.exists,
+          neverSignedIn: Boolean(r.neverSignedIn),
         }))
       );
     } catch (e) {
@@ -257,7 +258,7 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
           <div className="flex flex-wrap gap-2 text-xs">
             <span className="px-3 py-1 rounded-full bg-green-100 text-green-900">{counts.ready} יווצרו</span>
             {counts.exists > 0 && (
-              <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900">{counts.exists} כבר קיימים, ידולגו</span>
+              <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900">{counts.exists} כבר במערכת, לא יתווספו שוב</span>
             )}
             {counts.duplicate > 0 && (
               <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900">{counts.duplicate} כפולים ברשימה</span>
@@ -290,7 +291,10 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
                       {r.problem ? (
                         <span className="text-red-700">{PROBLEM_LABEL_HE[r.problem]}</span>
                       ) : r.exists ? (
-                        <span className="text-amber-800">כבר קיים, ידולג</span>
+                        <span className="text-amber-800">
+                          כבר במערכת, לא יתווסף
+                          {r.neverSignedIn ? " (עוד לא נכנס/ה)" : ""}
+                        </span>
                       ) : (
                         <span className="text-green-800">יווצר</span>
                       )}

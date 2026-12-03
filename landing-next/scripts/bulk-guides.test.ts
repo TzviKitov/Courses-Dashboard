@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   MAX_BULK_ROWS,
   csvCell,
+  markExisting,
   parseGuideList,
   revalidateRows,
   toCsv,
@@ -61,6 +62,44 @@ describe("bulk guides: parsing a pasted list", () => {
     assert.equal(noName.problem, "missing_name");
   });
 
+  it("reads a name on one line and the email on the next (a list copied from a chat)", () => {
+    const pasted = [
+      "דנה לוי ",
+      "dana_l@example.org",
+      "יוסי כהן",
+      "Yossi770@example.com",
+      "",
+      "מיכל ברק",
+      "",
+      "Michal_b@example.org",
+      "אבי שמש ",
+      "Avi@example.org",
+    ].join("\n");
+    const { rows } = parseGuideList(pasted);
+    assert.deepEqual(
+      rows.map((r) => [r.name, r.email, r.problem]),
+      [
+        ["דנה לוי", "dana_l@example.org", undefined],
+        ["יוסי כהן", "yossi770@example.com", undefined],
+        ["מיכל ברק", "michal_b@example.org", undefined],
+        ["אבי שמש", "avi@example.org", undefined],
+      ]
+    );
+    assert.equal(rows[0].line, 1);
+  });
+
+  it("does not glue a name to the next row's name, and leaves a lone name as an invalid row", () => {
+    const { rows } = parseGuideList("דנה לוי\nיוסי כהן, yossi@example.org\nגיל");
+    assert.deepEqual(
+      rows.map((r) => [r.name, r.problem]),
+      [
+        ["", "invalid_email"],
+        ["יוסי כהן", undefined],
+        ["", "invalid_email"],
+      ]
+    );
+  });
+
   it("keeps a line with no @ visible as an invalid row", () => {
     const { rows } = parseGuideList("דנה לוי");
     assert.equal(rows.length, 1);
@@ -109,5 +148,40 @@ describe("bulk guides: CSV export", () => {
 
   it("starts with a BOM so Excel reads Hebrew", () => {
     assert.ok(toCsv([["שם", "מייל"]]).startsWith("﻿"));
+  });
+});
+
+describe("bulk guides: nobody is added twice", () => {
+  const existing = new Map([
+    ["dana@example.com", { neverSignedIn: false }],
+    ["yossi@example.org", { neverSignedIn: true }],
+  ]);
+
+  it("marks rows whose email already has an account, whatever the case, and who never signed in", () => {
+    const { rows } = parseGuideList("דנה, DANA@example.com\nיוסי, yossi@example.org\nמיכל, michal@example.com");
+    const marked = markExisting(rows, existing);
+    assert.deepEqual(
+      marked.map((r) => [r.email, r.exists, r.neverSignedIn]),
+      [
+        ["dana@example.com", true, false],
+        ["yossi@example.org", true, true],
+        ["michal@example.com", false, false],
+      ]
+    );
+  });
+
+  it("leaves rows with a problem alone", () => {
+    const marked = markExisting(parseGuideList("דנה, dana@example").rows, existing);
+    assert.equal(marked[0].exists, false);
+    assert.equal(marked[0].problem, "invalid_email");
+  });
+
+  it("the same list pasted again marks everyone who was added the first time", () => {
+    const list = "דנה, dana@example.com\nמיכל, michal@example.com";
+    const first = markExisting(parseGuideList(list).rows, existing);
+    assert.deepEqual(first.map((r) => r.exists), [true, false]);
+    const after = new Map(existing).set("michal@example.com", { neverSignedIn: true });
+    const second = markExisting(parseGuideList(list).rows, after);
+    assert.deepEqual(second.map((r) => r.exists), [true, true]);
   });
 });

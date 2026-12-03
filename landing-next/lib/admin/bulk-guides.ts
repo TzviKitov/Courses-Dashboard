@@ -102,21 +102,42 @@ function isHeader(raw: string): boolean {
   return cells.length > 0 && cells.every((c) => c === "" || HEADER_WORDS.has(c)) && cells.some((c) => c !== "");
 }
 
-/** Turn pasted text into rows with their problems. Rows beyond the cap are dropped. */
+/**
+ * Turn pasted text into rows with their problems. Rows beyond the cap are dropped.
+ * A name on one line followed by an email alone on the next line (how a list looks when
+ * copied from a chat or a document) is read as one row.
+ */
 export function parseGuideList(text: string): { rows: BulkRow[]; truncated: boolean } {
   const lines = text.split(/\r\n|\n|\r/);
   const rows: BulkRow[] = [];
   const seen = new Set<string>();
   let truncated = false;
+  let first = true;
+  const emailOnly = (s: string) => /^[^\s@]+@[^\s@]+$/.test(s);
   for (let i = 0; i < lines.length; i++) {
-    if (i === 0 && isHeader(lines[i])) continue;
-    const parsed = parseLine(lines[i]);
+    const current = clean(lines[i]);
+    if (!current) continue;
+    if (first) {
+      first = false;
+      if (isHeader(lines[i])) continue;
+    }
+    let source = lines[i];
+    const lineNo = i + 1;
+    if (!current.includes("@")) {
+      let j = i + 1;
+      while (j < lines.length && !clean(lines[j])) j++;
+      if (j < lines.length && emailOnly(clean(lines[j]))) {
+        source = `${current}\t${clean(lines[j])}`;
+        i = j;
+      }
+    }
+    const parsed = parseLine(source);
     if (!parsed) continue;
     if (rows.length >= MAX_BULK_ROWS) {
       truncated = true;
       break;
     }
-    rows.push(withProblem({ line: i + 1, name: parsed.name.replace(/\s+/g, " ").trim(), email: parsed.email }, seen));
+    rows.push(withProblem({ line: lineNo, name: parsed.name.replace(/\s+/g, " ").trim(), email: parsed.email }, seen));
   }
   return { rows, truncated };
 }
@@ -161,4 +182,24 @@ export function csvCell(value: string): string {
 export function toCsv(rows: string[][]): string {
   // BOM so Excel opens Hebrew correctly.
   return "﻿" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+}
+
+/** What the system knows about an existing account. */
+export interface ExistingAccount {
+  /** The account was created but the person never signed in (the invitation was not used). */
+  neverSignedIn: boolean;
+}
+
+/**
+ * Who is already in the system, by email (compared in lower case). A row with a problem is
+ * left alone; a row whose email has an account must never be created again.
+ */
+export function markExisting<T extends BulkRow>(
+  rows: T[],
+  existing: Map<string, ExistingAccount>
+): (T & { exists: boolean; neverSignedIn: boolean })[] {
+  return rows.map((r) => {
+    const found = r.problem ? undefined : existing.get(r.email.toLowerCase());
+    return { ...r, exists: Boolean(found), neverSignedIn: Boolean(found?.neverSignedIn) };
+  });
 }
