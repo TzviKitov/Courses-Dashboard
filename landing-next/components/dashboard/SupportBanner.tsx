@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { showSupportBanner } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n/provider";
 
 const FOOTER_GAP_PX = 12;
 
@@ -9,6 +11,13 @@ const FOOTER_GAP_PX = 12;
  * the bottom navigation on mobile. It lifts above the footer while scrolling.
  */
 export function SupportBanner() {
+  // the product owner does not want this banner in the Arabic interface
+  const lang = useLang();
+  if (!showSupportBanner(lang)) return null;
+  return <SupportBannerCard />;
+}
+
+function SupportBannerCard() {
   const bannerRef = useRef<HTMLDivElement>(null);
   const liftRef = useRef(0);
   const [lift, setLift] = useState(0);

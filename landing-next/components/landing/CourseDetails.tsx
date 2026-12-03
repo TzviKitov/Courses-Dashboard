@@ -9,11 +9,14 @@ import {
   COURSE_TYPE_OPTIONS,
   GENDER_SEPARATION_OPTIONS,
   SECTOR_OPTIONS,
+  TARGET_AUDIENCE_LABELS,
 } from "@/types/course";
+import { labelFor, localizeAudienceText, tr, type Lang } from "@/lib/i18n";
 
 interface CourseDetailsProps {
   course: LandingPageData["course"];
   partnerLogos?: LandingPageData["assets"]["partnerLogos"];
+  lang?: Lang;
 }
 
 function scheduleDatesLabel(course: LandingPageData["course"]): string | undefined {
@@ -24,32 +27,41 @@ function scheduleDatesLabel(course: LandingPageData["course"]): string | undefin
   return start || end || undefined;
 }
 
-export function CourseDetails({ course, partnerLogos }: CourseDetailsProps) {
-  const sectorLabel =
+export function CourseDetails({ course, partnerLogos, lang = "he" }: CourseDetailsProps) {
+  const sectorOption =
     course.sector && course.sector !== "general"
-      ? SECTOR_OPTIONS.find((o) => o.value === course.sector)?.label
+      ? SECTOR_OPTIONS.find((o) => o.value === course.sector)
       : undefined;
-  const genderLabel =
+  const sectorLabel = sectorOption && labelFor(lang, "sector", sectorOption.value, sectorOption.label);
+  const genderOption =
     course.genderSeparation && course.genderSeparation !== "everyone"
       ? GENDER_SEPARATION_OPTIONS.find((o) => o.value === course.genderSeparation)
-          ?.label
       : undefined;
-  const courseTypeLabel = course.courseType
-    ? COURSE_TYPE_OPTIONS.find((o) => o.value === course.courseType)?.label
+  const genderLabel = genderOption && labelFor(lang, "gender", genderOption.value, genderOption.label);
+  const courseTypeOption = course.courseType
+    ? COURSE_TYPE_OPTIONS.find((o) => o.value === course.courseType)
     : undefined;
+  const courseTypeLabel =
+    courseTypeOption && labelFor(lang, "courseType", courseTypeOption.value, courseTypeOption.label);
 
   const details = [
-    { icon: "calendar_month", label: "תאריכים", value: scheduleDatesLabel(course) },
-    { icon: "schedule", label: "שעות", value: course.schedule.time },
-    { icon: "event_repeat", label: "ימים", value: course.schedule.days },
-    { icon: "location_on", label: "מיקום", value: course.location },
-    { icon: "hourglass_top", label: "משך הקורס", value: course.duration },
-    { icon: "group", label: "קהל יעד", value: course.targetAudience },
-    { icon: "cake", label: "טווח גילאים", value: course.ageRange },
-    { icon: "diversity_3", label: "מגזר", value: sectorLabel },
-    { icon: "wc", label: "הפרדה מגדרית", value: genderLabel },
-    { icon: "category", label: "סוג קורס", value: courseTypeLabel },
-    { icon: "call", label: "לפרטים נוספים", value: course.contactPhone },
+    { icon: "calendar_month", label: tr(lang, "detail.dates"), value: scheduleDatesLabel(course) },
+    { icon: "schedule", label: tr(lang, "detail.hours"), value: course.schedule.time },
+    { icon: "event_repeat", label: tr(lang, "detail.days"), value: course.schedule.days },
+    { icon: "location_on", label: tr(lang, "detail.location"), value: course.location },
+    { icon: "hourglass_top", label: tr(lang, "detail.duration"), value: course.duration },
+    {
+      icon: "group",
+      label: tr(lang, "detail.audience"),
+      value: course.targetAudience
+        ? localizeAudienceText(lang, course.targetAudience, TARGET_AUDIENCE_LABELS)
+        : course.targetAudience,
+    },
+    { icon: "cake", label: tr(lang, "detail.ageRange"), value: course.ageRange },
+    { icon: "diversity_3", label: tr(lang, "detail.sector"), value: sectorLabel },
+    { icon: "wc", label: tr(lang, "detail.gender"), value: genderLabel },
+    { icon: "category", label: tr(lang, "detail.courseType"), value: courseTypeLabel },
+    { icon: "call", label: tr(lang, "detail.contact"), value: course.contactPhone },
   ].filter((d) => d.value); // Only show items with values
 
   const logos = partnerLogos?.filter((l) => l.url) || [];
@@ -57,25 +69,25 @@ export function CourseDetails({ course, partnerLogos }: CourseDetailsProps) {
   return (
     <div className="lg:col-span-2 space-y-8">
       {course.extendedDescription && (
-        <SectionFrame title="על הקורס">
+        <SectionFrame title={tr(lang, "landing.sectionAbout")}>
           <AboutBlocks text={course.extendedDescription} />
         </SectionFrame>
       )}
 
       {course.syllabusText && (
-        <SectionFrame title="סילבוס / שלבי התכנית">
+        <SectionFrame title={tr(lang, "landing.sectionSyllabus")}>
           <SyllabusTimeline text={course.syllabusText} />
         </SectionFrame>
       )}
 
       {course.faqText && (
-        <SectionFrame title="שאלות נפוצות">
+        <SectionFrame title={tr(lang, "landing.sectionFaq")}>
           <FaqAccordion text={course.faqText} />
         </SectionFrame>
       )}
 
       {details.length > 0 && (
-        <SectionFrame title="פרטי הקורס">
+        <SectionFrame title={tr(lang, "landing.sectionDetails")}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {details.map((detail) => (
               <DetailItem
@@ -90,7 +102,7 @@ export function CourseDetails({ course, partnerLogos }: CourseDetailsProps) {
       )}
 
       {logos.length > 0 && (
-        <SectionFrame title="שותפים">
+        <SectionFrame title={tr(lang, "landing.sectionPartners")}>
           <div className="flex flex-wrap items-center gap-6">
             {logos.map((logo) => (
               <OptimizedImage

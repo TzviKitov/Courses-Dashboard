@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useT } from "@/lib/i18n/provider";
 
 interface BottomSheetProps {
   open: boolean;
@@ -25,6 +26,7 @@ interface DragState {
 }
 
 export function BottomSheet({ open, onClose, title, children }: BottomSheetProps) {
+  const { t } = useT();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLButtonElement>(null);
@@ -164,7 +166,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
         ref={backdropRef}
         type="button"
         className={`av-sheet-backdrop absolute inset-0 bg-black/45${closing ? " is-closing" : ""}`}
-        aria-label="סגירת הסינון"
+        aria-label={t("sheet.close")}
         onClick={requestClose}
       />
       <div
@@ -179,7 +181,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
           type="button"
           className="block w-full py-2 cursor-grab"
           style={{ touchAction: "none" }}
-          aria-label="גרירה לסגירה"
+          aria-label={t("sheet.drag")}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
@@ -195,7 +197,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
             ref={closeRef}
             type="button"
             className="av-btn av-btn-ghost"
-            aria-label="סגירה"
+            aria-label={t("sheet.closeButton")}
             style={{ marginInlineStart: "auto", width: 44, padding: 0, borderRadius: 999 }}
             onClick={requestClose}
           >

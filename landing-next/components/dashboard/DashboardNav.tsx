@@ -7,6 +7,8 @@ import {
   getUserStatus,
 } from "@/lib/auth/types";
 import { getCurrentUser } from "@/lib/supabase/ssr";
+import { tr } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n/server";
 import { NavLink } from "./NavLink";
 
 export async function DashboardNav({
@@ -15,6 +17,8 @@ export async function DashboardNav({
   theme?: "public" | "management";
 }) {
   const user = await getCurrentUser();
+  // public header only; signed-in staff controls below stay Hebrew
+  const lang = theme === "public" ? await getLang() : "he";
   const authAvailable = isSupabaseAuthAvailable();
   const pendingInstructor = Boolean(user && isPendingInstructor(user));
   const role = getUserRole(user);
@@ -37,9 +41,9 @@ export async function DashboardNav({
   const staffLinkClass = hideOnMobile ? "av-nav-link hidden md:inline-flex" : "av-nav-link";
 
   return (
-    <nav className="flex items-center justify-end gap-1 sm:gap-2 flex-wrap ms-auto" aria-label="ראשי" suppressHydrationWarning>
+    <nav className="flex items-center justify-end gap-1 sm:gap-2 flex-wrap ms-auto" aria-label={tr(lang, "nav.aria")} suppressHydrationWarning>
       <NavLink href="/dashboard" className={staffLinkClass}>
-        גלריה
+        {tr(lang, "nav.gallery")}
       </NavLink>
       {authAvailable && user && isAdmin(user) && (
         <NavLink href="/dashboard/admin" prefix className={staffLinkClass}>
@@ -117,7 +121,7 @@ export async function DashboardNav({
             href={signInRedirectUrl("/dashboard")}
             className="av-btn av-btn-ghost"
           >
-            {theme === "public" ? "כניסת צוות" : "התחבר"}
+            {theme === "public" ? tr(lang, "nav.staffLogin") : "התחבר"}
           </Link>
           {theme === "management" && (
             <Link
