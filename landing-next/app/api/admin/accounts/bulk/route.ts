@@ -1,0 +1,188 @@
+import { requireAdminApi } from "@/lib/admin/require-admin";
+import { inviteInstructor } from "@/lib/admin/invite-instructor";
+import {
+  BULK_BATCH_SIZE,
+  PROBLEM_LABEL_HE,
+  revalidateRows,
+  type BulkRow,
+} from "@/lib/admin/bulk-guides";
+import { getAuthOrigin } from "@/lib/supabase/ssr";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { logAuditEvent } from "@/lib/security/audit";
+import { assertRateLimit, RateLimitError, rateLimitResponse } from "@/lib/security/rate-limit";
+
+/**
+ * POST /api/admin/accounts/bulk  (admin only)
+ *
+ * { action: "check",  rows }                         -> which emails already have an account
+ * { action: "create", rows, role, sendEmail, confirmAdmin } -> create up to BULK_BATCH_SIZE accounts
+ *
+ * The browser sends the list in small batches. Every row is validated again here.
+ */
+
+/** A batch of rows with sent emails (paused between sends) can take a while. */
+export const maxDuration = 60;
+
+type Status =
+  | "created"
+  | "created_link_only"
+  | "created_email_failed"
+  | "exists"
+  | "invalid"
+  | "error";
+
+interface RowResult {
+  line: number;
+  name: string;
+  email: string;
+  status: Status;
+  message?: string;
+  /** Personal one-time link: only when the email was not sent (or failed). */
+  inviteLink?: string;
+}
+
+async function existingEmails(): Promise<Set<string>> {
+  const admin = getSupabaseAdmin();
+  const emails = new Set<string>();
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) throw error;
+    for (const u of data.users) if (u.email) emails.add(u.email.toLowerCase());
+    if (data.users.length < 200) break;
+  }
+  return emails;
+}
+
+const ALREADY = /already|registered|exists|duplicate/i;
+
+export async function POST(req: Request) {
+  const gate = await requireAdminApi();
+  if (!gate.ok) return gate.response;
+
+  let body: {
+    action?: string;
+    rows?: unknown;
+    role?: string;
+    sendEmail?: boolean;
+    confirmAdmin?: boolean;
+  };
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ success: false, error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const checked = revalidateRows(body.rows);
+  if (checked.error) {
+    return Response.json({ success: false, error: checked.error }, { status: 400 });
+  }
+  const rows = checked.rows;
+
+  if (body.action === "check") {
+    try {
+      const existing = await existingEmails();
+      return Response.json({
+        success: true,
+        rows: rows.map((r) => ({
+          line: r.line,
+          name: r.name,
+          email: r.email,
+          problem: r.problem ?? null,
+          exists: !r.problem && existing.has(r.email),
+        })),
+      });
+    } catch (e) {
+      console.error("bulk check failed:", e);
+      return Response.json({ success: false, error: "הבדיקה נכשלה" }, { status: 500 });
+    }
+  }
+
+  if (body.action !== "create") {
+    return Response.json({ success: false, error: "Unknown action" }, { status: 400 });
+  }
+  if (rows.length > BULK_BATCH_SIZE) {
+    return Response.json(
+      { success: false, error: `עד ${BULK_BATCH_SIZE} שורות בכל בקשה` },
+      { status: 400 }
+    );
+  }
+
+  const role = body.role === "admin" ? "admin" : "instructor";
+  if (role === "admin" && body.confirmAdmin !== true) {
+    return Response.json(
+      { success: false, error: "יצירת מנהלים דורשת אישור מפורש" },
+      { status: 400 }
+    );
+  }
+  const sendEmail = body.sendEmail === true;
+
+  try {
+    await assertRateLimit({
+      bucket: "admin_bulk_invite",
+      key: gate.user.id,
+      max: 40,
+      windowSec: 3600,
+    });
+  } catch (err) {
+    if (err instanceof RateLimitError) return rateLimitResponse(err);
+    throw err;
+  }
+
+  const origin = getAuthOrigin(req);
+  const results: RowResult[] = [];
+  for (const row of rows as BulkRow[]) {
+    const base = { line: row.line, name: row.name, email: row.email };
+    if (row.problem) {
+      results.push({ ...base, status: "invalid", message: PROBLEM_LABEL_HE[row.problem] });
+      continue;
+    }
+    try {
+      const r = await inviteInstructor({
+        email: row.email,
+        displayName: row.name,
+        role,
+        phone: null,
+        origin,
+        actorId: gate.user.id,
+        req,
+        sendEmail,
+      });
+      if (!r.ok) {
+        results.push(
+          ALREADY.test(r.error)
+            ? { ...base, status: "exists", message: "כבר קיים חשבון עם המייל הזה" }
+            : { ...base, status: "error", message: r.error }
+        );
+      } else if (r.warning) {
+        results.push({ ...base, status: "created_email_failed", message: r.warning, inviteLink: r.inviteLink });
+      } else if (!sendEmail) {
+        results.push({ ...base, status: "created_link_only", inviteLink: r.inviteLink });
+      } else {
+        results.push({ ...base, status: "created" });
+      }
+      if (sendEmail) await new Promise((r) => setTimeout(r, 600));
+    } catch (e) {
+      console.error("bulk invite row failed:", e);
+      results.push({ ...base, status: "error", message: "שגיאה לא צפויה" });
+    }
+  }
+
+  const count = (s: Status) => results.filter((r) => r.status === s).length;
+  logAuditEvent({
+    actorId: gate.user.id,
+    action: "role_change",
+    resourceType: "profile",
+    metadata: {
+      action: "bulk_invite_batch",
+      role,
+      sendEmail,
+      rows: results.length,
+      created: count("created") + count("created_link_only") + count("created_email_failed"),
+      exists: count("exists"),
+      failed: count("error") + count("invalid"),
+    },
+    req,
+  });
+
+  return Response.json({ success: true, results });
+}
