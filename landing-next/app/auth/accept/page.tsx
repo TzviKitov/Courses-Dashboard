@@ -66,9 +66,6 @@ function AcceptInner() {
           <a href="/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
             או כניסה עם Google
           </a>
-          <a href="/auth/oauth?provider=azure&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
-            או כניסה עם Microsoft
-          </a>
         </div>
       </div>
     </main>

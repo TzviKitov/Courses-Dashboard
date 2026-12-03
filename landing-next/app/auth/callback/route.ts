@@ -57,7 +57,7 @@ export async function GET(req: Request) {
       return response;
     }
     response = NextResponse.redirect(
-      `${origin}/auth/login?error=${encodeURIComponent("הכניסה עם Google או Microsoft לא הושלמה. נסו שוב, ואם זה חוזר, היכנסו עם מייל וסיסמה.")}&why=${encodeURIComponent(error?.name || error?.message?.slice(0, 40) || "unknown")}`
+      `${origin}/auth/login?error=${encodeURIComponent("הכניסה עם Google לא הושלמה. נסו שוב, ואם זה חוזר, היכנסו עם מייל וסיסמה.")}&why=${encodeURIComponent(error?.name || error?.message?.slice(0, 40) || "unknown")}`
     );
     response.headers.set("Cache-Control", "private, no-store");
     return response;
@@ -160,7 +160,7 @@ export async function GET(req: Request) {
         }
         response = NextResponse.redirect(
           `${origin}/auth/register?error=${encodeURIComponent(
-            "Google אינו פותח הרשמת מדריך. הירשם במייל או Microsoft, או בקש הזמנה ממנהל."
+            "Google אינו פותח הרשמת מדריך. הירשם במייל, או בקש הזמנה ממנהל."
           )}`
         );
         response.headers.set("Cache-Control", "private, no-store");

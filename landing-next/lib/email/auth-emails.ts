@@ -106,7 +106,7 @@ export async function sendPasswordResetEmail(opts: {
       <h1>איפוס סיסמה</h1>
       <p>קיבלנו בקשה לאיפוס סיסמה. לחץ/י להגדרת סיסמה חדשה:</p>
       <p><a href="${escapeHtml(opts.setPasswordUrl)}">הגדרת סיסמה חדשה</a></p>
-      <p>אפשר גם להיכנס בלי סיסמה, עם חשבון Google או Microsoft, מעמוד הכניסה: <a href="${escapeHtml(loginUrlFrom(opts.setPasswordUrl))}">כניסה</a></p>
+      <p>אפשר גם להיכנס בלי סיסמה, עם חשבון Google, מעמוד הכניסה: <a href="${escapeHtml(loginUrlFrom(opts.setPasswordUrl))}">כניסה</a></p>
       <p style="font-size:12px;color:#666;">אם לא ביקשת איפוס — אפשר להתעלם מהמייל.</p>
     </div>
   `;
