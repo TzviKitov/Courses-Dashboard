@@ -16,31 +16,6 @@ export function LandingRegistration({ landingId, form, closed = false }: Landing
   const [open, setOpen] = useState(false);
   const titleId = useId();
 
-  if (closed) {
-    return (
-      <div className="lg:col-span-1">
-        <div
-          className="rounded-2xl p-6 md:p-8"
-          role="status"
-          style={{
-            background: "var(--color-surface)",
-            border: "1px solid var(--color-border)",
-          }}
-        >
-          <span aria-hidden className="mb-3 block h-1 w-10 rounded-full" style={{ background: "#9AA5AB" }} />
-          <h2 className="mb-2 text-2xl font-extrabold text-[var(--color-text)]">{REGISTRATION_CLOSED_TITLE}</h2>
-          <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">{REGISTRATION_CLOSED_TEXT}</p>
-          <a
-            href="/dashboard"
-            className="mt-4 inline-flex items-center justify-center w-full min-h-12 rounded-xl border-2 border-gray-900 text-gray-900 font-bold hover-nudge"
-          >
-            לגלריה
-          </a>
-        </div>
-      </div>
-    );
-  }
-
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
@@ -70,6 +45,31 @@ export function LandingRegistration({ landingId, form, closed = false }: Landing
       )}
     </>
   );
+
+  if (closed) {
+    return (
+      <div className="lg:col-span-1">
+        <div
+          className="rounded-2xl p-6 md:p-8"
+          role="status"
+          style={{
+            background: "var(--color-surface)",
+            border: "1px solid var(--color-border)",
+          }}
+        >
+          <span aria-hidden className="mb-3 block h-1 w-10 rounded-full" style={{ background: "#9AA5AB" }} />
+          <h2 className="mb-2 text-2xl font-extrabold text-[var(--color-text)]">{REGISTRATION_CLOSED_TITLE}</h2>
+          <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">{REGISTRATION_CLOSED_TEXT}</p>
+          <a
+            href="/dashboard"
+            className="mt-4 inline-flex items-center justify-center w-full min-h-12 rounded-xl border-2 border-gray-900 text-gray-900 font-bold hover-nudge"
+          >
+            לגלריה
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="lg:col-span-1">
