@@ -49,7 +49,7 @@ export async function GET(req: Request) {
     provider,
     options: {
       redirectTo: `${origin}/auth/callback?${callbackParams.toString()}`,
-      scopes: provider === "azure" ? "openid email profile offline_access" : undefined,
+      scopes: provider === "azure" ? "openid email profile" : undefined,
     },
   });
 
