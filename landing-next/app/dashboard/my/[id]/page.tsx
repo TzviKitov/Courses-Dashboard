@@ -10,6 +10,7 @@ import { canEditCoGuides } from "@/lib/landings/co-guide-rules";
 import { listCoGuides } from "@/lib/landings/co-guides";
 import { listPendingRequests } from "@/lib/landings/co-guide-requests";
 import { CoGuidesPanel } from "./CoGuidesPanel";
+import { CourseEditTabs } from "@/components/dashboard/CourseEditTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -112,6 +113,7 @@ export default async function ManageCoursePage({
         </Link>
       }
     >
+      <CourseEditTabs landingId={id} active="manage" />
       <div className="space-y-6 max-w-3xl">
         <Section title="תמונות להורדה">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

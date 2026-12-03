@@ -9,6 +9,8 @@ import {
 } from "@/lib/followups/dates";
 import { getProfile } from "@/lib/auth/profiles";
 import { logAuditEvent } from "@/lib/security/audit";
+import { normalizeIsraeliPhone } from "@/lib/auth/phone";
+import { normalizeReferral } from "@/lib/landing/referral";
 import {
   REGISTRATION_SELECT_SAFE,
   REGISTRATION_SELECT_WITH_NOTES,
@@ -21,6 +23,7 @@ import {
 
 /**
  * GET /api/landings/[id]/registrations
+ * POST /api/landings/[id]/registrations  { fullName, phone, email?, birthYear?, referral?, notes? }  (a guide adds a registrant by hand)
  * PATCH /api/landings/[id]/registrations  { id, instructor_notes? } | { id, cancel: true, cancellation_reason }
  */
 export async function GET(
@@ -343,3 +346,106 @@ function toCsv(rows: RegistrationRow[], includeNotes: boolean): string {
   return "\uFEFF" + lines.join("\n");
 }
 
+const MANUAL_EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/;
+
+/**
+ * A guide (owner, co-guide or admin) adds a registrant by hand: someone who joined by phone or
+ * after registration through the site closed. The same person is not added twice (same phone).
+ */
+export async function POST(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+
+  if (!isSupabaseDbEnabled()) {
+    return Response.json(
+      { success: false, error: "Registrations require Supabase to be enabled." },
+      { status: 503 }
+    );
+  }
+  const user = await getCurrentUser();
+  if (!user) {
+    return Response.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  }
+  const access = await requireLandingAccess(user, id);
+  if ("error" in access) return access.error;
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return Response.json({ success: false, error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const str = (v: unknown, max: number) =>
+    typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
+  const fullName = str(body.fullName, 120);
+  const rawPhone = str(body.phone, 40);
+  const email = str(body.email, 254).toLowerCase();
+  const referral = str(body.referral, 80);
+  const notes = typeof body.notes === "string" ? body.notes.trim().slice(0, 1000) : "";
+
+  if (!fullName) {
+    return Response.json({ success: false, error: "חסר שם מלא" }, { status: 400 });
+  }
+  const phone = normalizeIsraeliPhone(rawPhone) || (/^[+\d][\d\s().-]{6,}$/.test(rawPhone) ? rawPhone : "");
+  if (!phone) {
+    return Response.json({ success: false, error: "מספר טלפון לא תקין" }, { status: 400 });
+  }
+  if (email && !MANUAL_EMAIL.test(email)) {
+    return Response.json({ success: false, error: "כתובת מייל לא תקינה" }, { status: 400 });
+  }
+  let birthYear: number | null = null;
+  const rawYear = str(body.birthYear, 4);
+  if (rawYear) {
+    const year = Number(rawYear);
+    const nowYear = new Date().getUTCFullYear();
+    if (!Number.isInteger(year) || year < nowYear - 100 || year > nowYear) {
+      return Response.json({ success: false, error: "שנת לידה לא תקינה" }, { status: 400 });
+    }
+    birthYear = year;
+  }
+
+  const admin = getSupabaseAdmin();
+  const { data: dup } = await admin
+    .from("registrations")
+    .select("id")
+    .eq("landing_id", id)
+    .eq("phone", phone)
+    .is("cancelled_at", null)
+    .limit(1);
+  if (dup && dup.length > 0) {
+    return Response.json({ success: false, error: "נרשם עם הטלפון הזה כבר קיים ברשימה" }, { status: 409 });
+  }
+
+  const { data, error } = await admin
+    .from("registrations")
+    .insert({
+      landing_id: id,
+      full_name: fullName,
+      phone,
+      email: email || null,
+      referral: referral ? normalizeReferral(referral) : null,
+      notes: notes || null,
+      birth_year: birthYear,
+      user_id: null,
+      marketing_opt_in: false,
+    })
+    .select("id")
+    .single();
+  if (error) {
+    console.error("Manual registration insert failed:", error.message);
+    return Response.json({ success: false, error: "ההוספה נכשלה" }, { status: 500 });
+  }
+
+  logAuditEvent({
+    actorId: user.id,
+    action: "register",
+    resourceType: "landing",
+    resourceId: id,
+    metadata: { manual: true },
+    req,
+  });
+  return Response.json({ success: true, id: data?.id });
+}

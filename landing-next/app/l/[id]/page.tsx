@@ -9,7 +9,7 @@ import {
   normalizeHex,
 } from "@/lib/colors";
 import { getLandingById } from "@/lib/landings/get-landing";
-import { isRegistrationClosed } from "@/lib/landings/availability";
+import { getRegistrationState } from "@/lib/landings/availability";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { userCanManageLanding } from "@/lib/auth/admin";
@@ -162,7 +162,11 @@ export default async function LandingPage({
             <LandingRegistration
               landingId={data.id}
               form={data.form}
-              closed={isRegistrationClosed(data.course.schedule?.endDate)}
+              state={getRegistrationState({
+                startDate: data.course.schedule?.startDate,
+                endDate: data.course.schedule?.endDate,
+                courseType: data.course.courseType,
+              })}
             />
           </div>
         </main>

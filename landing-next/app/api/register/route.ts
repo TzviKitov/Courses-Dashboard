@@ -12,7 +12,7 @@ import { normalizeReferral } from "@/lib/landing/referral";
 import { clientIpFromRequest } from "@/lib/security/request-meta";
 import { answersToText, cleanQuestions, composeNotes, validateAnswers } from "@/lib/landings/custom-questions";
 import { sendRegistrationConfirmation } from "@/lib/email/registrant-emails";
-import { isRegistrationClosed, REGISTRATION_CLOSED_TITLE } from "@/lib/landings/availability";
+import { getRegistrationState } from "@/lib/landings/availability";
 
 interface RegisterPayload {
   landingId?: string;
@@ -114,16 +114,27 @@ export async function POST(req: Request) {
     throw err;
   }
 
-  let landing: { end_date: string | null; course: unknown; form: unknown } | null = null;
+  let landing: { start_date: string | null; end_date: string | null; course: unknown; form: unknown } | null = null;
   if (isSupabaseDbEnabled()) {
     const { data: landingRow } = await getSupabaseAdmin()
       .from("landings")
-      .select("end_date, course, form")
+      .select("start_date, end_date, course, form")
       .eq("id", body.landingId)
       .maybeSingle();
-    if (landingRow && isRegistrationClosed(landingRow.end_date)) {
+    const regState = landingRow
+      ? getRegistrationState({
+          startDate: landingRow.start_date,
+          endDate: landingRow.end_date,
+          courseType: (landingRow.course as { courseType?: string } | null)?.courseType,
+        })
+      : "open";
+    if (regState !== "open") {
       return Response.json(
-        { success: false, error: REGISTRATION_CLOSED_TITLE, code: "REGISTRATION_CLOSED" },
+        {
+          success: false,
+          error: regState === "ended" ? "הפעילות הסתיימה" : "ההרשמה סגורה",
+          code: "REGISTRATION_CLOSED",
+        },
         { status: 409 }
       );
     }

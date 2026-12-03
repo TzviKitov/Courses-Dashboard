@@ -8,11 +8,11 @@ import type { LandingPageData } from "@/types/landing";
 interface LandingRegistrationProps {
   landingId: string;
   form: LandingPageData["form"];
-  /** The activity has ended: show that registration is closed instead of the form. */
-  closed?: boolean;
+  /** Closed (started) or ended: show that instead of the form. */
+  state?: "open" | "closed" | "ended";
 }
 
-export function LandingRegistration({ landingId, form, closed = false }: LandingRegistrationProps) {
+export function LandingRegistration({ landingId, form, state = "open" }: LandingRegistrationProps) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const titleId = useId();
@@ -47,7 +47,7 @@ export function LandingRegistration({ landingId, form, closed = false }: Landing
     </>
   );
 
-  if (closed) {
+  if (state !== "open") {
     return (
       <div className="lg:col-span-1">
         <div
@@ -59,8 +59,8 @@ export function LandingRegistration({ landingId, form, closed = false }: Landing
           }}
         >
           <span aria-hidden className="mb-3 block h-1 w-10 rounded-full" style={{ background: "#9AA5AB" }} />
-          <h2 className="mb-2 text-2xl font-extrabold text-[var(--color-text)]">{t("reg.closedTitle")}</h2>
-          <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">{t("reg.closedText")}</p>
+          <h2 className="mb-2 text-2xl font-extrabold text-[var(--color-text)]">{t(state === "ended" ? "reg.endedTitle" : "reg.closedTitle")}</h2>
+          <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">{t(state === "ended" ? "reg.endedText" : "reg.closedText")}</p>
           <a
             href="/dashboard"
             className="mt-4 inline-flex items-center justify-center w-full min-h-12 rounded-xl border-2 border-gray-900 text-gray-900 font-bold hover-nudge"

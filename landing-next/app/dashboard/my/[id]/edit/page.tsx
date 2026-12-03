@@ -8,6 +8,7 @@ import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { userCanManageLanding } from "@/lib/auth/admin";
 import { isNonGalleryAudience } from "@/lib/landings/visibility";
 import { EditCourseForm, type EditCourseValues } from "./EditCourseForm";
+import { CourseEditTabs } from "@/components/dashboard/CourseEditTabs";
 import { cleanQuestions } from "@/lib/landings/custom-questions";
 
 export const dynamic = "force-dynamic";
@@ -102,6 +103,7 @@ export default async function EditCoursePage({
         </Link>
       }
     >
+      <CourseEditTabs landingId={id} active="edit" />
       <EditCourseForm
         landingId={id}
         initial={initial}

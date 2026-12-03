@@ -62,6 +62,7 @@ export function CourseTile({
   const [liked, setLiked] = useState(initialLiked);
   const [isPending, startTransition] = useTransition();
   const status = getLandingAvailabilityStatus({
+    startDate: item.startDate,
     endDate: item.endDate,
     courseType: item.courseType,
   });
@@ -130,7 +131,7 @@ export function CourseTile({
           ) : null}
         </div>
         <span className={`av-btn ${ended ? "av-btn-ghost is-disabled" : "av-btn-primary"}`}>
-          {ended ? t("tile.registrationClosed") : t("tile.details")}
+          {ended || status === "registration_closed" ? t("tile.registrationClosed") : t("tile.details")}
           {ended ? null : (
             <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 20 }}>
               arrow_back

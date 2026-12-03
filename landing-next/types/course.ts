@@ -191,6 +191,8 @@ export const PROGRAM_AREA_OPTIONS: string[] = [
   'מקב"ץ',
   "מענה",
   "מדיה",
+  'היל"ה',
+  "פיתוח מקצועי והדרכה",
 ];
 
 export function cleanProgramAreas(value: unknown): string[] {

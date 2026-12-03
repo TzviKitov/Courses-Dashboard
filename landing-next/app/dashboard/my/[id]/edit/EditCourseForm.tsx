@@ -12,7 +12,7 @@ import {
 } from "@/types/course";
 import { CustomQuestionsEditor } from "@/components/course/CustomQuestionsEditor";
 import type { CustomQuestion } from "@/lib/landings/custom-questions";
-import { isRegistrationClosed } from "@/lib/landings/availability";
+import { getRegistrationState } from "@/lib/landings/availability";
 import { ProgramAreaPicker } from "@/components/course/ProgramAreaPicker";
 
 export interface EditCourseValues {
@@ -67,6 +67,12 @@ export function EditCourseForm({
   const { toast } = useToast();
   const [v, setV] = useState<EditCourseValues>(initial);
   const [isPending, startTransition] = useTransition();
+
+  const regState = getRegistrationState({
+    startDate: v.startDate,
+    endDate: v.endDate,
+    courseType: v.courseType,
+  });
 
   const set = <K extends keyof EditCourseValues>(key: K, value: EditCourseValues[K]) =>
     setV((prev) => ({ ...prev, [key]: value }));
@@ -199,9 +205,14 @@ export function EditCourseForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {field("startDate", "תאריך פתיחה", { type: "date", ltr: true })}
           {field("endDate", "תאריך סיום", { type: "date", ltr: true })}
-          {isRegistrationClosed(v.endDate) && (
+          {regState === "ended" && (
             <p role="status" className="sm:col-span-2 text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2">
-              תאריך הסיום עבר: הפעילות מסומנת כהסתיימה וסגורה להרשמה. להחזרה להרשמה, העבירו את תאריך הסיום קדימה (או רוקנו אותו למענה שפתוח כל השנה).
+              תאריך הסיום עבר: הפעילות מסומנת כהסתיימה והדף לא מציג טופס הרשמה. להחזרה להרשמה, העבירו את תאריך הסיום קדימה (או רוקנו אותו למענה שפתוח כל השנה).
+            </p>
+          )}
+          {regState === "closed" && (
+            <p role="status" className="sm:col-span-2 text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2">
+              תאריך הפתיחה עבר: הדף מסומן &quot;ההרשמה נסגרה&quot;. אפשר להוסיף נרשמים ידנית בעמוד &quot;נרשמים&quot;, או להעביר את תאריך הפתיחה קדימה.
             </p>
           )}
           {field("interviewDate", "תאריך ראיונות", { type: "date", ltr: true })}

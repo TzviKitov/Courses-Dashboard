@@ -24,7 +24,7 @@ import {
 import { getFontById } from "@/constants/fonts";
 import { LogoPicker } from "./LogoPicker";
 import { BannerPreview } from "./BannerPreview";
-import { isRegistrationClosed } from "@/lib/landings/availability";
+import { getRegistrationState } from "@/lib/landings/availability";
 import { ProgramAreaPicker } from "./ProgramAreaPicker";
 import { BannerRevision } from "./BannerRevision";
 import { DesignGuidePanel } from "./design/DesignGuidePanel";
@@ -238,6 +238,12 @@ export function CourseForm() {
       return updated;
     });
   };
+
+  const registrationState = getRegistrationState({
+    startDate: courseData.course_details.schedule.start_date,
+    endDate: courseData.course_details.schedule.end_date,
+    courseType: courseData.course_details.course_type,
+  });
 
   const updateProgramAreas = (areas: string[]) => {
     setCourseData((prev) => {
@@ -781,6 +787,14 @@ export function CourseForm() {
                       מענה פתוח כל השנה: אפשר להשאיר ריק ולמלא רק ימים, שעות, איש קשר וכתובת
                     </span>
                   )}
+                  {registrationState === "closed" && (
+                    <span
+                      role="status"
+                      className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2"
+                    >
+                      תאריך הפתיחה כבר עבר: הדף יסומן &quot;ההרשמה נסגרה&quot; ולא יציג טופס הרשמה. אפשר להוסיף נרשמים ידנית בעמוד &quot;נרשמים&quot; של הקורס.
+                    </span>
+                  )}
                 </label>
 
                 <label className="flex flex-col gap-2">
@@ -796,12 +810,12 @@ export function CourseForm() {
                   <span className="text-xs text-gray-400">
                     ניתן להשאיר ריק אם התוכנית פתוחה על השנה
                   </span>
-                  {isRegistrationClosed(courseData.course_details.schedule.end_date) && (
+                  {registrationState === "ended" && (
                     <span
                       role="status"
                       className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2"
                     >
-                      תאריך הסיום כבר עבר. אפשר להעלות בדיעבד: הפעילות תסומן כהסתיימה וסגורה להרשמה.
+                      תאריך הסיום כבר עבר. אפשר להעלות בדיעבד: הפעילות תסומן כהסתיימה והדף לא יציג טופס הרשמה. אפשר להוסיף נרשמים ידנית בעמוד &quot;נרשמים&quot;.
                     </span>
                   )}
                 </label>

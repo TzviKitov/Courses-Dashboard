@@ -14,6 +14,7 @@ import {
   ResponsiveRecords,
 } from "@/components/dashboard/ResponsiveRecords";
 import { useToast } from "@/components/ui/Toast";
+import { ManualRegistrantForm } from "@/components/dashboard/ManualRegistrantForm";
 
 interface RegistrantsTableProps {
   landingId: string;
@@ -131,6 +132,7 @@ export function RegistrantsTable({
 
   return (
     <div className="space-y-6">
+      <ManualRegistrantForm landingId={landingId} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold" style={{ color: "var(--brand-text)" }}>

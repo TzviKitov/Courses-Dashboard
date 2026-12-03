@@ -6,13 +6,13 @@ import {
   SECTOR_OPTIONS,
   cleanProgramAreas,
 } from "../types/course";
-import { isRegistrationClosed } from "../lib/landings/availability";
+import { getLandingAvailabilityStatus, getRegistrationState, isRegistrationClosed } from "../lib/landings/availability";
 import { csvEscape } from "../lib/security/csv";
 
 describe("program areas (מאיפה בקידום)", () => {
   it("offers the agreed list", () => {
-    assert.equal(PROGRAM_AREA_OPTIONS.length, 11);
-    for (const area of ["אזור דרום", "אזור מערב", "אזור מרכז", "אזור צפון", "אזור מזרח", 'מקב"ץ', "מענה", "מדיה"]) {
+    assert.equal(PROGRAM_AREA_OPTIONS.length, 13);
+    for (const area of ["אזור דרום", "אזור מערב", "אזור מרכז", "אזור צפון", "אזור מזרח", 'מקב"ץ', "מענה", "מדיה", 'היל"ה', "פיתוח מקצועי והדרכה"]) {
       assert.ok(PROGRAM_AREA_OPTIONS.includes(area), area);
     }
   });
@@ -74,5 +74,38 @@ describe("registrants CSV is safe to open in a spreadsheet", () => {
     assert.equal(csvEscape("a,b"), '"a,b"');
     assert.equal(csvEscape('say "hi"'), '"say ""hi"""');
     assert.equal(csvEscape("שורה 1\nשורה 2"), '"שורה 1\nשורה 2"');
+  });
+});
+
+describe("opening date passed vs end date passed", () => {
+  const now = new Date("2026-12-10T09:00:00Z"); // 10 December in Israel
+
+  it("is 'ended' when the end date has passed", () => {
+    assert.equal(getRegistrationState({ startDate: "2026-09-01", endDate: "2026-11-30" }, now), "ended");
+  });
+
+  it("is 'closed' when the opening date has passed but the activity is not over", () => {
+    assert.equal(getRegistrationState({ startDate: "2026-12-01", endDate: "2027-03-01" }, now), "closed");
+    assert.equal(getRegistrationState({ startDate: "2026-12-01" }, now), "closed");
+  });
+
+  it("is 'open' before the opening date, and on it", () => {
+    assert.equal(getRegistrationState({ startDate: "2027-01-05", endDate: "2027-03-01" }, now), "open");
+    assert.equal(getRegistrationState({ startDate: "2026-12-10" }, now), "open");
+    assert.equal(getRegistrationState({}, now), "open");
+  });
+
+  it("keeps a מענה open all year open even with an old opening date, until its end date", () => {
+    assert.equal(getRegistrationState({ startDate: "2025-01-01", courseType: "year_round" }, now), "open");
+    assert.equal(getRegistrationState({ startDate: "2025-01-01", endDate: "2026-01-01", courseType: "year_round" }, now), "ended");
+  });
+
+  it("gives the gallery tile the matching status", () => {
+    // uses today's date, so build the dates relative to it
+    const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+    assert.equal(getLandingAvailabilityStatus({ startDate: day(-3), endDate: day(30) }), "registration_closed");
+    assert.equal(getLandingAvailabilityStatus({ startDate: day(-30), endDate: day(-3) }), "ended");
+    assert.equal(getLandingAvailabilityStatus({ startDate: day(5), endDate: day(30) }), "open");
+    assert.equal(getLandingAvailabilityStatus({ startDate: day(-300), courseType: "year_round" }), "year_round");
   });
 });
