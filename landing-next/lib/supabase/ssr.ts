@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { withRecoveredVerifier } from "@/lib/auth/pkce-state";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
@@ -41,7 +42,9 @@ export async function getSupabaseServer() {
  * response so the browser receives Set-Cookie (required in Next.js 15+).
  */
 export async function createSupabaseRouteHandlerClient(
-  response: NextResponse
+  response: NextResponse,
+  /** OAuth callback only: the sealed code verifier that travelled with the person (see pkce-state). */
+  sealedVerifier?: string | null
 ): Promise<SupabaseClient> {
   const cookieStore = await cookies();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -53,7 +56,10 @@ export async function createSupabaseRouteHandlerClient(
 
   return createServerClient(url, anonKey, {
     cookies: {
-      getAll: () => cookieStore.getAll().map((c) => ({ name: c.name, value: c.value })),
+      getAll: () => {
+        const own = cookieStore.getAll().map((c) => ({ name: c.name, value: c.value }));
+        return sealedVerifier ? withRecoveredVerifier(own, sealedVerifier, url).cookies : own;
+      },
       setAll: (toSet) => {
         for (const { name, value, options } of toSet) {
           try {

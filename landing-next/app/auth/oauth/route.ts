@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { readVerifierCookie, sealVerifier, verifierCookieName } from "@/lib/auth/pkce-state";
 import { sanitizeRedirectPath } from "@/lib/auth/guards";
 import { getAuthOrigin, getSupabaseServer } from "@/lib/supabase/ssr";
 
@@ -58,7 +60,27 @@ export async function GET(req: Request) {
     );
   }
 
-  const res = NextResponse.redirect(data.url);
+  // Also send the code verifier along with the person, sealed, in case the cookie does not come back.
+  let target = data.url;
+  try {
+    const verifier = readVerifierCookie(
+      (await cookies()).get(verifierCookieName(process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""))?.value
+    );
+    if (verifier) {
+      const authorize = new URL(data.url);
+      const back = authorize.searchParams.get("redirect_to");
+      if (back) {
+        const backUrl = new URL(back);
+        backUrl.searchParams.set("fs", sealVerifier(verifier));
+        authorize.searchParams.set("redirect_to", backUrl.toString());
+        target = authorize.toString();
+      }
+    }
+  } catch (err) {
+    console.error("OAuth: could not seal the code verifier (cookie only):", err);
+  }
+
+  const res = NextResponse.redirect(target);
   // carries the sign-in cookie: never cache it
   res.headers.set("Cache-Control", "private, no-store");
   return res;

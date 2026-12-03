@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   let response = NextResponse.redirect(`${origin}${redirect}`);
   response.headers.set("Cache-Control", "private, no-store");
 
-  const supabase = await createSupabaseRouteHandlerClient(response);
+  const supabase = await createSupabaseRouteHandlerClient(response, url.searchParams.get("fs"));
   const { data: sessionData, error } =
     await supabase.auth.exchangeCodeForSession(code);
 
