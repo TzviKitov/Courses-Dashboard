@@ -8,6 +8,7 @@ import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { userCanManageLanding } from "@/lib/auth/admin";
 import { isNonGalleryAudience } from "@/lib/landings/visibility";
 import { EditCourseForm, type EditCourseValues } from "./EditCourseForm";
+import { cleanQuestions } from "@/lib/landings/custom-questions";
 
 export const dynamic = "force-dynamic";
 
@@ -76,6 +77,8 @@ export default async function EditCoursePage({
     price: landing.price === null ? "" : String(Number(landing.price)),
     paymentLink: str(form.paymentLink),
     requiresInterview: Boolean(form.requiresInterview),
+    notifyRegistrants: form.notifyRegistrants === true,
+    customQuestions: cleanQuestions(form.customQuestions),
     hidden: !landing.is_public,
   };
 

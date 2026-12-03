@@ -37,6 +37,8 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const [email, setEmail] = useState("");
   const [referral, setReferral] = useState("");
   const [interviewAvailability, setInterviewAvailability] = useState("");
+  const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
+  const questions = form.customQuestions ?? [];
   const [birthYear, setBirthYear] = useState("");
   const [parentName, setParentName] = useState("");
   const [parentPhone, setParentPhone] = useState("");
@@ -185,7 +187,14 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
     const age = ageOk ? yearNow - yearNum : null;
     const minor = age !== null && age < 18;
 
+    const answerMissing = questions.some((q) => {
+      if (!q.required) return false;
+      const a = answers[q.id];
+      return Array.isArray(a) ? a.length === 0 : !String(a ?? "").trim();
+    });
+
     if (
+      answerMissing ||
       !fullName.trim() ||
       !phone.trim() ||
       !referral.trim() ||
@@ -220,6 +229,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       parentPhone: parentPhone.trim() || undefined,
       parentConsent,
       marketingOptIn,
+      answers,
     };
 
     try {
@@ -486,6 +496,64 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           />
         </div>
       )}
+
+      {questions.map((q) => {
+        const a = answers[q.id];
+        const missing =
+          showValidation &&
+          q.required &&
+          (Array.isArray(a) ? a.length === 0 : !String(a ?? "").trim());
+        return (
+          <fieldset key={q.id} className="space-y-2">
+            <legend className={labelClass}>
+              {q.label} {q.required && <span className="text-red-500">*</span>}
+            </legend>
+            {q.type === "text" && (
+              <textarea
+                rows={2}
+                maxLength={500}
+                value={typeof a === "string" ? a : ""}
+                onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                className={inputClass(missing, "p-3 resize-none")}
+              />
+            )}
+            {q.type === "single" &&
+              q.options.map((o) => (
+                <label key={o} className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                  <input
+                    type="radio"
+                    name={`q-${q.id}`}
+                    checked={a === o}
+                    onChange={() => setAnswers((prev) => ({ ...prev, [q.id]: o }))}
+                    className="h-4 w-4"
+                  />
+                  {o}
+                </label>
+              ))}
+            {q.type === "multi" &&
+              q.options.map((o) => {
+                const list = Array.isArray(a) ? a : [];
+                return (
+                  <label key={o} className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                    <input
+                      type="checkbox"
+                      checked={list.includes(o)}
+                      onChange={(e) =>
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [q.id]: e.target.checked ? [...list, o] : list.filter((x) => x !== o),
+                        }))
+                      }
+                      className="h-4 w-4"
+                    />
+                    {o}
+                  </label>
+                );
+              })}
+            {missing && <p className="text-xs text-red-600">שאלה חובה</p>}
+          </fieldset>
+        );
+      })}
 
       <div>
         <label className={labelClass}>

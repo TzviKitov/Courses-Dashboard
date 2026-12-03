@@ -21,6 +21,7 @@ import { isAdmin } from "@/lib/auth/admin";
 import { getAuthOrigin } from "@/lib/supabase/ssr";
 import { resolveIsPublic } from "@/lib/landings/visibility";
 import { cleanProgramAreas } from "@/types/course";
+import { cleanQuestions } from "@/lib/landings/custom-questions";
 import type {
   LandingAssets,
   TargetAudienceTag,
@@ -142,6 +143,8 @@ interface CourseData {
     };
   };
   landing_config?: {
+    notify_registrants?: boolean;
+    custom_questions?: unknown;
     extended_description?: string;
     requires_interview?: boolean;
     referral_options?: string[];
@@ -319,6 +322,8 @@ export async function POST(req: Request) {
         "אחר",
       ],
       ...(paymentLink ? { paymentLink } : {}),
+      notifyRegistrants: landingConfig.notify_registrants === true,
+      customQuestions: cleanQuestions(landingConfig.custom_questions),
     };
 
     // Primary path: Supabase DB (Wave 1+). Attach owner_id if a user is signed in.

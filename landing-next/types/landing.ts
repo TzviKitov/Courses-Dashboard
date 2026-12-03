@@ -68,6 +68,8 @@ export interface LandingPageData {
     requiresInterview: boolean;
     referralOptions: string[];
     paymentLink?: string;
+    notifyRegistrants?: boolean;
+    customQuestions?: import("@/lib/landings/custom-questions").CustomQuestion[];
   };
 
   // Structured metadata for dashboard filtering

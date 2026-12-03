@@ -1,4 +1,5 @@
 import { cleanProgramAreas, formatScheduleDates } from "../../types/course";
+import { cleanQuestions } from "./custom-questions";
 import { resolveIsPublic } from "./visibility";
 
 /** Fields a guide can change after the course was created. */
@@ -26,6 +27,8 @@ export interface CourseEdits {
   price?: unknown;
   paymentLink?: unknown;
   requiresInterview?: unknown;
+  notifyRegistrants?: unknown;
+  customQuestions?: unknown;
   hidden?: unknown;
 }
 
@@ -169,6 +172,12 @@ export function applyCourseEdits(
   }
   if (typeof edits.requiresInterview === "boolean") {
     form.requiresInterview = edits.requiresInterview;
+  }
+  if (typeof edits.notifyRegistrants === "boolean") {
+    form.notifyRegistrants = edits.notifyRegistrants;
+  }
+  if (edits.customQuestions !== undefined) {
+    form.customQuestions = cleanQuestions(edits.customQuestions);
   }
 
   // Hidden courses and courses for guides never show in the gallery.

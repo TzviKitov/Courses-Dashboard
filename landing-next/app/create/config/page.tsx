@@ -19,6 +19,8 @@ import { isNonGalleryAudience } from "@/lib/landings/visibility";
 import { COURSE_CREATE_STEP_KEY } from "@/lib/course/create-wizard";
 import { useToast } from "@/components/ui/Toast";
 import { Switch } from "@/components/ui/Switch";
+import { CustomQuestionsEditor } from "@/components/course/CustomQuestionsEditor";
+import { cleanQuestions, type CustomQuestion } from "@/lib/landings/custom-questions";
 import {
   HEBREW_FONTS,
   getFontById,
@@ -55,6 +57,8 @@ export default function LandingConfigPage() {
   const [paymentLink, setPaymentLink] = useState("");
   const [hidden, setHidden] = useState(false);
   const [coGuideEmail, setCoGuideEmail] = useState("");
+  const [notifyRegistrants, setNotifyRegistrants] = useState(false);
+  const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
   const [requiresInterview, setRequiresInterview] = useState(false);
   const [landingFontMode, setLandingFontMode] = useState<LandingFontMode>("same");
   const [landingFontId, setLandingFontId] = useState("heebo");
@@ -107,6 +111,8 @@ export default function LandingConfigPage() {
         setPaymentLink(data.landing_config.payment_link || "");
         setHidden(Boolean(data.landing_config.hidden));
         setCoGuideEmail(data.landing_config.co_guide_email || "");
+        setNotifyRegistrants(Boolean(data.landing_config.notify_registrants));
+        setCustomQuestions(cleanQuestions(data.landing_config.custom_questions));
       }
 
       const mode = design_preferences.fonts.landing_font_mode || "same";
@@ -146,6 +152,8 @@ export default function LandingConfigPage() {
     payment_link?: string;
     hidden?: boolean;
     co_guide_email?: string;
+    notify_registrants?: boolean;
+    custom_questions?: CustomQuestion[];
   }) => ({
     extended_description: overrides?.extended_description ?? extendedDescription,
     requires_interview: overrides?.requires_interview ?? requiresInterview,
@@ -156,6 +164,8 @@ export default function LandingConfigPage() {
     payment_link: (overrides?.payment_link ?? paymentLink).trim(),
     hidden: overrides?.hidden ?? hidden,
     co_guide_email: (overrides?.co_guide_email ?? coGuideEmail).trim(),
+    notify_registrants: overrides?.notify_registrants ?? notifyRegistrants,
+    custom_questions: overrides?.custom_questions ?? customQuestions,
   });
 
   const persistFontAndConfig = (overrides?: {
@@ -167,6 +177,8 @@ export default function LandingConfigPage() {
     payment_link?: string;
     hidden?: boolean;
     co_guide_email?: string;
+    notify_registrants?: boolean;
+    custom_questions?: CustomQuestion[];
     landing_font_mode?: LandingFontMode;
     landing_font_id?: string;
   }) => {
@@ -212,6 +224,8 @@ export default function LandingConfigPage() {
     payment_link?: string;
     hidden?: boolean;
     co_guide_email?: string;
+    notify_registrants?: boolean;
+    custom_questions?: CustomQuestion[];
   }) => {
     persistFontAndConfig(overrides);
   };
@@ -600,6 +614,45 @@ export default function LandingConfigPage() {
                       const nextHidden = !checked;
                       setHidden(nextHidden);
                       persistFontAndConfig({ hidden: nextHidden });
+                    }}
+                  />
+                </div>
+
+                {/* Message to registrants */}
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-900">
+                      שליחת הודעת אישור לנרשמים
+                    </label>
+                    <p className="text-xs text-gray-500 mt-1">
+                      {notifyRegistrants
+                        ? "פעיל: מי שנרשם וציין מייל יקבל מייל אישור עם פרטי הפעילות."
+                        : "כבוי: לא נשלחת שום הודעה לנרשמים. אפשר להפעיל כשרוצים."}
+                    </p>
+                  </div>
+                  <Switch
+                    label="שליחת הודעת אישור לנרשמים"
+                    checked={notifyRegistrants}
+                    onChange={(checked) => {
+                      setNotifyRegistrants(checked);
+                      persistFontAndConfig({ notify_registrants: checked });
+                    }}
+                  />
+                </div>
+
+                {/* Extra registration questions */}
+                <div>
+                  <label className="block text-sm font-semibold text-gray-900 mb-1">
+                    שאלות נוספות בהרשמה
+                  </label>
+                  <p className="text-xs text-gray-500 mb-3">
+                    טקסט, בחירה אחת או בחירה מרובה, ואפשר לקבוע לכל שאלה אם היא חובה.
+                  </p>
+                  <CustomQuestionsEditor
+                    value={customQuestions}
+                    onChange={(next) => {
+                      setCustomQuestions(next);
+                      persistFontAndConfig({ custom_questions: next });
                     }}
                   />
                 </div>

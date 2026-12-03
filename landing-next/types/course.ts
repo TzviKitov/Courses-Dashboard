@@ -135,6 +135,10 @@ export interface GeneratedAssets {
 }
 
 export interface LandingConfig {
+  /** Send the registrant a confirmation email after registering (default off). */
+  notify_registrants?: boolean;
+  /** Extra registration questions. */
+  custom_questions?: import("@/lib/landings/custom-questions").CustomQuestion[];
   extended_description: string;
   requires_interview: boolean;
   referral_options: string[];

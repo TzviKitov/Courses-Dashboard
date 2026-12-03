@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { Switch } from "@/components/ui/Switch";
+import { CustomQuestionsEditor } from "@/components/course/CustomQuestionsEditor";
+import type { CustomQuestion } from "@/lib/landings/custom-questions";
 import { isRegistrationClosed } from "@/lib/landings/availability";
 import { ProgramAreaPicker } from "@/components/course/ProgramAreaPicker";
 
@@ -31,6 +33,8 @@ export interface EditCourseValues {
   price: string;
   paymentLink: string;
   requiresInterview: boolean;
+  notifyRegistrants: boolean;
+  customQuestions: CustomQuestion[];
   hidden: boolean;
 }
 
@@ -187,6 +191,28 @@ export function EditCourseForm({
           "נדרש ראיון קבלה",
           "יתווסף שדה זמינות לראיון בטופס ההרשמה"
         )}
+        <div className="flex items-start justify-between gap-3">
+          <span>
+            <span className="block text-sm font-semibold text-gray-900">שליחת הודעת אישור לנרשמים</span>
+            <span className="block text-xs text-gray-500">
+              {v.notifyRegistrants
+                ? "פעיל: מי שנרשם וציין מייל יקבל מייל אישור עם פרטי הפעילות."
+                : "כבוי: לא נשלחת שום הודעה לנרשמים."}
+            </span>
+          </span>
+          <Switch
+            label="שליחת הודעת אישור לנרשמים"
+            checked={v.notifyRegistrants}
+            onChange={(checked) => set("notifyRegistrants", checked)}
+          />
+        </div>
+        <div>
+          <span className="block text-sm font-semibold text-gray-900">שאלות נוספות בהרשמה</span>
+          <span className="block text-xs text-gray-500 mb-3">
+            טקסט, בחירה אחת או בחירה מרובה, ואפשר לקבוע לכל שאלה אם היא חובה. שינוי חל על הרשמות חדשות.
+          </span>
+          <CustomQuestionsEditor value={v.customQuestions} onChange={(next) => set("customQuestions", next)} />
+        </div>
         <div className="flex items-start justify-between gap-3">
           <span>
             <span className="block text-sm font-semibold text-gray-900">הצגה בגלריה</span>
