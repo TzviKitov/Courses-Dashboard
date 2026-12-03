@@ -14,7 +14,7 @@ export function LanguageSwitch({ lang }: { lang: Lang }) {
       <input type="hidden" name="lang" value={next} />
       <button
         type="submit"
-        className="av-btn av-btn-ghost"
+        className="av-btn av-btn-ghost av-lang-btn"
         lang={next}
         aria-label={tr(lang, "lang.switchAria")}
         style={{ minHeight: 40, paddingInline: 12, fontSize: 14 }}
