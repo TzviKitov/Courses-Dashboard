@@ -10,6 +10,7 @@ import {
 } from "@/lib/security/rate-limit";
 import { normalizeReferral } from "@/lib/landing/referral";
 import { clientIpFromRequest } from "@/lib/security/request-meta";
+import { isRegistrationClosed, REGISTRATION_CLOSED_TITLE } from "@/lib/landings/availability";
 
 interface RegisterPayload {
   landingId?: string;
@@ -108,6 +109,20 @@ export async function POST(req: Request) {
   } catch (err) {
     if (err instanceof RateLimitError) return rateLimitResponse(err);
     throw err;
+  }
+
+  if (isSupabaseDbEnabled()) {
+    const { data: landingRow } = await getSupabaseAdmin()
+      .from("landings")
+      .select("end_date")
+      .eq("id", body.landingId)
+      .maybeSingle();
+    if (landingRow && isRegistrationClosed(landingRow.end_date)) {
+      return Response.json(
+        { success: false, error: REGISTRATION_CLOSED_TITLE, code: "REGISTRATION_CLOSED" },
+        { status: 409 }
+      );
+    }
   }
 
   const phoneNorm = normalizeIsraeliPhone(body.phone) || body.phone.trim();

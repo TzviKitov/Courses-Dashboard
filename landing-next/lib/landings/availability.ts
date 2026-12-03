@@ -37,3 +37,16 @@ export const AVAILABILITY_STATUS_LABEL: Record<
 export function isCourseType(value: string | null | undefined): value is CourseType {
   return value === "one_time" || value === "training" || value === "year_round";
 }
+
+/**
+ * Registration is closed once the end date has passed (the activity is over). An activity with
+ * no end date (a "מענה" open all year) stays open. Used on the landing page and by the
+ * registration API, so the page and the server agree.
+ */
+export function isRegistrationClosed(endDate?: string | null, now = new Date()): boolean {
+  if (!endDate) return false;
+  return endDate < calendarDateInIsrael(now);
+}
+
+export const REGISTRATION_CLOSED_TITLE = "ההרשמה סגורה";
+export const REGISTRATION_CLOSED_TEXT = "הפעילות הסתיימה ולכן אי אפשר להירשם אליה יותר. אפשר לחפש מענה דומה בגלריה.";

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { Switch } from "@/components/ui/Switch";
+import { isRegistrationClosed } from "@/lib/landings/availability";
 import { ProgramAreaPicker } from "@/components/course/ProgramAreaPicker";
 
 export interface EditCourseValues {
@@ -151,6 +152,11 @@ export function EditCourseForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {field("startDate", "תאריך פתיחה", { type: "date", ltr: true })}
           {field("endDate", "תאריך סיום", { type: "date", ltr: true })}
+          {isRegistrationClosed(v.endDate) && (
+            <p role="status" className="sm:col-span-2 text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2">
+              תאריך הסיום עבר: הפעילות מסומנת כהסתיימה וסגורה להרשמה. להחזרה להרשמה, העבירו את תאריך הסיום קדימה (או רוקנו אותו למענה שפתוח כל השנה).
+            </p>
+          )}
           {field("interviewDate", "תאריך ראיונות", { type: "date", ltr: true })}
           {field("time", "שעות")}
           {field("days", "ימים")}

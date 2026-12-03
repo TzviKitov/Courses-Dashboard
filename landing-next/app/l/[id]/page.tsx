@@ -9,6 +9,7 @@ import {
   normalizeHex,
 } from "@/lib/colors";
 import { getLandingById } from "@/lib/landings/get-landing";
+import { isRegistrationClosed } from "@/lib/landings/availability";
 import { SITE_NAME } from "@/constants/site";
 
 export const dynamic = "force-dynamic";
@@ -116,7 +117,11 @@ export default async function LandingPage({
               partnerLogos={data.assets.partnerLogos}
             />
 
-            <LandingRegistration landingId={data.id} form={data.form} />
+            <LandingRegistration
+              landingId={data.id}
+              form={data.form}
+              closed={isRegistrationClosed(data.course.schedule?.endDate)}
+            />
           </div>
         </main>
 

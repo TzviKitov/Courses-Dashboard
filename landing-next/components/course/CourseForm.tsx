@@ -24,6 +24,7 @@ import {
 import { getFontById } from "@/constants/fonts";
 import { LogoPicker } from "./LogoPicker";
 import { BannerPreview } from "./BannerPreview";
+import { isRegistrationClosed } from "@/lib/landings/availability";
 import { ProgramAreaPicker } from "./ProgramAreaPicker";
 import { BannerRevision } from "./BannerRevision";
 import { DesignGuidePanel } from "./design/DesignGuidePanel";
@@ -786,6 +787,14 @@ export function CourseForm() {
                   <span className="text-xs text-gray-400">
                     ניתן להשאיר ריק אם התוכנית פתוחה על השנה
                   </span>
+                  {isRegistrationClosed(courseData.course_details.schedule.end_date) && (
+                    <span
+                      role="status"
+                      className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2"
+                    >
+                      תאריך הסיום כבר עבר. אפשר להעלות בדיעבד: הפעילות תסומן כהסתיימה וסגורה להרשמה.
+                    </span>
+                  )}
                 </label>
               </div>
 
