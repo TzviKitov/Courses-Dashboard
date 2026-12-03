@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Karantina, Playpen_Sans_Hebrew, Rubik } from "next/font/google";
 import "material-symbols/rounded.css";
 import { ToastProvider } from "@/components/ui/Toast";
+import { tr } from "@/lib/i18n";
+import { I18nProvider } from "@/lib/i18n/provider";
+import { getPageLang } from "@/lib/i18n/server";
 import {
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -18,6 +21,15 @@ const rubik = Rubik({
   subsets: ["hebrew", "latin"],
   weight: ["400", "500", "700"],
   display: "swap",
+});
+
+// Arabic letters for the Arabic interface. No preload: the file is fetched only when Arabic text is on the page.
+const rubikArabic = Rubik({
+  variable: "--font-rubik-ar",
+  subsets: ["arabic"],
+  weight: ["400", "500", "700"],
+  display: "swap",
+  preload: false,
 });
 
 const karantina = Karantina({
@@ -82,24 +94,27 @@ export const metadata: Metadata = {
   authors: [{ name: SITE_OWNER, url: SITE_OWNER_URL }],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const lang = await getPageLang();
   return (
-    <html lang="he" dir="rtl" suppressHydrationWarning>
+    <html lang={lang} dir="rtl" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
       </head>
       <body
-        className={`${rubik.variable} ${karantina.variable} ${playpen.variable} antialiased min-h-screen`}
+        className={`${rubik.variable} ${rubikArabic.variable} ${karantina.variable} ${playpen.variable} antialiased min-h-screen`}
         suppressHydrationWarning
       >
         <a href="#main" className="av-skip">
-          דילוג לתוכן
+          {tr(lang, "nav.skip")}
         </a>
-        <ToastProvider>{children}</ToastProvider>
+        <I18nProvider lang={lang}>
+          <ToastProvider>{children}</ToastProvider>
+        </I18nProvider>
       </body>
     </html>
   );

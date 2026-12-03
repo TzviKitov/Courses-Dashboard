@@ -1,13 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import {
-  SITE_DESCRIPTION,
-  SITE_NAME,
-  SITE_OWNER,
-  SITE_OWNER_ADDRESS,
-  SITE_OWNER_URL,
-} from "@/constants/site";
+import { SITE_OWNER_URL } from "@/constants/site";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { LanguageSwitch } from "@/components/ui/LanguageSwitch";
+import { tr } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n/server";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { DashboardNav } from "./DashboardNav";
 import { ManagementBottomNavHost } from "./ManagementBottomNavHost";
@@ -22,7 +19,7 @@ interface DashboardShellProps {
   theme?: "public" | "management";
 }
 
-export function DashboardShell({
+export async function DashboardShell({
   children,
   title,
   subtitle,
@@ -30,6 +27,10 @@ export function DashboardShell({
   theme = "management",
 }: DashboardShellProps) {
   const isPublic = theme === "public";
+  // only the public surfaces are translated; management pages stay Hebrew
+  const lang = isPublic ? await getLang() : "he";
+  const siteName = tr(lang, "site.name");
+  const siteDescription = tr(lang, "site.description");
 
   return (
     <div
@@ -51,11 +52,12 @@ export function DashboardShell({
           <Link href="/dashboard" className="av-brand">
             <BrandMark className="av-logo" />
             <span className="min-w-0">
-              <b className="av-wm">{SITE_NAME}</b>
-              <small>{SITE_DESCRIPTION}</small>
+              <b className="av-wm">{siteName}</b>
+              <small>{siteDescription}</small>
             </span>
           </Link>
           <DashboardNav theme={theme} />
+          {isPublic && <LanguageSwitch lang={lang} />}
           <ThemeToggle />
         </div>
       </StickyShellHeader>
@@ -80,24 +82,24 @@ export function DashboardShell({
       <footer className="border-t mt-12" style={{ borderColor: "var(--color-border)", background: "var(--color-surface)" }}>
         <div className={`${isPublic ? "max-w-[1280px]" : "max-w-[90rem]"} mx-auto px-4 sm:px-6 py-6 text-center space-y-2`}>
           <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-            {SITE_NAME} · {SITE_DESCRIPTION}
+            {siteName} · {siteDescription}
           </p>
           <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-            מופעל על ידי{" "}
+            {tr(lang, "site.ownerLead")}{" "}
             <a href={SITE_OWNER_URL} className="underline" rel="noopener">
-              {SITE_OWNER}
+              {tr(lang, "site.owner")}
             </a>
             {" · "}
-            {SITE_OWNER_ADDRESS}
+            {tr(lang, "site.ownerAddress")}
           </p>
           <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-            <Link href="/privacy" className="underline">מדיניות פרטיות</Link>
+            <Link href="/privacy" className="underline">{tr(lang, "footer.privacy")}</Link>
             {" · "}
-            <Link href="/terms" className="underline">תנאי שימוש</Link>
+            <Link href="/terms" className="underline">{tr(lang, "footer.terms")}</Link>
             {" · "}
-            <Link href="/rights" className="underline">עיון / תיקון / מחיקה</Link>
+            <Link href="/rights" className="underline">{tr(lang, "footer.rights")}</Link>
             {" · "}
-            <Link href="/accessibility" className="underline">נגישות</Link>
+            <Link href="/accessibility" className="underline">{tr(lang, "footer.accessibility")}</Link>
           </p>
         </div>
       </footer>

@@ -60,14 +60,19 @@ export async function PATCH(
     return Response.json({ success: false, error: result.error }, { status: 400 });
   }
 
-  const { error } = await admin
-    .from("landings")
-    .update({
-      course: result.value.course,
-      form: result.value.form,
-      ...result.value.columns,
-    })
-    .eq("id", id);
+  const row = {
+    course: result.value.course,
+    form: result.value.form,
+    ...result.value.columns,
+  };
+  let { error } = await admin.from("landings").update(row).eq("id", id);
+  // The "religious" sector needs db/schema-batch-1.sql. Until it is applied, save everything
+  // else; the sector stays in the course data.
+  if (error && row.sector === "religious" && /enum|sector_kind/i.test(error.message)) {
+    const { sector: _sector, ...withoutSector } = row;
+    void _sector;
+    ({ error } = await admin.from("landings").update(withoutSector).eq("id", id));
+  }
   if (error) {
     return Response.json({ success: false, error: error.message }, { status: 500 });
   }

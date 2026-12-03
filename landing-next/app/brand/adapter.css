@@ -39,7 +39,7 @@
 
 /* next/font variables live on body, so the aliases must be resolved there. */
 body {
-  --font-display: var(--font-karantina), "Karantina", "Rubik", system-ui, sans-serif;
-  --font-body: var(--font-rubik), "Rubik", system-ui, sans-serif;
+  --font-display: var(--font-karantina), "Karantina", var(--font-rubik-ar), "Rubik", system-ui, sans-serif;
+  --font-body: var(--font-rubik), var(--font-rubik-ar), "Rubik", system-ui, sans-serif;
   --font-note: var(--font-playpen), "Playpen Sans Hebrew", "Rubik", cursive;
 }

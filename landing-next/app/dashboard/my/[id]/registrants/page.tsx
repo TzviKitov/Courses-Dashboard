@@ -7,6 +7,7 @@ import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { userCanManageLanding } from "@/lib/auth/admin";
 import { REGISTRATION_SELECT, REGISTRATION_SELECT_WITH_NOTES } from "@/lib/followups/access";
 import { viewerCanSeeSensitiveNotes } from "@/lib/security/sensitive-notes";
+import { CourseEditTabs } from "@/components/dashboard/CourseEditTabs";
 import {
   computeFollowupDueDates,
   isFormWindowOpen,
@@ -78,6 +79,7 @@ export default async function RegistrantsPage({
 
   return (
     <DashboardShell title="נרשמים לקורס">
+      <CourseEditTabs landingId={id} active="registrants" />
       <RegistrantsTable
         landingId={id}
         title={(landing.course as { title?: string })?.title ?? ""}

@@ -10,6 +10,9 @@ import {
 } from "@/lib/security/rate-limit";
 import { normalizeReferral } from "@/lib/landing/referral";
 import { clientIpFromRequest } from "@/lib/security/request-meta";
+import { answersToText, cleanQuestions, composeNotes, validateAnswers } from "@/lib/landings/custom-questions";
+import { sendRegistrationConfirmation } from "@/lib/email/registrant-emails";
+import { getRegistrationState } from "@/lib/landings/availability";
 
 interface RegisterPayload {
   landingId?: string;
@@ -23,6 +26,7 @@ interface RegisterPayload {
   parentPhone?: string;
   parentConsent?: boolean;
   marketingOptIn?: boolean;
+  answers?: unknown;
 }
 
 function currentAgeFromBirthYear(year: number): number {
@@ -110,6 +114,45 @@ export async function POST(req: Request) {
     throw err;
   }
 
+  let landing: { start_date: string | null; end_date: string | null; course: unknown; form: unknown } | null = null;
+  if (isSupabaseDbEnabled()) {
+    const { data: landingRow } = await getSupabaseAdmin()
+      .from("landings")
+      .select("start_date, end_date, course, form")
+      .eq("id", body.landingId)
+      .maybeSingle();
+    const regState = landingRow
+      ? getRegistrationState({
+          startDate: landingRow.start_date,
+          endDate: landingRow.end_date,
+          courseType: (landingRow.course as { courseType?: string } | null)?.courseType,
+        })
+      : "open";
+    if (regState !== "open") {
+      return Response.json(
+        {
+          success: false,
+          error: regState === "ended" ? "הפעילות הסתיימה" : "ההרשמה סגורה",
+          code: "REGISTRATION_CLOSED",
+        },
+        { status: 409 }
+      );
+    }
+    landing = landingRow ?? null;
+  }
+
+  // Extra questions the guide added: checked on the server against the landing's own list.
+  const landingForm = (landing?.form ?? {}) as { customQuestions?: unknown; notifyRegistrants?: unknown };
+  const questions = cleanQuestions(landingForm.customQuestions);
+  let answersText = "";
+  if (questions.length > 0) {
+    const checked = validateAnswers(questions, body.answers);
+    if (!checked.ok) {
+      return Response.json({ success: false, error: checked.error }, { status: 400 });
+    }
+    answersText = answersToText(questions, checked.answers);
+  }
+
   const phoneNorm = normalizeIsraeliPhone(body.phone) || body.phone.trim();
   const email =
     typeof body.email === "string" && body.email.trim()
@@ -149,7 +192,7 @@ export async function POST(req: Request) {
         phone: phoneNorm,
         email,
         referral: normalizeReferral(body.referral),
-        notes: body.notes || null,
+        notes: composeNotes(body.notes, answersText),
         user_id: user.id,
         birth_year: birthYear,
         parent_name: isMinor ? String(body.parentName).trim() : null,
@@ -172,6 +215,18 @@ export async function POST(req: Request) {
       { success: false, error: "Failed to store registration" },
       { status: 500 }
     );
+  }
+
+  // Confirmation email: only when the guide turned it on and the registrant gave an email.
+  // It goes only to the verified email of the signed-in account, never to an address typed in
+  // the form (that would let anyone make the site mail a stranger).
+  if (landingForm.notifyRegistrants === true && user.email) {
+    void sendRegistrationConfirmation({
+      to: user.email,
+      fullName: body.fullName.trim(),
+      course: (landing?.course ?? {}) as Record<string, unknown>,
+      landingId: body.landingId,
+    });
   }
 
   logAuditEvent({

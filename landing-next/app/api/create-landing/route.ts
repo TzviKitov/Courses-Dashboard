@@ -20,6 +20,8 @@ import { createCoGuideRequest } from "@/lib/landings/co-guide-requests";
 import { isAdmin } from "@/lib/auth/admin";
 import { getAuthOrigin } from "@/lib/supabase/ssr";
 import { resolveIsPublic } from "@/lib/landings/visibility";
+import { cleanProgramAreas } from "@/types/course";
+import { cleanQuestions } from "@/lib/landings/custom-questions";
 import type {
   LandingAssets,
   TargetAudienceTag,
@@ -39,6 +41,7 @@ const VALID_AUDIENCE_TAGS = new Set<TargetAudienceTag>([
 
 const VALID_SECTORS = new Set<Sector>([
   "haredi",
+  "religious",
   "east_jerusalem",
   "general",
 ]);
@@ -103,6 +106,7 @@ interface CourseData {
     audience_category?: string;
     instructor_name?: string;
     organization?: string;
+    program_areas?: string[];
     role?: string;
     contact_phone?: string;
     contact_email?: string;
@@ -139,6 +143,8 @@ interface CourseData {
     };
   };
   landing_config?: {
+    notify_registrants?: boolean;
+    custom_questions?: unknown;
     extended_description?: string;
     requires_interview?: boolean;
     referral_options?: string[];
@@ -295,6 +301,7 @@ export async function POST(req: Request) {
       courseType: courseType || undefined,
       instructorName: details.instructor_name || undefined,
       organization: details.organization || undefined,
+      programAreas: cleanProgramAreas(details.program_areas),
       role: details.role || undefined,
       contactPhone: details.contact_phone || undefined,
       contactEmail: details.contact_email || undefined,
@@ -315,6 +322,8 @@ export async function POST(req: Request) {
         "אחר",
       ],
       ...(paymentLink ? { paymentLink } : {}),
+      notifyRegistrants: landingConfig.notify_registrants === true,
+      customQuestions: cleanQuestions(landingConfig.custom_questions),
     };
 
     // Primary path: Supabase DB (Wave 1+). Attach owner_id if a user is signed in.
@@ -342,7 +351,7 @@ export async function POST(req: Request) {
 
       const admin = getSupabaseAdmin();
       const profile = await getProfile(currentUser.id);
-      const { error } = await admin.from("landings").insert({
+      const landingRow = {
         id: landingId,
         course: courseRecord,
         assets: finalAssets,
@@ -356,7 +365,14 @@ export async function POST(req: Request) {
         price: normalizePrice(metadata.price),
         sector: courseSector,
         target_audience_tags: normalizeAudienceTags(metadata.target_audience_tags),
-      });
+      };
+      let { error } = await admin.from("landings").insert(landingRow);
+      // The "religious" sector needs db/schema-batch-1.sql. Until it is applied, the course is
+      // still created (the sector stays in the course data), only the gallery filter misses it.
+      if (error && courseSector === "religious" && /enum|sector_kind/i.test(error.message)) {
+        console.warn("sector_kind has no 'religious' value yet; saving the course without the column value");
+        ({ error } = await admin.from("landings").insert({ ...landingRow, sector: null }));
+      }
       if (error) {
         saveError = error.message;
         console.error("Supabase insert failed:", error);

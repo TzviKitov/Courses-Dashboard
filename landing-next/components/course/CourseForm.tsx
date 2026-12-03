@@ -24,6 +24,8 @@ import {
 import { getFontById } from "@/constants/fonts";
 import { LogoPicker } from "./LogoPicker";
 import { BannerPreview } from "./BannerPreview";
+import { getRegistrationState } from "@/lib/landings/availability";
+import { ProgramAreaPicker } from "./ProgramAreaPicker";
 import { BannerRevision } from "./BannerRevision";
 import { DesignGuidePanel } from "./design/DesignGuidePanel";
 import { CreateWizardProgress } from "./CreateWizardProgress";
@@ -237,6 +239,23 @@ export function CourseForm() {
     });
   };
 
+  const registrationState = getRegistrationState({
+    startDate: courseData.course_details.schedule.start_date,
+    endDate: courseData.course_details.schedule.end_date,
+    courseType: courseData.course_details.course_type,
+  });
+
+  const updateProgramAreas = (areas: string[]) => {
+    setCourseData((prev) => {
+      const updated = {
+        ...prev,
+        course_details: { ...prev.course_details, program_areas: areas },
+      };
+      saveToStorage(updated);
+      return updated;
+    });
+  };
+
   const updateDesignPreferences = (next: DesignPreferences) => {
     setCourseData((prev) => {
       const bannerFont = getFontById(next.fonts.banner_font_id);
@@ -308,7 +327,7 @@ export function CourseForm() {
       { value: d.title },
       { value: d.description },
       { value: d.instructor_name },
-      { value: d.organization },
+      { value: (d.program_areas ?? []).join(",") },
       { value: d.role },
     ];
   };
@@ -317,7 +336,8 @@ export function CourseForm() {
     const d = courseData.course_details;
     return [
       { value: d.audience_category },
-      { value: d.schedule.start_date },
+      // A מענה is open all year: it needs no opening date.
+      ...(d.course_type === "year_round" ? [] : [{ value: d.schedule.start_date }]),
       { value: d.course_type },
       { value: d.sector },
       { value: d.gender_separation },
@@ -747,7 +767,10 @@ export function CourseForm() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <label className="flex flex-col gap-2">
                   <span className="text-sm font-semibold text-gray-900">
-                    תאריך פתיחה <span className="text-red-500">*</span>
+                    תאריך פתיחה{" "}
+                    {courseData.course_details.course_type !== "year_round" && (
+                      <span className="text-red-500">*</span>
+                    )}
                   </span>
                   <input
                     type="date"
@@ -757,8 +780,21 @@ export function CourseForm() {
                       courseData.course_details.schedule.start_date,
                       "h-12 px-4"
                     )}
-                    required
+                    required={courseData.course_details.course_type !== "year_round"}
                   />
+                  {courseData.course_details.course_type === "year_round" && (
+                    <span className="text-xs text-gray-400">
+                      מענה פתוח כל השנה: אפשר להשאיר ריק ולמלא רק ימים, שעות, איש קשר וכתובת
+                    </span>
+                  )}
+                  {registrationState === "closed" && (
+                    <span
+                      role="status"
+                      className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2"
+                    >
+                      תאריך הפתיחה כבר עבר: הדף יסומן &quot;ההרשמה נסגרה&quot; ולא יציג טופס הרשמה. אפשר להוסיף נרשמים ידנית בעמוד &quot;נרשמים&quot; של הקורס.
+                    </span>
+                  )}
                 </label>
 
                 <label className="flex flex-col gap-2">
@@ -774,6 +810,14 @@ export function CourseForm() {
                   <span className="text-xs text-gray-400">
                     ניתן להשאיר ריק אם התוכנית פתוחה על השנה
                   </span>
+                  {registrationState === "ended" && (
+                    <span
+                      role="status"
+                      className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2"
+                    >
+                      תאריך הסיום כבר עבר. אפשר להעלות בדיעבד: הפעילות תסומן כהסתיימה והדף לא יציג טופס הרשמה. אפשר להוסיף נרשמים ידנית בעמוד &quot;נרשמים&quot;.
+                    </span>
+                  )}
                 </label>
               </div>
 
@@ -813,24 +857,11 @@ export function CourseForm() {
                     required
                   />
                 </label>
-                <label className="flex flex-col gap-2">
-                  <span className="text-sm font-semibold text-gray-900">
-                    ארגון <span className="text-red-500">*</span>
-                  </span>
-                  <input
-                    type="text"
-                    value={courseData.course_details.organization}
-                    onChange={(e) =>
-                      updateCourseDetails("organization", e.target.value)
-                    }
-                    className={fieldClass(
-                      courseData.course_details.organization,
-                      "h-12 px-4 placeholder:text-gray-400"
-                    )}
-                    placeholder="שם הארגון"
-                    required
-                  />
-                </label>
+                <ProgramAreaPicker
+                  required
+                  value={courseData.course_details.program_areas ?? []}
+                  onChange={updateProgramAreas}
+                />
                 <label className="flex flex-col gap-2">
                   <span className="text-sm font-semibold text-gray-900">
                     תפקיד <span className="text-red-500">*</span>

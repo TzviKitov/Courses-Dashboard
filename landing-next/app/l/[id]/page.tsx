@@ -9,9 +9,28 @@ import {
   normalizeHex,
 } from "@/lib/colors";
 import { getLandingById } from "@/lib/landings/get-landing";
-import { SITE_NAME } from "@/constants/site";
+import { getRegistrationState } from "@/lib/landings/availability";
+import { getCurrentUser } from "@/lib/supabase/ssr";
+import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
+import { userCanManageLanding } from "@/lib/auth/admin";
+import { LanguageSwitch } from "@/components/ui/LanguageSwitch";
+import { tr } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
+
+/** The guide who owns the course (or a co-guide, or an admin) gets edit links on the page. */
+async function viewerCanManage(id: string): Promise<boolean> {
+  if (!isSupabaseDbEnabled()) return false;
+  try {
+    const user = await getCurrentUser();
+    if (!user) return false;
+    const { data } = await getSupabaseAdmin().from("landings").select("owner_id").eq("id", id).maybeSingle();
+    return data ? await userCanManageLanding(user, id, data.owner_id) : false;
+  } catch {
+    return false;
+  }
+}
 
 async function getLandingData(id: string): Promise<LandingPageData | null> {
   return getLandingById(id);
@@ -23,11 +42,16 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const data = await getLandingData(id);
 
   if (!data) {
-    return { title: "דף לא נמצא" };
+    return { title: tr(await getLang(), "landing.notFound") };
   }
 
+  const lang = await getLang();
   return {
-    title: data.course.title,
+    // Hebrew keeps the layout's title template; Arabic carries the Arabic site name
+    title:
+      lang === "ar"
+        ? { absolute: `${data.course.title} | ${tr(lang, "site.name")} | ${tr(lang, "site.owner")}` }
+        : data.course.title,
     description: data.course.description,
   };
 }
@@ -39,10 +63,13 @@ export default async function LandingPage({
 }) {
   const { id } = await params;
   const data = await getLandingData(id);
+  const lang = await getLang();
 
   if (!data) {
     notFound();
   }
+
+  const manageable = await viewerCanManage(id);
 
   // Get font family from theme, default to Heebo
   const storedFont = data.theme?.fontFamily || "Heebo";
@@ -87,15 +114,30 @@ export default async function LandingPage({
 
       {/* Apply font to entire landing page */}
       <div data-surface="public" className="pb-24 lg:pb-0">
+        {manageable && (
+          <nav
+            aria-label="עריכה"
+            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 px-4 py-2 text-sm font-semibold"
+            style={{ background: "var(--color-primary, #00739A)", color: "var(--color-on-primary, #fff)" }}
+          >
+            <span>מצב עריכה:</span>
+            <a className="underline" href={`/dashboard/my/${id}/edit`}>עריכת הקורס והדף</a>
+            <a className="underline" href={`/dashboard/my/${id}/design`}>עיצוב ותמונות</a>
+            <a className="underline" href={`/dashboard/my/${id}`}>ניהול</a>
+            <a className="underline" href={`/dashboard/my/${id}/registrants`}>נרשמים</a>
+          </nav>
+        )}
         <div style={{ fontFamily: `${cssFontFamily}, sans-serif` }}>
           <Hero
             title={data.course.title}
             description={data.course.description}
             backgroundUrl={data.assets.backgroundUrl}
+            lang={lang}
           />
         </div>
 
-        <div className="max-w-6xl mx-auto px-4 pt-4 flex justify-end">
+        <div className="max-w-6xl mx-auto px-4 pt-4 flex items-center justify-between gap-3">
+          <LanguageSwitch lang={lang} />
           <a
             href="/dashboard"
             className="inline-flex items-center gap-1.5 text-sm font-medium min-h-11"
@@ -104,7 +146,7 @@ export default async function LandingPage({
             <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 20 }}>
               arrow_forward
             </span>
-            חזרה לגלריה
+            {tr(lang, "landing.backToGallery")}
           </a>
         </div>
 
@@ -114,24 +156,33 @@ export default async function LandingPage({
             <CourseDetails
               course={data.course}
               partnerLogos={data.assets.partnerLogos}
+              lang={lang}
             />
 
-            <LandingRegistration landingId={data.id} form={data.form} />
+            <LandingRegistration
+              landingId={data.id}
+              form={data.form}
+              state={getRegistrationState({
+                startDate: data.course.schedule?.startDate,
+                endDate: data.course.schedule?.endDate,
+                courseType: data.course.courseType,
+              })}
+            />
           </div>
         </main>
 
         {/* Footer */}
         <footer className="py-8 mt-16 border-t" style={{ borderColor: "var(--color-border)", background: "var(--color-surface)", color: "var(--color-text-muted)" }}>
           <div className="max-w-6xl mx-auto px-4 text-center space-y-2">
-            <p className="text-sm">נוצר באמצעות {SITE_NAME}</p>
+            <p className="text-sm">{tr(lang, "site.createdWith", { site: tr(lang, "site.name") })}</p>
             <p className="text-sm">
-              <a href="/privacy" className="underline">מדיניות פרטיות</a>
+              <a href="/privacy" className="underline">{tr(lang, "footer.privacy")}</a>
               {" · "}
-              <a href="/terms" className="underline">תנאי שימוש</a>
+              <a href="/terms" className="underline">{tr(lang, "footer.terms")}</a>
               {" · "}
-              <a href="/rights" className="underline">עיון / תיקון / מחיקה</a>
+              <a href="/rights" className="underline">{tr(lang, "footer.rights")}</a>
               {" · "}
-              <a href="/accessibility" className="underline">נגישות</a>
+              <a href="/accessibility" className="underline">{tr(lang, "footer.accessibility")}</a>
             </p>
           </div>
         </footer>

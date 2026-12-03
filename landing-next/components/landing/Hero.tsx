@@ -1,19 +1,21 @@
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
+import { tr, type Lang } from "@/lib/i18n";
 
 interface HeroProps {
   title: string;
   description: string;
   backgroundUrl?: string;
+  lang?: Lang;
 }
 
-export function Hero({ title, description, backgroundUrl }: HeroProps) {
+export function Hero({ title, description, backgroundUrl, lang = "he" }: HeroProps) {
   return (
     <section className="relative h-[48vh] min-h-[360px] max-h-[640px] overflow-hidden">
       {/* Background image or gradient fallback */}
       {backgroundUrl ? (
         <OptimizedImage
           src={backgroundUrl}
-          alt={`תמונת הקורס ${title}`}
+          alt={tr(lang, "landing.heroAlt", { title })}
           fill
           priority
           sizes="100vw"

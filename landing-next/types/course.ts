@@ -29,7 +29,7 @@ export type CourseType = "one_time" | "training" | "year_round";
 export type GenderSeparation = "men_only" | "women_only" | "everyone";
 
 /** Community / audience sector shown on landings (extensible). */
-export type Sector = "haredi" | "east_jerusalem" | "general";
+export type Sector = "haredi" | "religious" | "east_jerusalem" | "general";
 
 /** Primary audience category for create flow (extensible). */
 export type AudienceCategory = "youth" | "young_adults" | "guides";
@@ -47,6 +47,8 @@ export interface CourseDetails {
   location: string;
   instructor_name: string;
   organization: string;
+  /** Where in the youth-promotion division the activity comes from (multi-select). */
+  program_areas?: string[];
   role: string;
   contact_phone: string;
   contact_email: string;
@@ -133,6 +135,10 @@ export interface GeneratedAssets {
 }
 
 export interface LandingConfig {
+  /** Send the registrant a confirmation email after registering (default off). */
+  notify_registrants?: boolean;
+  /** Extra registration questions. */
+  custom_questions?: import("@/lib/landings/custom-questions").CustomQuestion[];
   extended_description: string;
   requires_interview: boolean;
   referral_options: string[];
@@ -172,10 +178,32 @@ export interface DashboardMetadata {
   gender_separation?: GenderSeparation | null;
 }
 
+/** "מאיפה בקידום?" choices. Stored as these labels. */
+export const PROGRAM_AREA_OPTIONS: string[] = [
+  "אזור דרום",
+  "אזור מערב",
+  "אזור מרכז",
+  "אזור צפון",
+  "אזור מזרח",
+  "תחום דתי לאומי",
+  "תחום התמכרויות",
+  "תחום עבודה קבוצתית (עירוני)",
+  'מקב"ץ',
+  "מענה",
+  "מדיה",
+  'היל"ה',
+  "פיתוח מקצועי והדרכה",
+];
+
+export function cleanProgramAreas(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return PROGRAM_AREA_OPTIONS.filter((o) => value.includes(o));
+}
+
 export const COURSE_TYPE_OPTIONS: { value: CourseType; label: string }[] = [
   { value: "one_time", label: "אירועים (חד פעמי)" },
   { value: "training", label: "הכשרה/קבוצה" },
-  { value: "year_round", label: "קבוע (כל השנה)" },
+  { value: "year_round", label: "מענה (פתוח כל השנה)" },
 ];
 
 export const AUDIENCE_CATEGORY_OPTIONS: {
@@ -228,6 +256,7 @@ export const TARGET_AUDIENCE_LABELS: Record<string, string> = {
 
 export const SECTOR_OPTIONS: { value: Sector; label: string }[] = [
   { value: "haredi", label: "חרדים" },
+  { value: "religious", label: "דתי" },
   { value: "east_jerusalem", label: "מזרח העיר" },
   { value: "general", label: "כללי" },
 ];
@@ -245,7 +274,7 @@ export const AVAILABILITY_FILTER_OPTIONS: {
   label: string;
 }[] = [
   { value: "open", label: "פתוחים כעת" },
-  { value: "year_round", label: "קבוע (כל השנה)" },
+  { value: "year_round", label: "מענה (פתוח כל השנה)" },
   { value: "ended", label: "הסתיימו" },
   { value: "open_from", label: "פתוחים מ-" },
   { value: "active_range", label: "פעילים בטווח זמן" },

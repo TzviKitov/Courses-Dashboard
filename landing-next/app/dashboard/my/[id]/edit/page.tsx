@@ -8,6 +8,8 @@ import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { userCanManageLanding } from "@/lib/auth/admin";
 import { isNonGalleryAudience } from "@/lib/landings/visibility";
 import { EditCourseForm, type EditCourseValues } from "./EditCourseForm";
+import { CourseEditTabs } from "@/components/dashboard/CourseEditTabs";
+import { cleanQuestions } from "@/lib/landings/custom-questions";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +66,7 @@ export default async function EditCoursePage({
     ageRange: str(course.ageRange),
     instructorName: str(course.instructorName),
     organization: str(course.organization),
+    programAreas: Array.isArray(course.programAreas) ? (course.programAreas as string[]) : [],
     role: str(course.role),
     contactPhone: str(course.contactPhone),
     contactEmail: str(course.contactEmail),
@@ -75,6 +78,12 @@ export default async function EditCoursePage({
     price: landing.price === null ? "" : String(Number(landing.price)),
     paymentLink: str(form.paymentLink),
     requiresInterview: Boolean(form.requiresInterview),
+    notifyRegistrants: form.notifyRegistrants === true,
+    sector: str(course.sector),
+    courseType: str(course.courseType),
+    audienceCategory: str(course.audienceCategory),
+    genderSeparation: str(course.genderSeparation),
+    customQuestions: cleanQuestions(form.customQuestions),
     hidden: !landing.is_public,
   };
 
@@ -94,6 +103,7 @@ export default async function EditCoursePage({
         </Link>
       }
     >
+      <CourseEditTabs landingId={id} active="edit" />
       <EditCourseForm
         landingId={id}
         initial={initial}

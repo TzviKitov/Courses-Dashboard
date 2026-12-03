@@ -3,6 +3,13 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { localizeOptions, type Lang } from "@/lib/i18n";
+import {
+  ARABIC_DEFAULT_PARAMS,
+  SHOW_ALL_PARAM,
+  shouldApplyArabicDefaults,
+} from "@/lib/i18n/gallery-defaults";
+import { useT } from "@/lib/i18n/provider";
 import {
   usePreserveViewNavigation,
   type PreserveViewOptions,
@@ -23,11 +30,18 @@ import {
   SECTOR_OPTIONS,
 } from "@/types/course";
 
-const SORT_OPTIONS: { value: string; label: string }[] = [
-  { value: "recent", label: "חדשים ביותר" },
-  { value: "popular", label: "פופולריים" },
-  { value: "starting_soon", label: "פותחים בקרוב" },
-];
+const SORT_VALUES = ["recent", "popular", "starting_soon"] as const;
+
+/**
+ * The URL's own params, or (Arabic, no params at all) the default the server is showing.
+ * Only the sector is written out: "open" is what an absent availability already means.
+ */
+function seedParams(lang: Lang, query: string): URLSearchParams {
+  if (lang === "ar" && shouldApplyArabicDefaults(lang, new URLSearchParams(query))) {
+    return new URLSearchParams({ sector: ARABIC_DEFAULT_PARAMS.sector });
+  }
+  return new URLSearchParams(query);
+}
 
 type FormState = ReturnType<typeof filtersToFormState>;
 
@@ -109,17 +123,35 @@ function activeCount(form: FormState): number {
 }
 
 export function DashboardFilters() {
+  const { t, lang } = useT();
   const searchParams = useSearchParams();
   const replace = usePreserveViewNavigation();
-  const paramsRef = useRef(new URLSearchParams(searchParams.toString()));
+  const paramsRef = useRef(seedParams(lang, searchParams.toString()));
   const issuedRef = useRef(searchParams.toString());
   const inflightRef = useRef(false);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
 
-  const current = useMemo(
-    () => filtersToFormState(parseDashboardFilters(searchParams)),
-    [searchParams]
+  // what the gallery is really showing (in Arabic with no params, the default east Jerusalem view)
+  const effectiveParams = useMemo(
+    () => seedParams(lang, searchParams.toString()),
+    [lang, searchParams]
   );
+
+  const current = useMemo(
+    () => filtersToFormState(parseDashboardFilters(effectiveParams)),
+    [effectiveParams]
+  );
+
+  const sortOptions = SORT_VALUES.map((value) => ({ value, label: t(`sort.${value}`) }));
+  const audienceOptions = localizeOptions(
+    lang,
+    "audience",
+    AUDIENCE_CATEGORY_OPTIONS.map((opt) => ({ value: opt.tag, label: opt.label }))
+  );
+  const genderOptions = localizeOptions(lang, "gender", GENDER_SEPARATION_OPTIONS);
+  const courseTypeOptions = localizeOptions(lang, "courseType", COURSE_TYPE_OPTIONS);
+  const sectorOptions = localizeOptions(lang, "sector", SECTOR_OPTIONS);
+  const availabilityOptions = localizeOptions(lang, "availability", AVAILABILITY_FILTER_OPTIONS);
 
   const hasSecondaryFilters =
     current.availability !== DEFAULT_AVAILABILITY ||
@@ -136,26 +168,31 @@ export function DashboardFilters() {
   const [resultCount, setResultCount] = useState<number | null>(null);
 
   const navigate = useCallback((next: URLSearchParams, options?: PreserveViewOptions) => {
-    const qs = next.toString();
+    // "all" only says "no filters"; it is not needed next to real params
+    const explicit = new URLSearchParams(next);
+    explicit.delete(SHOW_ALL_PARAM);
+    let qs = explicit.toString();
+    // in Arabic an empty query would bring the default view back
+    if (!qs && lang === "ar") qs = `${SHOW_ALL_PARAM}=1`;
     const href = qs ? `/dashboard?${qs}` : "/dashboard";
     if (!replace(href, options)) return;
-    paramsRef.current = new URLSearchParams(qs);
+    paramsRef.current = seedParams(lang, qs);
     issuedRef.current = qs;
     inflightRef.current = true;
-  }, [replace]);
+  }, [replace, lang]);
 
   useEffect(() => {
     const committed = searchParams.toString();
     if (committed === issuedRef.current) {
       inflightRef.current = false;
-      paramsRef.current = new URLSearchParams(committed);
+      paramsRef.current = seedParams(lang, committed);
       return;
     }
     if (!inflightRef.current) {
-      paramsRef.current = new URLSearchParams(committed);
+      paramsRef.current = seedParams(lang, committed);
       issuedRef.current = committed;
     }
-  }, [searchParams]);
+  }, [searchParams, lang]);
 
   const updateParam = useCallback(
     (key: string, value: string) => {
@@ -299,7 +336,7 @@ export function DashboardFilters() {
     };
   }, [draft, sheetOpen]);
 
-  const hasActiveFilters = hasActiveFiltersFromSearchParams(searchParams);
+  const hasActiveFilters = hasActiveFiltersFromSearchParams(effectiveParams);
   const count = activeCount(current);
 
   const select = (
@@ -338,6 +375,8 @@ export function DashboardFilters() {
         onClick={() => {
           const next = new URLSearchParams(paramsRef.current.toString());
           next.delete("audience");
+          // in Arabic "everything" also drops the east Jerusalem default
+          if (lang === "ar") next.delete("sector");
           next.set("availability", "all");
           next.delete("from");
           next.delete("dateFrom");
@@ -345,7 +384,7 @@ export function DashboardFilters() {
           navigate(next);
         }}
       >
-        הכל
+        {t("filters.chipAll")}
       </button>
       <button
         type="button"
@@ -354,7 +393,7 @@ export function DashboardFilters() {
         aria-pressed={current.audience === "youth"}
         onClick={() => updateParam("audience", current.audience === "youth" ? "" : "youth")}
       >
-        נוער
+        {t("audience.youth")}
       </button>
       <button
         type="button"
@@ -363,7 +402,7 @@ export function DashboardFilters() {
         aria-pressed={current.audience === "young_adults"}
         onClick={() => updateParam("audience", current.audience === "young_adults" ? "" : "young_adults")}
       >
-        צעירים
+        {t("audience.young_adults")}
       </button>
       <button
         type="button"
@@ -372,7 +411,7 @@ export function DashboardFilters() {
         aria-pressed={current.availability === "open"}
         onClick={() => updateAvailability(current.availability === "open" ? "" : "open")}
       >
-        פתוח להרשמה
+        {t("filters.chipOpen")}
       </button>
     </div>
   );
@@ -410,8 +449,8 @@ export function DashboardFilters() {
 
   const resultLabel =
     resultCount === null
-      ? "הצגת תוצאות"
-      : `הצגת ${resultCount >= 200 ? "200+" : resultCount} קורסים`;
+      ? t("filters.showResults")
+      : t("filters.showCount", { n: resultCount >= 200 ? "200+" : resultCount });
 
   const activityPanel = (
     sheet: boolean,
@@ -424,7 +463,7 @@ export function DashboardFilters() {
   ) => (
     <>
       {availability === "open_from" ? (
-        <ActivityPanel title="פתוחים מ-" sheet={sheet} labelled>
+        <ActivityPanel title={t("availability.open_from")} sheet={sheet} labelled>
           <input
             className="av-input"
             type="date"
@@ -436,13 +475,13 @@ export function DashboardFilters() {
       ) : null}
       {availability === "active_range" ? (
         <ActivityPanel
-          title="טווח פעילות הקורס"
-          hint="יוצגו קורסים שהיו פעילים גם בחלק מהטווח"
+          title={t("filters.rangeTitle")}
+          hint={t("filters.rangeHint")}
           sheet={sheet}
         >
           <div className={sheet ? "grid grid-cols-2 gap-3" : "flex items-end gap-2"}>
             <label className="av-select">
-              <span>מתאריך</span>
+              <span>{t("filters.dateFrom")}</span>
               <input
                 className="av-input"
                 type="date"
@@ -453,7 +492,7 @@ export function DashboardFilters() {
               />
             </label>
             <label className="av-select">
-              <span>עד תאריך</span>
+              <span>{t("filters.dateTo")}</span>
               <input
                 className="av-input"
                 type="date"
@@ -479,12 +518,12 @@ export function DashboardFilters() {
           applySearch(queryDraft);
         }}
       >
-        {Array.from(searchParams.entries())
+        {Array.from(effectiveParams.entries())
           .filter(([key]) => key !== "q")
           .map(([key, value]) => (
             <input key={`${key}=${value}`} type="hidden" name={key} value={value} />
           ))}
-        <label className="sr-only" htmlFor="gallery-search">חיפוש קורס</label>
+        <label className="sr-only" htmlFor="gallery-search">{t("filters.searchLabel")}</label>
         <div className="flex gap-2">
           <div className="av-field">
             <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 20, color: "var(--color-text-muted)" }}>
@@ -497,7 +536,7 @@ export function DashboardFilters() {
               name="q"
               value={queryDraft}
               onChange={(event) => setQueryDraft(event.target.value)}
-              placeholder="חיפוש לפי שם, תיאור או מיקום"
+              placeholder={t("filters.searchPlaceholder")}
               maxLength={80}
               enterKeyHint="search"
             />
@@ -505,7 +544,7 @@ export function DashboardFilters() {
               <button
                 type="button"
                 data-preserve-focus="gallery-search-clear"
-                aria-label="נקה חיפוש"
+                aria-label={t("filters.clearSearch")}
                 onClick={() => {
                   setQueryDraft("");
                   if (current.q) applySearch("", { fallbackFocus: "gallery-search" });
@@ -517,19 +556,19 @@ export function DashboardFilters() {
             ) : null}
           </div>
           <button type="submit" data-preserve-focus="gallery-search-submit" className="av-btn av-btn-primary hidden md:inline-flex" style={{ minHeight: 52, paddingInline: 28 }}>
-            חיפוש
+            {t("filters.searchButton")}
           </button>
           <button
             ref={filterButtonRef}
             type="button"
             data-preserve-focus="gallery-filter-button"
             className="av-btn av-btn-ghost md:hidden"
-            aria-label="סינון"
+            aria-label={t("filters.filter")}
             style={{ minHeight: 48, paddingInline: 14 }}
             onClick={openSheet}
           >
             <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 20 }}>tune</span>
-            סינון
+            {t("filters.filter")}
             {count > 0 ? <span className="tabular-nums">{count}</span> : null}
           </button>
         </div>
@@ -539,7 +578,7 @@ export function DashboardFilters() {
 
       <div className="hidden md:block mt-3">
         <div className="flex items-end justify-between gap-3 mb-3">
-          <span className="text-sm font-semibold" style={{ color: "var(--color-text-muted)" }}>סינון ומיון</span>
+          <span className="text-sm font-semibold" style={{ color: "var(--color-text-muted)" }}>{t("filters.filterAndSort")}</span>
           <div className="flex items-center gap-2">
             {hasActiveFilters ? (
               <button
@@ -548,24 +587,24 @@ export function DashboardFilters() {
                 onClick={resetFilters}
                 className="av-btn av-btn-ghost"
               >
-                נקה פילטרים
+                {t("filters.clearFilters")}
               </button>
             ) : null}
             <button type="button" data-preserve-focus="gallery-more-options" aria-expanded={expanded} className="av-btn av-btn-ghost" onClick={() => setExpanded((prev) => !prev)}>
-              {expanded ? "פחות אפשרויות" : "עוד אפשרויות"}
+              {expanded ? t("filters.fewerOptions") : t("filters.moreOptions")}
             </button>
           </div>
         </div>
         <div className="flex gap-2.5 flex-wrap items-end">
-          {select("filter-audience", "קהל יעד", current.audience, (value) => updateParam("audience", value), AUDIENCE_CATEGORY_OPTIONS.map((opt) => ({ value: opt.tag, label: opt.label })), "כולם")}
-          {select("filter-gender", "מגדר", current.gender, (value) => updateParam("gender", value), GENDER_SEPARATION_OPTIONS, "הכל")}
-          {select("filter-course-type", "סוג קורס", current.courseType, (value) => updateParam("courseType", value), COURSE_TYPE_OPTIONS, "הכל")}
-          {select("filter-sector", "מגזר", current.sector, (value) => updateParam("sector", value), SECTOR_OPTIONS, "הכל")}
+          {select("filter-audience", t("filters.audience"), current.audience, (value) => updateParam("audience", value), audienceOptions, t("filters.everyone"))}
+          {select("filter-gender", t("filters.gender"), current.gender, (value) => updateParam("gender", value), genderOptions, t("filters.all"))}
+          {select("filter-course-type", t("filters.courseType"), current.courseType, (value) => updateParam("courseType", value), courseTypeOptions, t("filters.all"))}
+          {select("filter-sector", t("filters.sector"), current.sector, (value) => updateParam("sector", value), sectorOptions, t("filters.all"))}
           {shortcutChips("desktop")}
         </div>
         {expanded ? (
           <div className="mt-4 flex gap-2.5 flex-wrap items-start">
-            {select("filter-availability", "סטטוס פעילות", current.availability, updateAvailability, AVAILABILITY_FILTER_OPTIONS, "הכל")}
+            {select("filter-availability", t("filters.activityStatus"), current.availability, updateAvailability, availabilityOptions, t("filters.all"))}
             {activityPanel(
               false,
               current.availability,
@@ -576,7 +615,7 @@ export function DashboardFilters() {
               updateDateRange
             )}
             <label className="av-select">
-              <span>מחיר מקסימלי (ש&quot;ח)</span>
+              <span>{t("filters.maxPrice")}</span>
               <input
                 className="av-input"
                 type="number"
@@ -584,14 +623,14 @@ export function DashboardFilters() {
                 step={50}
                 data-preserve-focus="filter-max-price"
                 value={priceDraft}
-                placeholder="ללא תקרה"
+                placeholder={t("filters.noCeiling")}
                 onChange={(event) => setPriceDraft(event.target.value)}
               />
             </label>
             <div className="av-select">
-              <span>מיון</span>
+              <span>{t("filters.sort")}</span>
               <div className="flex min-h-11 items-center gap-2 flex-wrap">
-                {SORT_OPTIONS.map((opt) => (
+                {sortOptions.map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
@@ -609,12 +648,12 @@ export function DashboardFilters() {
         ) : null}
       </div>
 
-      <BottomSheet open={sheetOpen} onClose={closeSheet} title="סינון">
-        {sheetGroup("קהל יעד", draft.audience, [{ value: "", label: "כולם" }, ...AUDIENCE_CATEGORY_OPTIONS.map((opt) => ({ value: opt.tag, label: opt.label }))], (value) => setDraft((prev) => ({ ...prev, audience: value })))}
-        {sheetGroup("מגדר", draft.gender, [{ value: "", label: "הכל" }, ...GENDER_SEPARATION_OPTIONS], (value) => setDraft((prev) => ({ ...prev, gender: value })))}
-        {sheetGroup("סוג קורס", draft.courseType, [{ value: "", label: "הכל" }, ...COURSE_TYPE_OPTIONS], (value) => setDraft((prev) => ({ ...prev, courseType: value })))}
-        {sheetGroup("מגזר", draft.sector, [{ value: "", label: "הכל" }, ...SECTOR_OPTIONS], (value) => setDraft((prev) => ({ ...prev, sector: value })))}
-        {sheetGroup("סטטוס פעילות", draft.availability, [{ value: "", label: "הכל" }, ...AVAILABILITY_FILTER_OPTIONS], (value) => setDraft((prev) => ({
+      <BottomSheet open={sheetOpen} onClose={closeSheet} title={t("filters.filter")}>
+        {sheetGroup(t("filters.audience"), draft.audience, [{ value: "", label: t("filters.everyone") }, ...audienceOptions], (value) => setDraft((prev) => ({ ...prev, audience: value })))}
+        {sheetGroup(t("filters.gender"), draft.gender, [{ value: "", label: t("filters.all") }, ...genderOptions], (value) => setDraft((prev) => ({ ...prev, gender: value })))}
+        {sheetGroup(t("filters.courseType"), draft.courseType, [{ value: "", label: t("filters.all") }, ...courseTypeOptions], (value) => setDraft((prev) => ({ ...prev, courseType: value })))}
+        {sheetGroup(t("filters.sector"), draft.sector, [{ value: "", label: t("filters.all") }, ...sectorOptions], (value) => setDraft((prev) => ({ ...prev, sector: value })))}
+        {sheetGroup(t("filters.activityStatus"), draft.availability, [{ value: "", label: t("filters.all") }, ...availabilityOptions], (value) => setDraft((prev) => ({
           ...prev,
           availability: value,
           from: value === "open_from" ? prev.from : "",
@@ -644,10 +683,10 @@ export function DashboardFilters() {
           })
         )}
         <label className="av-select mt-4">
-          <span>מחיר מקסימלי (ש&quot;ח)</span>
-          <input className="av-input" type="number" min={0} step={50} value={draft.maxPrice} placeholder="ללא תקרה" onChange={(event) => setDraft((prev) => ({ ...prev, maxPrice: event.target.value }))} />
+          <span>{t("filters.maxPrice")}</span>
+          <input className="av-input" type="number" min={0} step={50} value={draft.maxPrice} placeholder={t("filters.noCeiling")} onChange={(event) => setDraft((prev) => ({ ...prev, maxPrice: event.target.value }))} />
         </label>
-        {sheetGroup("מיון", draft.sort, SORT_OPTIONS, (value) => setDraft((prev) => ({ ...prev, sort: (value || "recent") as DashboardSort })))}
+        {sheetGroup(t("filters.sort"), draft.sort, sortOptions, (value) => setDraft((prev) => ({ ...prev, sort: (value || "recent") as DashboardSort })))}
         <div className="flex gap-2.5 mt-6">
           <button
             type="button"
@@ -655,7 +694,7 @@ export function DashboardFilters() {
             style={{ flex: 1 }}
             onClick={() => setDraft(emptyFilters(current.q))}
           >
-            ניקוי
+            {t("filters.reset")}
           </button>
           <button
             type="button"

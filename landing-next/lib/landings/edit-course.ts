@@ -1,4 +1,13 @@
-import { formatScheduleDates } from "../../types/course";
+import {
+  AUDIENCE_CATEGORY_OPTIONS,
+  COURSE_AUDIENCE_OPTIONS,
+  COURSE_TYPE_OPTIONS,
+  GENDER_SEPARATION_OPTIONS,
+  SECTOR_OPTIONS,
+  cleanProgramAreas,
+  formatScheduleDates,
+} from "../../types/course";
+import { cleanQuestions } from "./custom-questions";
 import { resolveIsPublic } from "./visibility";
 
 /** Fields a guide can change after the course was created. */
@@ -14,6 +23,7 @@ export interface CourseEdits {
   ageRange?: unknown;
   instructorName?: unknown;
   organization?: unknown;
+  programAreas?: unknown;
   role?: unknown;
   contactPhone?: unknown;
   contactEmail?: unknown;
@@ -25,7 +35,13 @@ export interface CourseEdits {
   price?: unknown;
   paymentLink?: unknown;
   requiresInterview?: unknown;
+  notifyRegistrants?: unknown;
+  customQuestions?: unknown;
   hidden?: unknown;
+  sector?: unknown;
+  courseType?: unknown;
+  audienceCategory?: unknown;
+  genderSeparation?: unknown;
 }
 
 type Json = Record<string, unknown>;
@@ -38,6 +54,10 @@ export interface EditResult {
     end_date: string | null;
     price: number | null;
     is_public: boolean;
+    /** Only present when the sector was edited. */
+    sector?: string | null;
+    /** Only present when the audience was edited. */
+    target_audience_tags?: string[];
   };
 }
 
@@ -105,6 +125,11 @@ export function applyCourseEdits(
   setOptional(course, "ageRange", text(edits.ageRange, SHORT));
   setOptional(course, "instructorName", text(edits.instructorName, SHORT));
   setOptional(course, "organization", text(edits.organization, SHORT));
+  if (edits.programAreas !== undefined) {
+    const areas = cleanProgramAreas(edits.programAreas);
+    if (areas.length > 0) course.programAreas = areas;
+    else delete course.programAreas;
+  }
   setOptional(course, "role", text(edits.role, SHORT));
   setOptional(course, "contactPhone", text(edits.contactPhone, 40));
   setOptional(course, "contactEmail", text(edits.contactEmail, 254));
@@ -164,6 +189,43 @@ export function applyCourseEdits(
   if (typeof edits.requiresInterview === "boolean") {
     form.requiresInterview = edits.requiresInterview;
   }
+  if (typeof edits.notifyRegistrants === "boolean") {
+    form.notifyRegistrants = edits.notifyRegistrants;
+  }
+  if (edits.customQuestions !== undefined) {
+    form.customQuestions = cleanQuestions(edits.customQuestions);
+  }
+
+  // Classification: sector, type, audience and gender separation.
+  const extraColumns: { sector?: string | null; target_audience_tags?: string[] } = {};
+  const pick = (value: unknown, allowed: string[]): string | null | undefined => {
+    if (value === undefined) return undefined;
+    if (value === "" || value === null) return null;
+    return typeof value === "string" && allowed.includes(value) ? value : undefined;
+  };
+  const sector = pick(edits.sector, SECTOR_OPTIONS.map((o) => o.value));
+  if (sector !== undefined) {
+    if (sector) course.sector = sector;
+    else delete course.sector;
+    extraColumns.sector = sector;
+  }
+  const courseType = pick(edits.courseType, COURSE_TYPE_OPTIONS.map((o) => o.value));
+  if (courseType !== undefined) {
+    if (courseType) course.courseType = courseType;
+    else delete course.courseType;
+  }
+  const gender = pick(edits.genderSeparation, GENDER_SEPARATION_OPTIONS.map((o) => o.value));
+  if (gender !== undefined) {
+    if (gender) course.genderSeparation = gender;
+    else delete course.genderSeparation;
+  }
+  const audience = pick(edits.audienceCategory, COURSE_AUDIENCE_OPTIONS.map((o) => o.value));
+  if (audience) {
+    course.audienceCategory = audience;
+    course.targetAudience = COURSE_AUDIENCE_OPTIONS.find((o) => o.value === audience)?.label ?? "";
+    const option = AUDIENCE_CATEGORY_OPTIONS.find((o) => o.value === audience);
+    extraColumns.target_audience_tags = option ? [option.tag] : [];
+  }
 
   // Hidden courses and courses for guides never show in the gallery.
   const wantsHidden =
@@ -178,7 +240,7 @@ export function applyCourseEdits(
     value: {
       course,
       form,
-      columns: { start_date: startDate, end_date: endDate, price, is_public: isPublic },
+      columns: { start_date: startDate, end_date: endDate, price, is_public: isPublic, ...extraColumns },
     },
   };
 }

@@ -3,6 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useToast } from "@/components/ui/Toast";
+import { Switch } from "@/components/ui/Switch";
+import {
+  COURSE_AUDIENCE_OPTIONS,
+  COURSE_TYPE_OPTIONS,
+  GENDER_SEPARATION_OPTIONS,
+  SECTOR_OPTIONS,
+} from "@/types/course";
+import { CustomQuestionsEditor } from "@/components/course/CustomQuestionsEditor";
+import type { CustomQuestion } from "@/lib/landings/custom-questions";
+import { getRegistrationState } from "@/lib/landings/availability";
+import { ProgramAreaPicker } from "@/components/course/ProgramAreaPicker";
 
 export interface EditCourseValues {
   title: string;
@@ -16,6 +27,7 @@ export interface EditCourseValues {
   ageRange: string;
   instructorName: string;
   organization: string;
+  programAreas: string[];
   role: string;
   contactPhone: string;
   contactEmail: string;
@@ -27,6 +39,12 @@ export interface EditCourseValues {
   price: string;
   paymentLink: string;
   requiresInterview: boolean;
+  notifyRegistrants: boolean;
+  sector: string;
+  courseType: string;
+  audienceCategory: string;
+  genderSeparation: string;
+  customQuestions: CustomQuestion[];
   hidden: boolean;
 }
 
@@ -50,6 +68,12 @@ export function EditCourseForm({
   const [v, setV] = useState<EditCourseValues>(initial);
   const [isPending, startTransition] = useTransition();
 
+  const regState = getRegistrationState({
+    startDate: v.startDate,
+    endDate: v.endDate,
+    courseType: v.courseType,
+  });
+
   const set = <K extends keyof EditCourseValues>(key: K, value: EditCourseValues[K]) =>
     setV((prev) => ({ ...prev, [key]: value }));
 
@@ -68,6 +92,29 @@ export function EditCourseForm({
         required={opts.required}
         className={inputClass}
       />
+    </label>
+  );
+
+  const choice = (
+    key: "sector" | "courseType" | "audienceCategory" | "genderSeparation",
+    label: string,
+    options: { value: string; label: string }[],
+    emptyLabel?: string
+  ) => (
+    <label className="flex flex-col gap-2">
+      <span className="text-sm font-semibold text-gray-900">{label}</span>
+      <select
+        value={v[key]}
+        onChange={(e) => set(key, e.target.value as never)}
+        className={inputClass}
+      >
+        {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
     </label>
   );
 
@@ -117,18 +164,13 @@ export function EditCourseForm({
     label: string,
     hint: string
   ) => (
-    <label className="flex items-start gap-3">
-      <input
-        type="checkbox"
-        checked={v[key]}
-        onChange={(e) => set(key, e.target.checked)}
-        className="mt-1 h-5 w-5"
-      />
+    <div className="flex items-start justify-between gap-3">
       <span>
         <span className="block text-sm font-semibold text-gray-900">{label}</span>
         <span className="block text-xs text-gray-500">{hint}</span>
       </span>
-    </label>
+      <Switch label={label} checked={v[key]} onChange={(checked) => set(key, checked)} />
+    </div>
   );
 
   return (
@@ -149,10 +191,30 @@ export function EditCourseForm({
       </section>
 
       <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">
+        <h2 className="text-base font-bold text-gray-900">סוג, קהל ומגזר</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {choice("courseType", "סוג", COURSE_TYPE_OPTIONS, "לא נבחר")}
+          {choice("audienceCategory", "קהל יעד", COURSE_AUDIENCE_OPTIONS)}
+          {choice("sector", "מגזר", SECTOR_OPTIONS, "לא נבחר")}
+          {choice("genderSeparation", "הפרדה מגדרית", GENDER_SEPARATION_OPTIONS, "לא נבחר")}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">
         <h2 className="text-base font-bold text-gray-900">מתי ואיפה</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {field("startDate", "תאריך פתיחה", { type: "date", ltr: true })}
           {field("endDate", "תאריך סיום", { type: "date", ltr: true })}
+          {regState === "ended" && (
+            <p role="status" className="sm:col-span-2 text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2">
+              תאריך הסיום עבר: הפעילות מסומנת כהסתיימה והדף לא מציג טופס הרשמה. להחזרה להרשמה, העבירו את תאריך הסיום קדימה (או רוקנו אותו למענה שפתוח כל השנה).
+            </p>
+          )}
+          {regState === "closed" && (
+            <p role="status" className="sm:col-span-2 text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2">
+              תאריך הפתיחה עבר: הדף מסומן &quot;ההרשמה נסגרה&quot;. אפשר להוסיף נרשמים ידנית בעמוד &quot;נרשמים&quot;, או להעביר את תאריך הפתיחה קדימה.
+            </p>
+          )}
           {field("interviewDate", "תאריך ראיונות", { type: "date", ltr: true })}
           {field("time", "שעות")}
           {field("days", "ימים")}
@@ -167,10 +229,11 @@ export function EditCourseForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {field("instructorName", "שם המדריך")}
           {field("role", "תפקיד")}
-          {field("organization", "ארגון")}
+          {field("organization", "שם הארגון (אם יש)")}
           {field("contactPhone", "טלפון", { type: "tel", ltr: true })}
           {field("contactEmail", "מייל", { type: "email", ltr: true })}
           {field("price", "מחיר (ש״ח)", { type: "number", ltr: true })}
+          <ProgramAreaPicker value={v.programAreas} onChange={(next) => set("programAreas", next)} />
         </div>
         {field("paymentLink", "לינק תשלום", { type: "url", ltr: true })}
       </section>
@@ -182,14 +245,29 @@ export function EditCourseForm({
           "נדרש ראיון קבלה",
           "יתווסף שדה זמינות לראיון בטופס ההרשמה"
         )}
-        <label className="flex items-start gap-3">
-          <input
-            type="checkbox"
-            checked={!v.hidden && !hiddenLocked}
-            disabled={hiddenLocked}
-            onChange={(e) => set("hidden", !e.target.checked)}
-            className="mt-1 h-5 w-5"
+        <div className="flex items-start justify-between gap-3">
+          <span>
+            <span className="block text-sm font-semibold text-gray-900">שליחת הודעת אישור לנרשמים</span>
+            <span className="block text-xs text-gray-500">
+              {v.notifyRegistrants
+                ? "פעיל: מי שנרשם עם חשבון שיש לו מייל (Google, Microsoft או מייל) יקבל מייל אישור עם פרטי הפעילות. מי שנרשם ב-SMS בלבד לא יקבל."
+                : "כבוי: לא נשלחת שום הודעה לנרשמים."}
+            </span>
+          </span>
+          <Switch
+            label="שליחת הודעת אישור לנרשמים"
+            checked={v.notifyRegistrants}
+            onChange={(checked) => set("notifyRegistrants", checked)}
           />
+        </div>
+        <div>
+          <span className="block text-sm font-semibold text-gray-900">שאלות נוספות בהרשמה</span>
+          <span className="block text-xs text-gray-500 mb-3">
+            טקסט, בחירה אחת או בחירה מרובה, ואפשר לקבוע לכל שאלה אם היא חובה. שינוי חל על הרשמות חדשות.
+          </span>
+          <CustomQuestionsEditor value={v.customQuestions} onChange={(next) => set("customQuestions", next)} />
+        </div>
+        <div className="flex items-start justify-between gap-3">
           <span>
             <span className="block text-sm font-semibold text-gray-900">הצגה בגלריה</span>
             <span className="block text-xs text-gray-500">
@@ -198,7 +276,13 @@ export function EditCourseForm({
                 : "כשזה כבוי הקורס לא מופיע בגלריה, ומי שיש לו את הקישור יכול להיכנס ולהירשם."}
             </span>
           </span>
-        </label>
+          <Switch
+            label="הצגה בגלריה"
+            checked={!v.hidden && !hiddenLocked}
+            disabled={hiddenLocked}
+            onChange={(checked) => set("hidden", !checked)}
+          />
+        </div>
       </section>
 
       <p className="text-xs text-gray-500">

@@ -2,12 +2,16 @@
 // redirect to /dashboard (a path that reads like an admin panel to URL filters).
 // /dashboard keeps working for existing links and filters.
 export { default } from "./dashboard/page";
-import { SITE_NAME, SITE_OWNER } from "@/constants/site";
+import { tr } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n/server";
 
-export const metadata = {
-  // The layout title template does not apply to the root segment itself.
-  title: `גלריית קורסים, קבוצות ואירועים | ${SITE_NAME} | ${SITE_OWNER}`,
-  description: "כל הקורסים, הקבוצות והאירועים הזמינים, עם סינון וחיפוש.",
-};
+export async function generateMetadata() {
+  const lang = await getLang();
+  return {
+    // The layout title template does not apply to the root segment itself.
+    title: `${tr(lang, "gallery.title")} | ${tr(lang, "site.name")} | ${tr(lang, "site.owner")}`,
+    description: tr(lang, "gallery.metaDescription"),
+  };
+}
 
 export const dynamic = "force-dynamic";

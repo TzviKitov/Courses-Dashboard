@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/supabase/ssr";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { userCanManageLanding } from "@/lib/auth/admin";
 import { DesignEditor, type DesignEditorCourse } from "./DesignEditor";
+import { CourseEditTabs } from "@/components/dashboard/CourseEditTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +80,7 @@ export default async function EditDesignPage({
         </Link>
       }
     >
+      <CourseEditTabs landingId={id} active="design" />
       <DesignEditor landingId={id} initial={initial} />
     </DashboardShell>
   );

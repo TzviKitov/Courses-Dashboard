@@ -2,14 +2,18 @@
 
 import { useEffect, useId, useState } from "react";
 import { RegistrationForm } from "./RegistrationForm";
+import { useT } from "@/lib/i18n/provider";
 import type { LandingPageData } from "@/types/landing";
 
 interface LandingRegistrationProps {
   landingId: string;
   form: LandingPageData["form"];
+  /** Closed (started) or ended: show that instead of the form. */
+  state?: "open" | "closed" | "ended";
 }
 
-export function LandingRegistration({ landingId, form }: LandingRegistrationProps) {
+export function LandingRegistration({ landingId, form, state = "open" }: LandingRegistrationProps) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const titleId = useId();
 
@@ -37,11 +41,36 @@ export function LandingRegistration({ landingId, form }: LandingRegistrationProp
           rel="noopener noreferrer"
           className="mt-4 flex items-center justify-center w-full min-h-12 rounded-xl border-2 border-gray-900 text-gray-900 font-bold hover-nudge cursor-pointer"
         >
-          לתשלום
+          {t("reg.pay")}
         </a>
       )}
     </>
   );
+
+  if (state !== "open") {
+    return (
+      <div className="lg:col-span-1">
+        <div
+          className="rounded-2xl p-6 md:p-8"
+          role="status"
+          style={{
+            background: "var(--color-surface)",
+            border: "1px solid var(--color-border)",
+          }}
+        >
+          <span aria-hidden className="mb-3 block h-1 w-10 rounded-full" style={{ background: "#9AA5AB" }} />
+          <h2 className="mb-2 text-2xl font-extrabold text-[var(--color-text)]">{t(state === "ended" ? "reg.endedTitle" : "reg.closedTitle")}</h2>
+          <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">{t(state === "ended" ? "reg.endedText" : "reg.closedText")}</p>
+          <a
+            href="/dashboard"
+            className="mt-4 inline-flex items-center justify-center w-full min-h-12 rounded-xl border-2 border-gray-900 text-gray-900 font-bold hover-nudge"
+          >
+            {t("reg.toGallery")}
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="lg:col-span-1">
@@ -58,9 +87,9 @@ export function LandingRegistration({ landingId, form }: LandingRegistrationProp
             className="mb-3 block h-1 w-10 rounded-full"
             style={{ background: "var(--primary)" }}
           />
-          <h2 className="mb-2 text-2xl font-extrabold text-[var(--color-text)]">הרשמה לקורס</h2>
+          <h2 className="mb-2 text-2xl font-extrabold text-[var(--color-text)]">{t("reg.title")}</h2>
           <p className="mb-6 text-sm leading-relaxed text-[var(--color-text-muted)]">
-            השאירו פרטים ונחזור אליכם לשיחת היכרות
+            {t("reg.intro")}
           </p>
           {formBlock}
         </div>
@@ -86,7 +115,7 @@ export function LandingRegistration({ landingId, form }: LandingRegistrationProp
               color: "var(--primary-contrast)",
             }}
           >
-            להרשמה
+            {t("reg.open")}
           </button>
         </div>
       )}
@@ -107,7 +136,7 @@ export function LandingRegistration({ landingId, form }: LandingRegistrationProp
             }}
           >
             <h2 id={titleId} className="text-xl font-extrabold text-[var(--color-text)]">
-              הרשמה לקורס
+              {t("reg.title")}
             </h2>
             <button
               type="button"
@@ -115,12 +144,12 @@ export function LandingRegistration({ landingId, form }: LandingRegistrationProp
               className="min-h-12 min-w-12 inline-flex items-center justify-center rounded-md text-sm font-semibold"
               style={{ color: "var(--brand-text)" }}
             >
-              סגור
+              {t("reg.close")}
             </button>
           </div>
           <div className="flex-1 overflow-y-auto px-4 py-6">
             <p className="mb-6 text-base leading-relaxed text-[var(--color-text-muted)]">
-              השאירו פרטים ונחזור אליכם לשיחת היכרות
+              {t("reg.intro")}
             </p>
             {formBlock}
           </div>

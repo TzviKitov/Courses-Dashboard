@@ -157,7 +157,11 @@ function matchesAvailabilityLocal(
   const today = todayInIsrael();
   switch (availability) {
     case "open":
-      return !endDate || endDate >= today;
+      // Not over, and not started yet (a מענה open all year stays open).
+      return (
+        (!endDate || endDate >= today) &&
+        (courseType === "year_round" || !startDate || startDate >= today)
+      );
     case "year_round":
       return courseType === "year_round";
     case "ended":
@@ -246,7 +250,9 @@ export async function listLandings(
     }
 
     if (availability === "open") {
-      query = query.or(`end_date.is.null,end_date.gte.${today}`);
+      query = query
+        .or(`end_date.is.null,end_date.gte.${today}`)
+        .or(`start_date.is.null,start_date.gte.${today},course->>courseType.eq.year_round`);
     } else if (availability === "year_round") {
       query = query.eq("course->>courseType", "year_round");
     } else if (availability === "ended") {

@@ -41,6 +41,7 @@ export interface LandingPageData {
     courseType?: "one_time" | "training" | "year_round";
     instructorName?: string;
     organization?: string;
+    programAreas?: string[];
     role?: string;
     contactPhone?: string;
     contactEmail?: string;
@@ -67,6 +68,8 @@ export interface LandingPageData {
     requiresInterview: boolean;
     referralOptions: string[];
     paymentLink?: string;
+    notifyRegistrants?: boolean;
+    customQuestions?: import("@/lib/landings/custom-questions").CustomQuestion[];
   };
 
   // Structured metadata for dashboard filtering

@@ -86,6 +86,22 @@ export default async function MyDashboardPage() {
     }
   }
 
+  // Courses and trainings for the staff (audience "guides") are internal: never in the gallery,
+  // and listed here for every signed-in guide, next to their own courses.
+  const { data: staffData } = await admin
+    .from("landings")
+    .select("id, course, assets, start_date, end_date")
+    .eq("course->>audienceCategory", "guides")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  const staffItems = (staffData ?? []) as {
+    id: string;
+    course: { title?: string; description?: string };
+    assets: { bannerThumbUrl?: string };
+    start_date: string | null;
+    end_date: string | null;
+  }[];
+
   const items = rows.map((row) => ({
     ...(row as Omit<MyCourseRow, "likes_count">),
     likes_count: likesCount.get(row.id as string) ?? 0,
@@ -94,7 +110,7 @@ export default async function MyDashboardPage() {
   return (
     <DashboardShell
       title="הקורסים שלי"
-      subtitle={`מחובר כ-${user.email ?? "מדריך"}. כאן מוצגים רק הקורסים שיצרת.`}
+      subtitle={`מחובר כ-${user.email ?? "מדריך"}. כאן מוצגים הקורסים שלך, ומתחתיהם הכשרות וקורסים לצוות.`}
       actions={
         <form action="/auth/sign-out" method="post">
           <button
@@ -151,7 +167,7 @@ export default async function MyDashboardPage() {
             className="inline-block px-4 py-2 rounded-md text-white text-sm font-bold hover-nudge"
             style={{ background: "var(--brand-accent)" }}
           >
-            צור קורס ראשון
+            צור את המענה הראשון
           </Link>
         </div>
       ) : (
@@ -268,6 +284,67 @@ export default async function MyDashboardPage() {
             </div>
           }
         />
+      )}
+
+      {staffItems.length > 0 && (
+        <section className="mt-12" aria-labelledby="staff-courses">
+          <h2 id="staff-courses" className="text-lg font-bold mb-1" style={{ color: "var(--brand-text)" }}>
+            הכשרות וקורסים לצוות
+          </h2>
+          <p className="text-sm mb-4" style={{ color: "var(--brand-text-muted)" }}>
+            פנימי: לא מופיע בגלריה ומוצג רק למדריכים מחוברים.
+          </p>
+          <ResponsiveRecords
+            cards={staffItems.map((item) => (
+              <ManagementRecordCard
+                key={item.id}
+                title={
+                  <Link
+                    href={`/l/${item.id}`}
+                    className="hover:underline"
+                    style={{ color: "var(--brand-text)" }}
+                  >
+                    {item.course?.title || "ללא כותרת"}
+                  </Link>
+                }
+                subtitle={item.course?.description}
+              >
+                <RecordMeta
+                  items={[
+                    { label: "תאריך פתיחה", value: item.start_date || "—" },
+                    { label: "תאריך סיום", value: item.end_date || "—" },
+                  ]}
+                />
+              </ManagementRecordCard>
+            ))}
+            table={
+              <div className="overflow-x-auto rounded-2xl border" style={{ borderColor: "var(--brand-border)" }}>
+                <table className="w-full text-sm" style={{ background: "var(--brand-surface)" }}>
+                  <thead style={{ background: "var(--brand-accent-soft)" }}>
+                    <tr>
+                      <Th>הכשרה / קורס</Th>
+                      <Th>תאריך פתיחה</Th>
+                      <Th>תאריך סיום</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {staffItems.map((item) => (
+                      <tr key={item.id} className="border-t" style={{ borderColor: "var(--brand-border)" }}>
+                        <td className="p-3">
+                          <Link href={`/l/${item.id}`} className="hover:underline" style={{ color: "var(--brand-text)" }}>
+                            {item.course?.title || "ללא כותרת"}
+                          </Link>
+                        </td>
+                        <td className="p-3">{item.start_date || "—"}</td>
+                        <td className="p-3">{item.end_date || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            }
+          />
+        </section>
       )}
     </DashboardShell>
   );

@@ -9,6 +9,7 @@ import {
 import { normalizeIsraeliPhone } from "@/lib/auth/phone";
 import { normalizeReferral } from "@/lib/landing/referral";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
+import { useT } from "@/lib/i18n/provider";
 import type { LandingPageData } from "@/types/landing";
 
 interface RegistrationFormProps {
@@ -16,18 +17,10 @@ interface RegistrationFormProps {
   form: LandingPageData["form"];
 }
 
-const DEFAULT_REFERRAL_OPTIONS = [
-  "חבר/ה המליץ",
-  "פייסבוק",
-  "אינסטגרם",
-  "גוגל",
-  "לינקדאין",
-  "אחר",
-];
-
 type AuthMode = "sms" | "email" | "oauth";
 
 export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
+  const { t } = useT();
   const { toast } = useToast();
   const [formState, setFormState] = useState<"idle" | "submitting" | "success">(
     "idle"
@@ -37,6 +30,8 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const [email, setEmail] = useState("");
   const [referral, setReferral] = useState("");
   const [interviewAvailability, setInterviewAvailability] = useState("");
+  const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
+  const questions = form.customQuestions ?? [];
   const [birthYear, setBirthYear] = useState("");
   const [parentName, setParentName] = useState("");
   const [parentPhone, setParentPhone] = useState("");
@@ -64,10 +59,25 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
     })();
   }, []);
 
+  // options a guide wrote are shown as written; only the built-in suggestions are translated
   const referralOptions =
     form.referralOptions?.length > 0
       ? form.referralOptions
-      : DEFAULT_REFERRAL_OPTIONS;
+      : [
+          t("reg.referralFriend"),
+          t("reg.referralFacebook"),
+          t("reg.referralInstagram"),
+          t("reg.referralGoogle"),
+          t("reg.referralLinkedin"),
+          t("reg.referralOther"),
+        ];
+  const passwordLabels = {
+    length: t("password.length"),
+    upper: t("password.upper"),
+    lower: t("password.lower"),
+    digit: t("password.digit"),
+    special: t("password.special"),
+  };
 
 
   const isMissing = (value: string) => showValidation && !value.trim();
@@ -76,7 +86,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
     setAuthError(null);
     const normalized = normalizeIsraeliPhone(phone);
     if (!normalized) {
-      setAuthError("יש להזין מספר נייד ישראלי תקין (05X)");
+      setAuthError(t("reg.errPhone"));
       return;
     }
     setAuthBusy(true);
@@ -86,7 +96,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       if (error) throw error;
       setOtpSent(true);
     } catch (e) {
-      setAuthError(e instanceof Error ? e.message : "שליחת קוד נכשלה");
+      setAuthError(e instanceof Error ? e.message : t("reg.errSendCode"));
     } finally {
       setAuthBusy(false);
     }
@@ -96,7 +106,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
     setAuthError(null);
     const normalized = normalizeIsraeliPhone(phone);
     if (!normalized || !otp.trim()) {
-      setAuthError("חסר קוד או מספר");
+      setAuthError(t("reg.errMissingCode"));
       return;
     }
     setAuthBusy(true);
@@ -128,11 +138,11 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const emailSignUpOrIn = async () => {
     setAuthError(null);
     if (!email.trim()) {
-      setAuthError("נדרש אימייל");
+      setAuthError(t("reg.errEmail"));
       return;
     }
     if (!validation.ok) {
-      setAuthError("הסיסמה לא עומדת בדרישות");
+      setAuthError(t("reg.errPassword"));
       return;
     }
     setAuthBusy(true);
@@ -185,24 +195,31 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
     const age = ageOk ? yearNow - yearNum : null;
     const minor = age !== null && age < 18;
 
+    const answerMissing = questions.some((q) => {
+      if (!q.required) return false;
+      const a = answers[q.id];
+      return Array.isArray(a) ? a.length === 0 : !String(a ?? "").trim();
+    });
+
     if (
+      answerMissing ||
       !fullName.trim() ||
       !phone.trim() ||
       !referral.trim() ||
       interviewRequired ||
       !ageOk
     ) {
-      toast("חסרים שדות חובה (מוקפים באדום)", "error");
+      toast(t("reg.toastMissing"), "error");
       return;
     }
 
     if (minor && (!parentName.trim() || !parentPhone.trim() || !parentConsent)) {
-      toast("לקטינים נדרשים פרטי הורה והסכמה מפורשת", "error");
+      toast(t("reg.toastMinor"), "error");
       return;
     }
 
     if (!authed) {
-      toast("יש להשלים אימות (SMS / Google / מייל) לפני השליחה", "error");
+      toast(t("reg.toastAuth"), "error");
       return;
     }
 
@@ -220,6 +237,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       parentPhone: parentPhone.trim() || undefined,
       parentConsent,
       marketingOptIn,
+      answers,
     };
 
     try {
@@ -241,7 +259,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       toast(
         error instanceof Error
           ? error.message
-          : "שגיאה בשליחת ההרשמה. נסה שוב.",
+          : t("reg.toastFailed"),
         "error"
       );
       setFormState("idle");
@@ -255,8 +273,8 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           <circle className="av-check-ring" cx="36" cy="36" r="30" />
           <path className="av-check-tick" d="M23 37l9 9 17-19" />
         </svg>
-        <h3 className="text-xl font-bold text-gray-900 mb-2">ההרשמה התקבלה!</h3>
-        <p className="text-gray-600">נחזור אליך בהקדם עם פרטים נוספים.</p>
+        <h3 className="text-xl font-bold text-gray-900 mb-2">{t("reg.successTitle")}</h3>
+        <p className="text-gray-600">{t("reg.successText")}</p>
       </div>
     );
   }
@@ -279,7 +297,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
 
       <div>
         <label className={labelClass}>
-          שם מלא <span className="text-red-500">*</span>
+          {t("reg.fullName")} <span className="text-red-500">*</span>
         </label>
         <input
           type="text"
@@ -288,13 +306,13 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           onChange={(e) => setFullName(e.target.value)}
           required
           className={inputClass(isMissing(fullName), "h-12 px-4")}
-          placeholder="ישראל ישראלי"
+          placeholder={t("reg.fullNamePlaceholder")}
         />
       </div>
 
       <div>
         <label className={labelClass}>
-          טלפון <span className="text-red-500">*</span>
+          {t("reg.phone")} <span className="text-red-500">*</span>
         </label>
         <input
           type="tel"
@@ -317,7 +335,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
         }}
       >
         <p className="text-sm font-semibold text-[var(--color-text)]">
-          אימות חשבון {authed ? "✓ מחובר" : "(חובה להרשמה)"}
+          {t("reg.authTitle")} {authed ? t("reg.authConnected") : t("reg.authRequired")}
         </p>
         {!authed && (
           <>
@@ -326,7 +344,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
                 [
                   ["sms", "SMS"],
                   ["oauth", "Google"],
-                  ["email", "מייל וסיסמה"],
+                  ["email", t("reg.modeEmail")],
                 ] as const
               ).map(([mode, label]) => (
                 <button
@@ -353,14 +371,14 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
                     onClick={() => void sendSmsOtp()}
                     className="h-11 w-full rounded-xl border border-gray-300 bg-[var(--color-surface)] text-sm font-semibold"
                   >
-                    שלח קוד ב-SMS
+                    {t("reg.sendSms")}
                   </button>
                 ) : (
                   <>
                     <input
                       value={otp}
                       onChange={(e) => setOtp(e.target.value)}
-                      placeholder="קוד בן 6 ספרות"
+                      placeholder={t("reg.otpPlaceholder")}
                       className={inputClass(false, "h-11")}
                       dir="ltr"
                     />
@@ -370,7 +388,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
                       onClick={() => void verifySmsOtp()}
                       className="w-full min-h-12 rounded-lg bg-course text-[var(--primary-contrast)] text-base font-bold"
                     >
-                      אמת קוד
+                      {t("reg.verifyCode")}
                     </button>
                   </>
                 )}
@@ -384,7 +402,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
                   onClick={() => startOAuth("google")}
                   className="h-11 rounded-xl border border-gray-300 bg-[var(--color-surface)] text-sm font-semibold"
                 >
-                  המשך עם Google
+                  {t("reg.continueGoogle")}
                 </button>
               </div>
             )}
@@ -403,18 +421,18 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="סיסמה"
+                  placeholder={t("reg.passwordPlaceholder")}
                   className={inputClass(false, "h-11")}
                   dir="ltr"
                 />
-                <PasswordRequirements password={password} />
+                <PasswordRequirements password={password} labels={passwordLabels} />
                 <button
                   type="button"
                   disabled={authBusy || !validation.ok}
                   onClick={() => void emailSignUpOrIn()}
                   className="w-full min-h-12 rounded-lg bg-course text-[var(--primary-contrast)] text-base font-bold disabled:opacity-60"
                 >
-                  התחבר / הירשם
+                  {t("reg.emailSignIn")}
                 </button>
               </div>
             )}
@@ -430,8 +448,8 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
 
       <div>
         <label className={labelClass}>
-          אימייל{" "}
-          <span className="font-normal text-[var(--color-text-muted)]">(אופציונלי)</span>
+          {t("reg.email")}{" "}
+          <span className="font-normal text-[var(--color-text-muted)]">{t("reg.optional")}</span>
         </label>
         <input
           type="email"
@@ -446,7 +464,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
 
       <div>
         <label className={labelClass}>
-          דרך מי הגעת אלינו? <span className="text-red-500">*</span>
+          {t("reg.referral")} <span className="text-red-500">*</span>
         </label>
         <input
           type="text"
@@ -457,7 +475,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           value={referral}
           onChange={(e) => setReferral(e.target.value)}
           className={inputClass(isMissing(referral), "h-12 px-4 bg-white")}
-          placeholder="למשל: שם המדריך או המטפל, חבר/ה, אינסטגרם"
+          placeholder={t("reg.referralPlaceholder")}
           autoComplete="off"
         />
         <datalist id="referral-suggestions">
@@ -470,7 +488,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       {form.requiresInterview && (
         <div>
           <label className={labelClass}>
-            זמינות לראיון קבלה <span className="text-red-500">*</span>
+            {t("reg.interview")} <span className="text-red-500">*</span>
           </label>
           <textarea
             name="interview_availability"
@@ -482,14 +500,72 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
               isMissing(interviewAvailability),
               "p-4 resize-none"
             )}
-            placeholder="באילו ימים ושעות נוח לך לקיים ראיון?"
+            placeholder={t("reg.interviewPlaceholder")}
           />
         </div>
       )}
 
+      {questions.map((q) => {
+        const a = answers[q.id];
+        const missing =
+          showValidation &&
+          q.required &&
+          (Array.isArray(a) ? a.length === 0 : !String(a ?? "").trim());
+        return (
+          <fieldset key={q.id} className="space-y-2">
+            <legend className={labelClass}>
+              {q.label} {q.required && <span className="text-red-500">*</span>}
+            </legend>
+            {q.type === "text" && (
+              <textarea
+                rows={2}
+                maxLength={500}
+                value={typeof a === "string" ? a : ""}
+                onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                className={inputClass(missing, "p-3 resize-none")}
+              />
+            )}
+            {q.type === "single" &&
+              q.options.map((o) => (
+                <label key={o} className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                  <input
+                    type="radio"
+                    name={`q-${q.id}`}
+                    checked={a === o}
+                    onChange={() => setAnswers((prev) => ({ ...prev, [q.id]: o }))}
+                    className="h-4 w-4"
+                  />
+                  {o}
+                </label>
+              ))}
+            {q.type === "multi" &&
+              q.options.map((o) => {
+                const list = Array.isArray(a) ? a : [];
+                return (
+                  <label key={o} className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                    <input
+                      type="checkbox"
+                      checked={list.includes(o)}
+                      onChange={(e) =>
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [q.id]: e.target.checked ? [...list, o] : list.filter((x) => x !== o),
+                        }))
+                      }
+                      className="h-4 w-4"
+                    />
+                    {o}
+                  </label>
+                );
+              })}
+            {missing && <p className="text-xs text-red-600">שאלה חובה</p>}
+          </fieldset>
+        );
+      })}
+
       <div>
         <label className={labelClass}>
-          שנת לידה <span className="text-red-500">*</span>
+          {t("reg.birthYear")} <span className="text-red-500">*</span>
         </label>
         <input
           type="number"
@@ -508,17 +584,17 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       {Number(birthYear) > 0 &&
         new Date().getFullYear() - Number(birthYear) < 18 && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
-            <p className="text-sm font-semibold text-amber-900">הסכמת הורה / אפוטרופוס (חובה לקטין)</p>
+            <p className="text-sm font-semibold text-amber-900">{t("reg.parentTitle")}</p>
             <input
               value={parentName}
               onChange={(e) => setParentName(e.target.value)}
-              placeholder="שם ההורה"
+              placeholder={t("reg.parentName")}
               className="w-full h-11 px-3 rounded-lg border border-amber-300"
             />
             <input
               value={parentPhone}
               onChange={(e) => setParentPhone(e.target.value)}
-              placeholder="טלפון הורה"
+              placeholder={t("reg.parentPhone")}
               className="w-full h-11 px-3 rounded-lg border border-amber-300"
               dir="ltr"
             />
@@ -530,10 +606,9 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
                 className="mt-0.5"
               />
               <span>
-                אני הורה/אפוטרופוס ומסכים/ה לאיסוף המידע ולתיעוד התנהגות בקורס על ידי מדריכים,
-                כולל היבט רגשי, כמפורט ב
+                {t("reg.parentConsent")}
                 <a href="/privacy" className="underline" target="_blank" rel="noreferrer">
-                  מדיניות הפרטיות
+                  {t("reg.privacyPolicy")}
                 </a>
                 .
               </span>
@@ -549,22 +624,22 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           className="mt-1"
         />
         <span>
-          אני מסכים/ה לקבל עדכונים ותזכורות על הקורס (אופציונלי, נפרד מההרשמה). ניתן להסיר בכל עת.
+          {t("reg.marketing")}
         </span>
       </label>
 
       <p className="text-xs text-gray-500">
-        בלחיצה על &quot;שלח הרשמה&quot; אני מאשר/ת שקראתי את{" "}
+        {t("reg.legalBefore")}
         <a href="/privacy" className="underline" target="_blank" rel="noreferrer">
-          מדיניות הפרטיות
-        </a>{" "}
-        ואת{" "}
-        <a href="/terms" className="underline" target="_blank" rel="noreferrer">
-          תנאי השימוש
+          {t("reg.privacyPolicy")}
         </a>
-        . המידע משמש לניהול הקורס, כולל הערות מדריך על התנהגות. זכויות עיון/תיקון/מחיקה ב
+        {t("reg.legalAnd")}
+        <a href="/terms" className="underline" target="_blank" rel="noreferrer">
+          {t("reg.termsOfUse")}
+        </a>
+        {t("reg.legalMiddle")}
         <a href="/rights" className="underline" target="_blank" rel="noreferrer">
-          טופס זה
+          {t("reg.thisForm")}
         </a>
         .
       </p>
@@ -578,15 +653,15 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
         {formState === "submitting" ? (
           <>
             <span className="av-spinner" aria-hidden="true" />
-            שולח...
+            {t("reg.sending")}
           </>
         ) : (
-          "שלח הרשמה"
+          t("reg.submit")
         )}
       </button>
 
       <p className="text-xs text-gray-400 text-center mt-4">
-        ההרשמה אינה כוללת הסכמה לקבלת דיוור שיווקי — סמנו את התיבה הייעודית אם תרצו עדכונים.
+        {t("reg.marketingNote")}
       </p>
     </form>
   );
