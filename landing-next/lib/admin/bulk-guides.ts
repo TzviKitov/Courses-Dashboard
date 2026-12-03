@@ -183,3 +183,23 @@ export function toCsv(rows: string[][]): string {
   // BOM so Excel opens Hebrew correctly.
   return "﻿" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
 }
+
+/** What the system knows about an existing account. */
+export interface ExistingAccount {
+  /** The account was created but the person never signed in (the invitation was not used). */
+  neverSignedIn: boolean;
+}
+
+/**
+ * Who is already in the system, by email (compared in lower case). A row with a problem is
+ * left alone; a row whose email has an account must never be created again.
+ */
+export function markExisting<T extends BulkRow>(
+  rows: T[],
+  existing: Map<string, ExistingAccount>
+): (T & { exists: boolean; neverSignedIn: boolean })[] {
+  return rows.map((r) => {
+    const found = r.problem ? undefined : existing.get(r.email.toLowerCase());
+    return { ...r, exists: Boolean(found), neverSignedIn: Boolean(found?.neverSignedIn) };
+  });
+}

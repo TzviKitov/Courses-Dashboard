@@ -3,8 +3,10 @@ import { inviteInstructor } from "@/lib/admin/invite-instructor";
 import {
   BULK_BATCH_SIZE,
   PROBLEM_LABEL_HE,
+  markExisting,
   revalidateRows,
   type BulkRow,
+  type ExistingAccount,
 } from "@/lib/admin/bulk-guides";
 import { getAuthOrigin } from "@/lib/supabase/ssr";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -41,16 +43,19 @@ interface RowResult {
   inviteLink?: string;
 }
 
-async function existingEmails(): Promise<Set<string>> {
+/** Every account by email, and whether the person ever signed in. */
+async function existingAccounts(): Promise<Map<string, ExistingAccount>> {
   const admin = getSupabaseAdmin();
-  const emails = new Set<string>();
+  const accounts = new Map<string, ExistingAccount>();
   for (let page = 1; page <= 50; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
     if (error) throw error;
-    for (const u of data.users) if (u.email) emails.add(u.email.toLowerCase());
+    for (const u of data.users) {
+      if (u.email) accounts.set(u.email.toLowerCase(), { neverSignedIn: !u.last_sign_in_at });
+    }
     if (data.users.length < 200) break;
   }
-  return emails;
+  return accounts;
 }
 
 const ALREADY = /already|registered|exists|duplicate/i;
@@ -80,15 +85,16 @@ export async function POST(req: Request) {
 
   if (body.action === "check") {
     try {
-      const existing = await existingEmails();
+      const marked = markExisting(rows, await existingAccounts());
       return Response.json({
         success: true,
-        rows: rows.map((r) => ({
+        rows: marked.map((r) => ({
           line: r.line,
           name: r.name,
           email: r.email,
           problem: r.problem ?? null,
-          exists: !r.problem && existing.has(r.email),
+          exists: r.exists,
+          neverSignedIn: r.neverSignedIn,
         })),
       });
     } catch (e) {
@@ -128,12 +134,35 @@ export async function POST(req: Request) {
     throw err;
   }
 
+  // Anyone who already has an account (by email) is skipped, whatever the browser says.
+  // If the list of accounts cannot be read, nothing is created: better to stop than to duplicate.
+  let marked: ReturnType<typeof markExisting<BulkRow>>;
+  try {
+    marked = markExisting(rows, await existingAccounts());
+  } catch (e) {
+    console.error("bulk create: could not read existing accounts:", e);
+    return Response.json(
+      { success: false, error: "לא ניתן לבדוק מי כבר קיים במערכת, לא נוצר דבר. נסו שוב." },
+      { status: 500 }
+    );
+  }
+
   const origin = getAuthOrigin(req);
   const results: RowResult[] = [];
-  for (const row of rows as BulkRow[]) {
+  for (const row of marked) {
     const base = { line: row.line, name: row.name, email: row.email };
     if (row.problem) {
       results.push({ ...base, status: "invalid", message: PROBLEM_LABEL_HE[row.problem] });
+      continue;
+    }
+    if (row.exists) {
+      results.push({
+        ...base,
+        status: "exists",
+        message: row.neverSignedIn
+          ? "כבר במערכת ועדיין לא נכנס/ה. לא נוסף שוב"
+          : "כבר במערכת. לא נוסף שוב",
+      });
       continue;
     }
     try {
@@ -150,7 +179,7 @@ export async function POST(req: Request) {
       if (!r.ok) {
         results.push(
           ALREADY.test(r.error)
-            ? { ...base, status: "exists", message: "כבר קיים חשבון עם המייל הזה" }
+            ? { ...base, status: "exists", message: "כבר במערכת. לא נוסף שוב" }
             : { ...base, status: "error", message: r.error }
         );
       } else if (r.warning) {

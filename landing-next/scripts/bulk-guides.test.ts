@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   MAX_BULK_ROWS,
   csvCell,
+  markExisting,
   parseGuideList,
   revalidateRows,
   toCsv,
@@ -147,5 +148,40 @@ describe("bulk guides: CSV export", () => {
 
   it("starts with a BOM so Excel reads Hebrew", () => {
     assert.ok(toCsv([["שם", "מייל"]]).startsWith("﻿"));
+  });
+});
+
+describe("bulk guides: nobody is added twice", () => {
+  const existing = new Map([
+    ["dana@example.com", { neverSignedIn: false }],
+    ["yossi@example.org", { neverSignedIn: true }],
+  ]);
+
+  it("marks rows whose email already has an account, whatever the case, and who never signed in", () => {
+    const { rows } = parseGuideList("דנה, DANA@example.com\nיוסי, yossi@example.org\nמיכל, michal@example.com");
+    const marked = markExisting(rows, existing);
+    assert.deepEqual(
+      marked.map((r) => [r.email, r.exists, r.neverSignedIn]),
+      [
+        ["dana@example.com", true, false],
+        ["yossi@example.org", true, true],
+        ["michal@example.com", false, false],
+      ]
+    );
+  });
+
+  it("leaves rows with a problem alone", () => {
+    const marked = markExisting(parseGuideList("דנה, dana@example").rows, existing);
+    assert.equal(marked[0].exists, false);
+    assert.equal(marked[0].problem, "invalid_email");
+  });
+
+  it("the same list pasted again marks everyone who was added the first time", () => {
+    const list = "דנה, dana@example.com\nמיכל, michal@example.com";
+    const first = markExisting(parseGuideList(list).rows, existing);
+    assert.deepEqual(first.map((r) => r.exists), [true, false]);
+    const after = new Map(existing).set("michal@example.com", { neverSignedIn: true });
+    const second = markExisting(parseGuideList(list).rows, after);
+    assert.deepEqual(second.map((r) => r.exists), [true, true]);
   });
 });
