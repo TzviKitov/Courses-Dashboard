@@ -16,16 +16,30 @@ import {
   hasActiveSearch,
   parseDashboardFilters,
 } from "@/lib/dashboard/filter-params";
+import { tr, type Lang } from "@/lib/i18n";
+import {
+  SHOW_ALL_HREF,
+  galleryParamsForLang,
+  keepEmptyQueryExplicit,
+  shouldApplyArabicDefaults,
+} from "@/lib/i18n/gallery-defaults";
+import { getLang } from "@/lib/i18n/server";
 import { listLandings } from "@/lib/landings/list-landings";
 import { getLikedLandingIds } from "@/lib/landings/liked-ids";
 import { isAdmin } from "@/lib/auth/admin";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 
-export const metadata = {
-  title: "גלריית קורסים, קבוצות ואירועים",
-  description: "כל הקורסים, הקבוצות והאירועים הזמינים, עם סינון וחיפוש.",
-};
+export async function generateMetadata() {
+  const lang = await getLang();
+  return {
+    // the same text the layout template builds in Hebrew, with the site name in the visitor's language
+    title: {
+      absolute: `${tr(lang, "gallery.title")} | ${tr(lang, "site.name")} | ${tr(lang, "site.owner")}`,
+    },
+    description: tr(lang, "gallery.metaDescription"),
+  };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +50,11 @@ interface DashboardPageProps {
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   await connection();
 
+  const lang = await getLang();
   const params = await searchParams;
-  const filters = parseDashboardFilters(params);
+  // Arabic opens on east Jerusalem courses that are open for registration, until the visitor picks any filter
+  const defaultsApplied = shouldApplyArabicDefaults(lang, params);
+  const filters = parseDashboardFilters(galleryParamsForLang(lang, params));
   const { items, error } = await listLandings(filtersToListParams(filters));
 
   if (process.env.NODE_ENV === "development") {
@@ -58,8 +75,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   return (
     <DashboardShell
       theme="public"
-      title="גלריית קורסים, קבוצות ואירועים"
-      subtitle="מגלים קורסים, סדנאות והזדמנויות חדשות."
+      title={tr(lang, "gallery.title")}
+      subtitle={tr(lang, "gallery.subtitle")}
     >
       <div className="px-4 sm:px-6">
       <Suspense fallback={<FiltersSkeleton />}>
@@ -74,26 +91,43 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           className="px-4 sm:px-6 mt-4 text-base flex items-center gap-3 flex-wrap"
           style={{ color: "var(--color-text-muted)" }}
         >
-          <span>תוצאות חיפוש: {filters.q}</span>
+          <span>{tr(lang, "gallery.searchResults", { q: filters.q ?? "" })}</span>
           <PreserveViewLink
-            href={dashboardHref(filters, { search: false, filters: true })}
+            href={keepEmptyQueryExplicit(lang, dashboardHref(filters, { search: false, filters: true }))}
             fallbackFocus="gallery-search"
             className="text-sm font-medium underline-offset-4 hover:underline hover-wiggle"
             style={{ color: "var(--brand-accent)" }}
           >
-            נקה חיפוש
+            {tr(lang, "gallery.clearSearch")}
+          </PreserveViewLink>
+        </p>
+      )}
+
+      {defaultsApplied && (
+        <p
+          className="px-4 sm:px-6 mt-4 text-base flex items-center gap-3 flex-wrap"
+          style={{ color: "var(--color-text-muted)" }}
+        >
+          <span>{tr(lang, "gallery.defaultNote")}</span>
+          <PreserveViewLink
+            href={SHOW_ALL_HREF}
+            className="text-sm font-medium underline-offset-4 hover:underline hover-wiggle"
+            style={{ color: "var(--brand-accent)" }}
+          >
+            {tr(lang, "gallery.showAll")}
           </PreserveViewLink>
         </p>
       )}
 
       {error ? (
-        <ErrorState message={error} />
+        <ErrorState message={error} lang={lang} />
       ) : items.length === 0 ? (
         <EmptyState
+          lang={lang}
           hasSearch={searchActive}
           hasFilters={filtersActive}
-          clearSearchHref={dashboardHref(filters, { search: false, filters: true })}
-          clearFiltersHref={dashboardHref(filters, { search: true, filters: false })}
+          clearSearchHref={keepEmptyQueryExplicit(lang, dashboardHref(filters, { search: false, filters: true }))}
+          clearFiltersHref={keepEmptyQueryExplicit(lang, dashboardHref(filters, { search: true, filters: false }))}
         />
       ) : (
         <BulkCourseGallery
@@ -148,7 +182,7 @@ function FiltersSkeleton() {
   );
 }
 
-function ErrorState({ message }: { message: string }) {
+function ErrorState({ message, lang }: { message: string; lang: Lang }) {
   return (
     <div
       className="rounded-2xl border p-10 text-center"
@@ -158,7 +192,7 @@ function ErrorState({ message }: { message: string }) {
       }}
     >
       <h2 className="text-lg font-bold mb-1" style={{ color: "var(--brand-text)" }}>
-        שגיאה בטעינת הקורסים
+        {tr(lang, "gallery.loadError")}
       </h2>
       <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
         {message}
@@ -168,11 +202,13 @@ function ErrorState({ message }: { message: string }) {
 }
 
 function EmptyState({
+  lang,
   hasSearch,
   hasFilters,
   clearSearchHref,
   clearFiltersHref,
 }: {
+  lang: Lang;
   hasSearch: boolean;
   hasFilters: boolean;
   clearSearchHref: string;
@@ -180,19 +216,19 @@ function EmptyState({
 }) {
   const narrowed = hasSearch || hasFilters;
   const title = hasSearch && hasFilters
-    ? "אין קורסים שתואמים לחיפוש או לפילטרים"
+    ? tr(lang, "gallery.emptySearchAndFilters")
     : hasSearch
-      ? "אין קורסים שתואמים לחיפוש"
+      ? tr(lang, "gallery.emptySearch")
       : hasFilters
-        ? "אין קורסים שתואמים לפילטרים"
-        : "אין קורסים פעילים כרגע";
+        ? tr(lang, "gallery.emptyFilters")
+        : tr(lang, "gallery.emptyNone");
   const hint = hasSearch && hasFilters
-    ? "נסו מילת חיפוש אחרת, או שנו את הסינונים — כל אחד בנפרד."
+    ? tr(lang, "gallery.hintSearchAndFilters")
     : hasSearch
-      ? "נסו מילת חיפוש אחרת, או נקו את החיפוש."
+      ? tr(lang, "gallery.hintSearch")
       : hasFilters
-        ? "נסו לשנות את הסינונים, או נקו את הפילטרים."
-        : "כשיווצרו קורסים חדשים הם יופיעו כאן. אפשר גם ליצור קורס דרך הכפתור בכותרת.";
+        ? tr(lang, "gallery.hintFilters")
+        : tr(lang, "gallery.hintNone");
   return (
     <div
       className="rounded-2xl border p-10 text-center"
@@ -218,7 +254,7 @@ function EmptyState({
           className="inline-block text-sm font-medium underline-offset-4 hover:underline hover-wiggle"
           style={{ color: "var(--brand-accent)" }}
         >
-          הצגת גם קורסים שהסתיימו
+          {tr(lang, "gallery.showEnded")}
         </PreserveViewLink>
       )}
       {narrowed && (
@@ -230,7 +266,7 @@ function EmptyState({
               className="inline-block text-sm font-medium underline-offset-4 hover:underline hover-wiggle"
               style={{ color: "var(--brand-accent)" }}
             >
-              נקה חיפוש
+              {tr(lang, "gallery.clearSearch")}
             </PreserveViewLink>
           )}
           {hasFilters && (
@@ -240,7 +276,7 @@ function EmptyState({
               className="inline-block text-sm font-medium underline-offset-4 hover:underline hover-wiggle"
               style={{ color: "var(--brand-accent)" }}
             >
-              נקה פילטרים
+              {tr(lang, "gallery.clearFilters")}
             </PreserveViewLink>
           )}
         </div>

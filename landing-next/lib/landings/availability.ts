@@ -1,4 +1,5 @@
 import type { CourseType } from "@/types/course";
+import { tr, type Lang } from "@/lib/i18n";
 
 /** Calendar date in Israel (YYYY-MM-DD), matching gallery availability filters. */
 export function calendarDateInIsrael(now = new Date()): string {
@@ -33,6 +34,14 @@ export const AVAILABILITY_STATUS_LABEL: Record<
   year_round: "מענה (פתוח כל השנה)",
   ended: "הסתיים",
 };
+
+/** The status label in the visitor's language; Hebrew is exactly AVAILABILITY_STATUS_LABEL. */
+export function getAvailabilityStatusLabel(
+  status: LandingAvailabilityStatus,
+  lang: Lang = "he"
+): string {
+  return lang === "he" ? AVAILABILITY_STATUS_LABEL[status] : tr(lang, `status.${status}`);
+}
 
 export function isCourseType(value: string | null | undefined): value is CourseType {
   return value === "one_time" || value === "training" || value === "year_round";

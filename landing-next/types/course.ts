@@ -272,7 +272,7 @@ export const AVAILABILITY_FILTER_OPTIONS: {
   label: string;
 }[] = [
   { value: "open", label: "פתוחים כעת" },
-  { value: "year_round", label: "קבוע (כל השנה)" },
+  { value: "year_round", label: "מענה (פתוח כל השנה)" },
   { value: "ended", label: "הסתיימו" },
   { value: "open_from", label: "פתוחים מ-" },
   { value: "active_range", label: "פעילים בטווח זמן" },

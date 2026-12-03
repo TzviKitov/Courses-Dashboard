@@ -43,12 +43,15 @@ export function ArchMedia({
   tint,
   priority,
   children,
+  noImageLabel = "ללא תמונה",
 }: {
   src?: string | null;
   alt: string;
   tint: CSSProperties;
   priority?: boolean;
   children?: ReactNode;
+  /** Text shown when the course has no banner (the public gallery passes it translated). */
+  noImageLabel?: string;
 }) {
   return (
     <div className="av-arch" style={tint}>
@@ -56,7 +59,7 @@ export function ArchMedia({
         {src ? (
           <FadeImage src={src} alt={alt} priority={priority} sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 25vw" className="object-cover" />
         ) : (
-          <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold">ללא תמונה</span>
+          <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold">{noImageLabel}</span>
         )}
       </div>
       {children}
