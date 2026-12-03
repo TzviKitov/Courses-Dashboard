@@ -11,8 +11,24 @@ import {
 import { getLandingById } from "@/lib/landings/get-landing";
 import { isRegistrationClosed } from "@/lib/landings/availability";
 import { SITE_NAME } from "@/constants/site";
+import { getCurrentUser } from "@/lib/supabase/ssr";
+import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
+import { userCanManageLanding } from "@/lib/auth/admin";
 
 export const dynamic = "force-dynamic";
+
+/** The guide who owns the course (or a co-guide, or an admin) gets edit links on the page. */
+async function viewerCanManage(id: string): Promise<boolean> {
+  if (!isSupabaseDbEnabled()) return false;
+  try {
+    const user = await getCurrentUser();
+    if (!user) return false;
+    const { data } = await getSupabaseAdmin().from("landings").select("owner_id").eq("id", id).maybeSingle();
+    return data ? await userCanManageLanding(user, id, data.owner_id) : false;
+  } catch {
+    return false;
+  }
+}
 
 async function getLandingData(id: string): Promise<LandingPageData | null> {
   return getLandingById(id);
@@ -44,6 +60,8 @@ export default async function LandingPage({
   if (!data) {
     notFound();
   }
+
+  const manageable = await viewerCanManage(id);
 
   // Get font family from theme, default to Heebo
   const storedFont = data.theme?.fontFamily || "Heebo";
@@ -88,6 +106,19 @@ export default async function LandingPage({
 
       {/* Apply font to entire landing page */}
       <div data-surface="public" className="pb-24 lg:pb-0">
+        {manageable && (
+          <nav
+            aria-label="עריכה"
+            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 px-4 py-2 text-sm font-semibold"
+            style={{ background: "var(--color-primary, #00739A)", color: "var(--color-on-primary, #fff)" }}
+          >
+            <span>מצב עריכה:</span>
+            <a className="underline" href={`/dashboard/my/${id}/edit`}>עריכת הקורס והדף</a>
+            <a className="underline" href={`/dashboard/my/${id}/design`}>עיצוב ותמונות</a>
+            <a className="underline" href={`/dashboard/my/${id}`}>ניהול</a>
+            <a className="underline" href={`/dashboard/my/${id}/registrants`}>נרשמים</a>
+          </nav>
+        )}
         <div style={{ fontFamily: `${cssFontFamily}, sans-serif` }}>
           <Hero
             title={data.course.title}

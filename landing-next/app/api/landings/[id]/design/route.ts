@@ -17,6 +17,8 @@ type Body = {
   backgroundThumb?: string;
   colors?: { primary?: string; accent?: string };
   fontFamily?: string;
+  /** Images to remove (the page falls back to its plain background / no banner). */
+  remove?: unknown;
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -55,42 +57,60 @@ export async function PATCH(
     return Response.json({ success: false, error: "Invalid JSON" }, { status: 400 });
   }
 
-  const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
-  if (!/^[a-z0-9]{6,40}$/i.test(sessionId)) {
-    return Response.json({ success: false, error: "חסר מזהה תמונות" }, { status: 400 });
-  }
-  const fromPrefix = `tmp/${sessionId}`;
-  // Only images that really live in this session's storage folder are accepted: an
-  // arbitrary URL must never end up as the course image.
-  const allowedBase = `${getStoragePublicUrl(fromPrefix)}/`;
-  const urls = [body.banner, body.bannerThumb, body.background, body.backgroundThumb];
-  for (const u of urls) {
-    if (u !== undefined && (typeof u !== "string" || !u.startsWith(allowedBase) || u.includes(".."))) {
-      return Response.json({ success: false, error: "כתובת תמונה לא תקינה" }, { status: 400 });
-    }
-  }
-  if (!body.banner && !body.background) {
-    return Response.json({ success: false, error: "אין תמונות לשמירה" }, { status: 400 });
-  }
-
-  const toPrefix = `courses/${id}/r${Date.now().toString(36)}`;
-  const moved = await moveStoragePrefix(fromPrefix, toPrefix);
-  if (moved.errors.length > 0) {
-    console.warn("Design move had errors:", moved.errors);
-    if (moved.moved.length === 0) {
-      return Response.json({ success: false, error: "שמירת התמונות נכשלה" }, { status: 500 });
-    }
+  const remove = (Array.isArray(body.remove) ? body.remove : []).filter(
+    (r): r is "banner" | "background" => r === "banner" || r === "background"
+  );
+  const hasImages = Boolean(body.banner || body.background);
+  if (!hasImages && remove.length === 0 && !body.colors && !body.fontFamily) {
+    return Response.json({ success: false, error: "אין שינויים לשמירה" }, { status: 400 });
   }
 
   const prevAssets = (existing.assets ?? {}) as Record<string, unknown>;
   const assets: Record<string, unknown> = { ...prevAssets };
-  if (body.banner) {
-    assets.bannerFullUrl = rewriteStorageUrl(body.banner, fromPrefix, toPrefix);
-    assets.bannerThumbUrl = rewriteStorageUrl(body.bannerThumb ?? body.banner, fromPrefix, toPrefix);
+
+  if (hasImages) {
+    const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
+    if (!/^[a-z0-9]{6,40}$/i.test(sessionId)) {
+      return Response.json({ success: false, error: "חסר מזהה תמונות" }, { status: 400 });
+    }
+    const fromPrefix = `tmp/${sessionId}`;
+    // Only images that really live in this session's storage folder are accepted: an
+    // arbitrary URL must never end up as the course image.
+    const allowedBase = `${getStoragePublicUrl(fromPrefix)}/`;
+    const urls = [body.banner, body.bannerThumb, body.background, body.backgroundThumb];
+    for (const u of urls) {
+      if (u !== undefined && (typeof u !== "string" || !u.startsWith(allowedBase) || u.includes(".."))) {
+        return Response.json({ success: false, error: "כתובת תמונה לא תקינה" }, { status: 400 });
+      }
+    }
+
+    const toPrefix = `courses/${id}/r${Date.now().toString(36)}`;
+    const moved = await moveStoragePrefix(fromPrefix, toPrefix);
+    if (moved.errors.length > 0) {
+      console.warn("Design move had errors:", moved.errors);
+      if (moved.moved.length === 0) {
+        return Response.json({ success: false, error: "שמירת התמונות נכשלה" }, { status: 500 });
+      }
+    }
+
+    if (body.banner) {
+      assets.bannerFullUrl = rewriteStorageUrl(body.banner, fromPrefix, toPrefix);
+      assets.bannerThumbUrl = rewriteStorageUrl(body.bannerThumb ?? body.banner, fromPrefix, toPrefix);
+    }
+    if (body.background) {
+      assets.backgroundFullUrl = rewriteStorageUrl(body.background, fromPrefix, toPrefix);
+      assets.backgroundThumbUrl = rewriteStorageUrl(body.backgroundThumb ?? body.background, fromPrefix, toPrefix);
+    }
   }
-  if (body.background) {
-    assets.backgroundFullUrl = rewriteStorageUrl(body.background, fromPrefix, toPrefix);
-    assets.backgroundThumbUrl = rewriteStorageUrl(body.backgroundThumb ?? body.background, fromPrefix, toPrefix);
+
+  // A removed image is cleared unless a new one was sent for the same place in this request.
+  if (remove.includes("banner") && !body.banner) {
+    delete assets.bannerFullUrl;
+    delete assets.bannerThumbUrl;
+  }
+  if (remove.includes("background") && !body.background) {
+    delete assets.backgroundFullUrl;
+    delete assets.backgroundThumbUrl;
   }
 
   const theme: Record<string, unknown> = { ...((existing.theme ?? {}) as Record<string, unknown>) };

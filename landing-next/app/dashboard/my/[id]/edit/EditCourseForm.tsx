@@ -4,6 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { Switch } from "@/components/ui/Switch";
+import {
+  COURSE_AUDIENCE_OPTIONS,
+  COURSE_TYPE_OPTIONS,
+  GENDER_SEPARATION_OPTIONS,
+  SECTOR_OPTIONS,
+} from "@/types/course";
 import { CustomQuestionsEditor } from "@/components/course/CustomQuestionsEditor";
 import type { CustomQuestion } from "@/lib/landings/custom-questions";
 import { isRegistrationClosed } from "@/lib/landings/availability";
@@ -34,6 +40,10 @@ export interface EditCourseValues {
   paymentLink: string;
   requiresInterview: boolean;
   notifyRegistrants: boolean;
+  sector: string;
+  courseType: string;
+  audienceCategory: string;
+  genderSeparation: string;
   customQuestions: CustomQuestion[];
   hidden: boolean;
 }
@@ -76,6 +86,29 @@ export function EditCourseForm({
         required={opts.required}
         className={inputClass}
       />
+    </label>
+  );
+
+  const choice = (
+    key: "sector" | "courseType" | "audienceCategory" | "genderSeparation",
+    label: string,
+    options: { value: string; label: string }[],
+    emptyLabel?: string
+  ) => (
+    <label className="flex flex-col gap-2">
+      <span className="text-sm font-semibold text-gray-900">{label}</span>
+      <select
+        value={v[key]}
+        onChange={(e) => set(key, e.target.value as never)}
+        className={inputClass}
+      >
+        {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
     </label>
   );
 
@@ -149,6 +182,16 @@ export function EditCourseForm({
         )}
         {area("faqText", "שאלות נפוצות", 5)}
         {area("syllabusText", "סילבוס / שלבי התכנית", 5)}
+      </section>
+
+      <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">
+        <h2 className="text-base font-bold text-gray-900">סוג, קהל ומגזר</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {choice("courseType", "סוג", COURSE_TYPE_OPTIONS, "לא נבחר")}
+          {choice("audienceCategory", "קהל יעד", COURSE_AUDIENCE_OPTIONS)}
+          {choice("sector", "מגזר", SECTOR_OPTIONS, "לא נבחר")}
+          {choice("genderSeparation", "הפרדה מגדרית", GENDER_SEPARATION_OPTIONS, "לא נבחר")}
+        </div>
       </section>
 
       <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">

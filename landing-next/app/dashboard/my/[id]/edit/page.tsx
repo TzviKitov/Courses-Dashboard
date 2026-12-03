@@ -78,6 +78,10 @@ export default async function EditCoursePage({
     paymentLink: str(form.paymentLink),
     requiresInterview: Boolean(form.requiresInterview),
     notifyRegistrants: form.notifyRegistrants === true,
+    sector: str(course.sector),
+    courseType: str(course.courseType),
+    audienceCategory: str(course.audienceCategory),
+    genderSeparation: str(course.genderSeparation),
     customQuestions: cleanQuestions(form.customQuestions),
     hidden: !landing.is_public,
   };
