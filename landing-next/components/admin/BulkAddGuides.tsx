@@ -18,6 +18,8 @@ type ResultStatus =
   | "created"
   | "created_link_only"
   | "created_email_failed"
+  | "reinvited"
+  | "reinvited_link_only"
   | "exists"
   | "invalid"
   | "error";
@@ -35,6 +37,8 @@ const STATUS_LABEL: Record<ResultStatus, string> = {
   created: "נוצר, ההזמנה נשלחה",
   created_link_only: "נוצר, קישור בלבד",
   created_email_failed: "נוצר, המייל נכשל",
+  reinvited: "הקישור האישי נשלח שוב",
+  reinvited_link_only: "הקישור האישי מוכן",
   exists: "כבר קיים",
   invalid: "לא תקין",
   error: "שגיאה",
@@ -61,6 +65,7 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
   const [role, setRole] = useState<"instructor" | "admin">("instructor");
   const [confirmAdmin, setConfirmAdmin] = useState(false);
   const [sendEmail, setSendEmail] = useState(false);
+  const [reinviteExisting, setReinviteExisting] = useState(false);
   const [busy, setBusy] = useState<"" | "check" | "create">("");
   const [progress, setProgress] = useState(0);
   const [results, setResults] = useState<Result[]>([]);
@@ -68,7 +73,11 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
   const cancelRef = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const ready = useMemo(() => (rows ?? []).filter((r) => !r.problem && !r.exists), [rows]);
+  const stuck = useMemo(() => (rows ?? []).filter((r) => !r.problem && r.exists && r.neverSignedIn), [rows]);
+  const ready = useMemo(
+    () => (rows ?? []).filter((r) => !r.problem && (!r.exists || (reinviteExisting && r.neverSignedIn))),
+    [rows, reinviteExisting]
+  );
   const counts = useMemo(() => {
     const list = rows ?? [];
     const by = (p: RowProblem) => list.filter((r) => r.problem === p).length;
@@ -136,7 +145,7 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
         const res = await fetch("/api/admin/accounts/bulk", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "create", rows: batch, role, sendEmail, confirmAdmin }),
+          body: JSON.stringify({ action: "create", rows: batch, role, sendEmail, confirmAdmin, reinviteExisting }),
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok || !body.success) {
@@ -172,7 +181,7 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
     reader.readAsText(file, "utf-8");
   };
 
-  const created = results.filter((r) => r.status.startsWith("created"));
+  const created = results.filter((r) => r.status.startsWith("created") || r.status.startsWith("reinvited"));
   const needLinks = results.filter((r) => r.inviteLink);
   const failed = results.filter((r) => r.status === "error" || r.status === "invalid");
 
@@ -324,6 +333,17 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
                 <label className="flex items-start gap-2 text-sm text-red-700">
                   <input type="checkbox" className="mt-1" checked={confirmAdmin} onChange={(e) => setConfirmAdmin(e.target.checked)} />
                   אני מבין שמנהלים רואים ומנהלים את כל המערכת, כולל נרשמים
+                </label>
+              )}
+              {stuck.length > 0 && (
+                <label className="flex items-start gap-2 text-sm rounded-lg bg-amber-50 border border-amber-200 p-2">
+                  <input type="checkbox" className="mt-1" checked={reinviteExisting} onChange={(e) => setReinviteExisting(e.target.checked)} />
+                  <span>
+                    {stuck.length} מהרשימה כבר קיימים ועוד לא נכנסו. לשלוח שוב לכל אחד מהם את הקישור האישי?
+                    <span className="block text-xs" style={muted}>
+                      הקישור זהה לזה שכבר קיבלו, והישנים ימשיכו לעבוד. בלי סימון, הם ידולגו.
+                    </span>
+                  </span>
                 </label>
               )}
               <label className="flex items-start gap-2 text-sm">

@@ -87,6 +87,15 @@ export async function sendInstructorInviteEmail(opts: {
   return sendEmail({ to: opts.to, subject, html, text });
 }
 
+/** The sign-in page on the same site as one of our own links. */
+function loginUrlFrom(link: string): string {
+  try {
+    return `${new URL(link).origin}/auth/login`;
+  } catch {
+    return "/auth/login";
+  }
+}
+
 export async function sendPasswordResetEmail(opts: {
   to: string;
   setPasswordUrl: string;
@@ -97,6 +106,7 @@ export async function sendPasswordResetEmail(opts: {
       <h1>איפוס סיסמה</h1>
       <p>קיבלנו בקשה לאיפוס סיסמה. לחץ/י להגדרת סיסמה חדשה:</p>
       <p><a href="${escapeHtml(opts.setPasswordUrl)}">הגדרת סיסמה חדשה</a></p>
+      <p>אפשר גם להיכנס בלי סיסמה, עם חשבון Google או Microsoft, מעמוד הכניסה: <a href="${escapeHtml(loginUrlFrom(opts.setPasswordUrl))}">כניסה</a></p>
       <p style="font-size:12px;color:#666;">אם לא ביקשת איפוס — אפשר להתעלם מהמייל.</p>
     </div>
   `;

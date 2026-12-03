@@ -188,6 +188,8 @@ export function toCsv(rows: string[][]): string {
 export interface ExistingAccount {
   /** The account was created but the person never signed in (the invitation was not used). */
   neverSignedIn: boolean;
+  /** Auth user id (used to build the person's permanent welcome link). */
+  userId?: string;
 }
 
 /**
@@ -197,9 +199,9 @@ export interface ExistingAccount {
 export function markExisting<T extends BulkRow>(
   rows: T[],
   existing: Map<string, ExistingAccount>
-): (T & { exists: boolean; neverSignedIn: boolean })[] {
+): (T & { exists: boolean; neverSignedIn: boolean; userId?: string })[] {
   return rows.map((r) => {
     const found = r.problem ? undefined : existing.get(r.email.toLowerCase());
-    return { ...r, exists: Boolean(found), neverSignedIn: Boolean(found?.neverSignedIn) };
+    return { ...r, exists: Boolean(found), neverSignedIn: Boolean(found?.neverSignedIn), userId: found?.userId };
   });
 }

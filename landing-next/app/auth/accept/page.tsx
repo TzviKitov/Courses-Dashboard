@@ -22,7 +22,7 @@ function AcceptInner() {
       if (otpErr) throw otpErr;
       window.location.href = "/auth/set-password";
     } catch {
-      setError("הקישור פג תוקף או כבר נוצל. בקש/י מהמנהל הזמנה חדשה, או השתמש/י ב״שכחתי סיסמה״.");
+      setError("הקישור פג תוקף או כבר נוצל (קישור עובד פעם אחת, ורק האחרון שנשלח תקף).");
       setLoading(false);
     }
   };
@@ -42,9 +42,17 @@ function AcceptInner() {
         <h1 className="av-h2">ברוכים הבאים</h1>
         <p className="text-sm">לחצו על הכפתור כדי להמשיך להגדרת סיסמה.</p>
         {error && (
-          <p className="text-sm text-red-600" role="alert">
-            {error}
-          </p>
+          <div className="space-y-3">
+            <p className="text-sm text-red-600" role="alert">
+              {error}
+            </p>
+            <a href="/auth/forgot-password" className="av-btn av-btn-secondary w-full inline-flex justify-center">
+              שכחתי סיסמה, שלחו לי מייל חדש
+            </a>
+            <p className="text-xs" style={{ color: "var(--brand-text-muted, #5F6B71)" }}>
+              הזינו את המייל שאליו קיבלתם את ההזמנה. אם קיבלתם כמה הזמנות, רק הקישור האחרון עובד, ואחרי בקשה חדשה רק המייל החדש ביותר.
+            </p>
+          </div>
         )}
         <button
           type="button"
@@ -54,6 +62,14 @@ function AcceptInner() {
         >
           {loading ? "רגע..." : "המשך להגדרת סיסמה"}
         </button>
+        <div className="grid gap-2 pt-1">
+          <a href="/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
+            או כניסה עם Google
+          </a>
+          <a href="/auth/oauth?provider=azure&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
+            או כניסה עם Microsoft
+          </a>
+        </div>
       </div>
     </main>
   );

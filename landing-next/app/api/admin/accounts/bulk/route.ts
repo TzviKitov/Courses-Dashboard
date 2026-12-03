@@ -1,5 +1,5 @@
 import { requireAdminApi } from "@/lib/admin/require-admin";
-import { inviteInstructor } from "@/lib/admin/invite-instructor";
+import { inviteInstructor, resendInvite } from "@/lib/admin/invite-instructor";
 import {
   BULK_BATCH_SIZE,
   PROBLEM_LABEL_HE,
@@ -29,6 +29,8 @@ type Status =
   | "created"
   | "created_link_only"
   | "created_email_failed"
+  | "reinvited"
+  | "reinvited_link_only"
   | "exists"
   | "invalid"
   | "error";
@@ -51,7 +53,7 @@ async function existingAccounts(): Promise<Map<string, ExistingAccount>> {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
     if (error) throw error;
     for (const u of data.users) {
-      if (u.email) accounts.set(u.email.toLowerCase(), { neverSignedIn: !u.last_sign_in_at });
+      if (u.email) accounts.set(u.email.toLowerCase(), { neverSignedIn: !u.last_sign_in_at, userId: u.id });
     }
     if (data.users.length < 200) break;
   }
@@ -70,6 +72,8 @@ export async function POST(req: Request) {
     role?: string;
     sendEmail?: boolean;
     confirmAdmin?: boolean;
+    /** Also send a fresh link to people who already have an account but never signed in. */
+    reinviteExisting?: boolean;
   };
   try {
     body = await req.json();
@@ -155,6 +159,27 @@ export async function POST(req: Request) {
       results.push({ ...base, status: "invalid", message: PROBLEM_LABEL_HE[row.problem] });
       continue;
     }
+    if (row.exists && row.neverSignedIn && row.userId && body.reinviteExisting === true) {
+      const r = await resendInvite({
+        userId: row.userId,
+        email: row.email,
+        displayName: row.name,
+        origin,
+        actorId: gate.user.id,
+        sendEmail,
+      });
+      if (!r.ok) {
+        results.push({ ...base, status: "error", message: r.error });
+      } else if (r.warning) {
+        results.push({ ...base, status: "created_email_failed", message: r.warning, inviteLink: r.inviteLink });
+      } else if (sendEmail) {
+        results.push({ ...base, status: "reinvited", message: "הקישור האישי נשלח שוב" });
+      } else {
+        results.push({ ...base, status: "reinvited_link_only", message: "הקישור האישי מוכן לשליחה", inviteLink: r.inviteLink });
+      }
+      if (sendEmail) await new Promise((res) => setTimeout(res, 600));
+      continue;
+    }
     if (row.exists) {
       results.push({
         ...base,
@@ -207,6 +232,7 @@ export async function POST(req: Request) {
       sendEmail,
       rows: results.length,
       created: count("created") + count("created_link_only") + count("created_email_failed"),
+      reinvited: count("reinvited") + count("reinvited_link_only"),
       exists: count("exists"),
       failed: count("error") + count("invalid"),
     },

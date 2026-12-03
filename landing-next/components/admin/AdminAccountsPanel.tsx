@@ -15,9 +15,11 @@ import {
 import { useToast } from "@/components/ui/Toast";
 import { Switch } from "@/components/ui/Switch";
 import { BulkAddGuides } from "./BulkAddGuides";
+import { countNeverSignedIn, formatLastSignIn } from "@/lib/admin/sign-in-status";
 
 interface AccountRow extends ProfileRow {
   email: string | null;
+  lastSignInAt: string | null;
   landingsCount: number;
 }
 
@@ -36,6 +38,8 @@ export function AdminAccountsPanel() {
   const [inviteName, setInviteName] = useState("");
   const [invitePhone, setInvitePhone] = useState("");
   const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [inviteLinkFor, setInviteLinkFor] = useState<string | null>(null);
+  const [onlyNever, setOnlyNever] = useState(false);
   const [allowEmail, setAllowEmail] = useState("");
   const [extraEmails, setExtraEmails] = useState<Record<string, string>>({});
 
@@ -72,8 +76,12 @@ export function AdminAccountsPanel() {
       if (row.role === "student") return 3;
       return 2;
     };
-    return [...items].sort((a, b) => rank(a) - rank(b));
-  }, [items]);
+    const list = onlyNever
+      ? items.filter((r) => r.role !== "student" && r.status !== "pending" && !r.lastSignInAt)
+      : items;
+    return [...list].sort((a, b) => rank(a) - rank(b));
+  }, [items, onlyNever]);
+  const signInCounts = useMemo(() => countNeverSignedIn(items), [items]);
 
   const act = async (
     id: string,
@@ -94,6 +102,30 @@ export function AdminAccountsPanel() {
       toast(body.warning || "עודכן", body.warning ? "error" : "success");
     }
     await load();
+  };
+
+  /** A fresh link for a guide whose invitation did not work. Older links stop working. */
+  const resend = async (row: AccountRow, sendEmail: boolean) => {
+    const res = await fetch(`/api/admin/accounts/${row.id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "resend_invite", sendEmail }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast(body.error || "שגיאה", "error");
+      return;
+    }
+    setInviteLink(typeof body.inviteLink === "string" ? body.inviteLink : null);
+    setInviteLinkFor(row.display_name || row.email || null);
+    toast(
+      body.warning ||
+        (sendEmail
+          ? "הקישור האישי נשלח שוב. אפשר לשלוח כמה פעמים, הוא תמיד עובד."
+          : "הקישור החדש מוצג למעלה, אפשר להעתיק ולשלוח בוואטסאפ."),
+      body.warning ? "error" : "success"
+    );
+    if (!sendEmail) window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const invite = async () => {
@@ -198,6 +230,11 @@ export function AdminAccountsPanel() {
         </div>
         {inviteLink && (
           <div className="mt-3 space-y-2">
+            {inviteLinkFor && (
+              <p className="text-sm font-semibold" style={{ color: "var(--brand-text)" }}>
+                קישור אישי עבור {inviteLinkFor}. הוא קבוע ולא פג תוקף, אפשר לשלוח אותו שוב ושוב.
+              </p>
+            )}
             <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
               אם המייל לא הגיע (למשל נחסם בדואר העירוני), אפשר לשלוח את הקישור
               ישירות בוואטסאפ. הקישור אישי, חד-פעמי, ותקף לזמן מוגבל.
@@ -272,6 +309,19 @@ export function AdminAccountsPanel() {
         </ul>
       </section>
 
+      <section className="rounded-2xl border p-4 space-y-2" style={{ borderColor: "var(--brand-border)" }}>
+        <h2 className="font-bold" style={{ color: "var(--brand-text)" }}>מי נכנס ומי תקוע</h2>
+        <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
+          {signInCounts.never === 0
+            ? `כל ${signInCounts.total} המדריכים נכנסו לפחות פעם אחת.`
+            : `${signInCounts.never} מתוך ${signInCounts.total} עוד לא נכנסו. הקישור האישי שכל מדריך מקבל קבוע ולא פג תוקף, אז אפשר פשוט לשלוח אותו שוב למי שעוד לא נכנס.`}
+        </p>
+        <div className="flex items-center gap-3">
+          <Switch label="הצגה של מי שעוד לא נכנס בלבד" checked={onlyNever} onChange={setOnlyNever} />
+          <span className="text-sm">הצג רק מי שעוד לא נכנס</span>
+        </div>
+      </section>
+
       <ResponsiveRecords
         cards={sortedItems.map((row) => {
           const isPendingInstructor =
@@ -296,6 +346,7 @@ export function AdminAccountsPanel() {
                     setExtraEmails((m) => ({ ...m, [row.id]: value }))
                   }
                   act={act}
+                  onResend={(email) => void resend(row, email)}
                 />
               }
             >
@@ -304,6 +355,17 @@ export function AdminAccountsPanel() {
                   { label: "אימייל", value: <span dir="ltr">{row.email || "—"}</span> },
                   { label: "תפקיד", value: roleLabelHe(row.role) },
                   { label: "קורסים", value: row.landingsCount },
+                  {
+                    label: "כניסה",
+                    value:
+                      row.role === "student" || row.status === "pending" ? (
+                        "—"
+                      ) : row.lastSignInAt ? (
+                        formatLastSignIn(row.lastSignInAt)
+                      ) : (
+                        <span className="text-amber-700 font-semibold">עוד לא נכנס/ה</span>
+                      ),
+                  },
                   {
                     label: "גישת נערים",
                     value: row.can_view_all_learners ? (
@@ -330,6 +392,7 @@ export function AdminAccountsPanel() {
               <Th>תפקיד</Th>
               <Th>סטטוס</Th>
               <Th>קורסים</Th>
+              <Th>כניסה אחרונה</Th>
               <Th>גישת נערים</Th>
               <Th>הרשאות</Th>
               <Th>פעולות</Th>
@@ -370,6 +433,15 @@ export function AdminAccountsPanel() {
                   <AccountStatusBadge row={row} />
                 </td>
                 <td className="p-3 tabular-nums">{row.landingsCount}</td>
+                <td className="p-3 text-xs">
+                  {isStudent || isPendingInstructor ? (
+                    "—"
+                  ) : row.lastSignInAt ? (
+                    formatLastSignIn(row.lastSignInAt)
+                  ) : (
+                    <span className="text-amber-700 font-semibold">עוד לא נכנס/ה</span>
+                  )}
+                </td>
                 <td className="p-3">
                   {row.can_view_all_learners ? (
                     "מאושר"
@@ -390,6 +462,7 @@ export function AdminAccountsPanel() {
                       setExtraEmails((m) => ({ ...m, [row.id]: value }))
                     }
                     act={act}
+                    onResend={(sendEmail) => void resend(row, sendEmail)}
                   />
                 </td>
               </tr>
@@ -493,11 +566,13 @@ function AccountActions({
   extraEmail,
   onExtraEmail,
   act,
+  onResend,
 }: {
   row: AccountRow;
   extraEmail: string;
   onExtraEmail: (value: string) => void;
   act: (id: string, action: string, extra?: Record<string, unknown>) => Promise<void>;
+  onResend: (sendEmail: boolean) => void;
 }) {
   const isPendingInstructor = row.role === "instructor" && row.status === "pending";
   return (
@@ -523,6 +598,28 @@ function AccountActions({
             }
           >
             אשר הרשמה
+          </button>
+        </>
+      )}
+      {row.role !== "student" && row.status === "active" && (
+        <>
+          <button
+            type="button"
+            className="text-xs font-semibold text-right"
+            style={{ color: row.lastSignInAt ? "var(--brand-accent)" : "#b45309" }}
+            onClick={() => onResend(true)}
+            title="שולח שוב את הקישור האישי הקבוע של האדם במייל"
+          >
+            {row.lastSignInAt ? "שלח שוב קישור כניסה" : "שלח שוב את ההזמנה במייל"}
+          </button>
+          <button
+            type="button"
+            className="text-xs text-right"
+            style={{ color: "var(--brand-accent)" }}
+            onClick={() => onResend(false)}
+            title="מעתיק את הקישור האישי הקבוע, לשליחה בוואטסאפ"
+          >
+            העתק קישור אישי (לוואטסאפ)
           </button>
         </>
       )}
