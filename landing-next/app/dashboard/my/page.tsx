@@ -12,6 +12,7 @@ import { assertPageAccess } from "@/lib/auth/guards";
 import { getProfile } from "@/lib/auth/profiles";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
+import { StaffCourseCard, type StaffCourseItem } from "@/components/dashboard/StaffCourseCard";
 import { MyCoursesActions } from "./MyCoursesActions";
 
 export const dynamic = "force-dynamic";
@@ -94,13 +95,7 @@ export default async function MyDashboardPage() {
     .eq("course->>audienceCategory", "guides")
     .order("created_at", { ascending: false })
     .limit(200);
-  const staffItems = (staffData ?? []) as {
-    id: string;
-    course: { title?: string; description?: string };
-    assets: { bannerThumbUrl?: string };
-    start_date: string | null;
-    end_date: string | null;
-  }[];
+  const staffItems = (staffData ?? []) as StaffCourseItem[];
 
   const items = rows.map((row) => ({
     ...(row as Omit<MyCourseRow, "likes_count">),
@@ -294,56 +289,11 @@ export default async function MyDashboardPage() {
           <p className="text-sm mb-4" style={{ color: "var(--brand-text-muted)" }}>
             פנימי: לא מופיע בגלריה ומוצג רק למדריכים מחוברים.
           </p>
-          <ResponsiveRecords
-            cards={staffItems.map((item) => (
-              <ManagementRecordCard
-                key={item.id}
-                title={
-                  <Link
-                    href={`/l/${item.id}`}
-                    className="hover:underline"
-                    style={{ color: "var(--brand-text)" }}
-                  >
-                    {item.course?.title || "ללא כותרת"}
-                  </Link>
-                }
-                subtitle={item.course?.description}
-              >
-                <RecordMeta
-                  items={[
-                    { label: "תאריך פתיחה", value: item.start_date || "—" },
-                    { label: "תאריך סיום", value: item.end_date || "—" },
-                  ]}
-                />
-              </ManagementRecordCard>
+          <div className="grid gap-3 md:grid-cols-2">
+            {staffItems.map((item) => (
+              <StaffCourseCard key={item.id} item={item} />
             ))}
-            table={
-              <div className="overflow-x-auto rounded-2xl border" style={{ borderColor: "var(--brand-border)" }}>
-                <table className="w-full text-sm" style={{ background: "var(--brand-surface)" }}>
-                  <thead style={{ background: "var(--brand-accent-soft)" }}>
-                    <tr>
-                      <Th>הכשרה / קורס</Th>
-                      <Th>תאריך פתיחה</Th>
-                      <Th>תאריך סיום</Th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {staffItems.map((item) => (
-                      <tr key={item.id} className="border-t" style={{ borderColor: "var(--brand-border)" }}>
-                        <td className="p-3">
-                          <Link href={`/l/${item.id}`} className="hover:underline" style={{ color: "var(--brand-text)" }}>
-                            {item.course?.title || "ללא כותרת"}
-                          </Link>
-                        </td>
-                        <td className="p-3">{item.start_date || "—"}</td>
-                        <td className="p-3">{item.end_date || "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            }
-          />
+          </div>
         </section>
       )}
     </DashboardShell>
