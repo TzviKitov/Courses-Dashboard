@@ -21,6 +21,8 @@ export async function inviteInstructor(opts: {
   origin: string;
   actorId: string;
   req?: Request;
+  /** false: create the account and the link but do not send the email (default true). */
+  sendEmail?: boolean;
 }): Promise<InviteResult> {
   const role = opts.role ?? "instructor";
   const admin = getSupabaseAdmin();
@@ -81,6 +83,10 @@ export async function inviteInstructor(opts: {
 
   const actionLink =
     buildSafeRecoveryLink(opts.origin, linkData) || `${opts.origin}/auth/login`;
+
+  if (opts.sendEmail === false) {
+    return { ok: true, userId: data.user.id, inviteLink: actionLink };
+  }
 
   const inviter = await getProfile(opts.actorId);
   const sent = await sendInstructorInviteEmail({

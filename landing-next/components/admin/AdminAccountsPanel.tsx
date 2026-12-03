@@ -13,6 +13,7 @@ import {
   ResponsiveRecords,
 } from "@/components/dashboard/ResponsiveRecords";
 import { useToast } from "@/components/ui/Toast";
+import { BulkAddGuides } from "./BulkAddGuides";
 
 interface AccountRow extends ProfileRow {
   email: string | null;
@@ -37,8 +38,9 @@ export function AdminAccountsPanel() {
   const [allowEmail, setAllowEmail] = useState("");
   const [extraEmails, setExtraEmails] = useState<Record<string, string>>({});
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    // A silent refresh keeps the panel (and the bulk results on it) on screen.
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const [accRes, alRes] = await Promise.all([
@@ -52,7 +54,7 @@ export function AdminAccountsPanel() {
       setItems(acc.items ?? []);
       setAllowlist(al.items ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "שגיאה");
+      if (!silent) setError(e instanceof Error ? e.message : "שגיאה");
     } finally {
       setLoading(false);
     }
@@ -225,6 +227,8 @@ export function AdminAccountsPanel() {
           </div>
         )}
       </section>
+
+      <BulkAddGuides onDone={() => void load(true)} />
 
       <section className="rounded-2xl border p-4" style={{ borderColor: "var(--brand-border)" }}>
         <h2 className="font-bold mb-3" style={{ color: "var(--brand-text)" }}>
