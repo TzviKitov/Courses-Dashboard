@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { readVerifierCookie, sealVerifier, verifierCookieName } from "@/lib/auth/pkce-state";
 import { sanitizeRedirectPath } from "@/lib/auth/guards";
 import { getAuthOrigin, getSupabaseServer } from "@/lib/supabase/ssr";
 
@@ -18,6 +20,16 @@ export async function GET(req: Request) {
   );
   const landingId = url.searchParams.get("landingId") || "";
   const origin = getAuthOrigin(req);
+
+  // The sign-in cookie (PKCE) is set on the host that starts the flow, and Google brings the
+  // person back to the site's main address. Start on that same address, or the cookie is lost
+  // on the way back ("PKCE code verifier not found").
+  const here = url.origin;
+  if (origin !== here && !here.includes("localhost") && !here.includes("127.0.0.1")) {
+    const res = NextResponse.redirect(`${origin}${url.pathname}${url.search}`);
+    res.headers.set("Cache-Control", "private, no-store");
+    return res;
+  }
 
   if (provider !== "google" && provider !== "azure") {
     return NextResponse.json(
@@ -48,5 +60,28 @@ export async function GET(req: Request) {
     );
   }
 
-  return NextResponse.redirect(data.url);
+  // Also send the code verifier along with the person, sealed, in case the cookie does not come back.
+  let target = data.url;
+  try {
+    const verifier = readVerifierCookie(
+      (await cookies()).get(verifierCookieName(process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""))?.value
+    );
+    if (verifier) {
+      const authorize = new URL(data.url);
+      const back = authorize.searchParams.get("redirect_to");
+      if (back) {
+        const backUrl = new URL(back);
+        backUrl.searchParams.set("fs", sealVerifier(verifier));
+        authorize.searchParams.set("redirect_to", backUrl.toString());
+        target = authorize.toString();
+      }
+    }
+  } catch (err) {
+    console.error("OAuth: could not seal the code verifier (cookie only):", err);
+  }
+
+  const res = NextResponse.redirect(target);
+  // carries the sign-in cookie: never cache it
+  res.headers.set("Cache-Control", "private, no-store");
+  return res;
 }

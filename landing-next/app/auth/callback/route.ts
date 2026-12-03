@@ -31,14 +31,20 @@ export async function GET(req: Request) {
   let response = NextResponse.redirect(`${origin}${redirect}`);
   response.headers.set("Cache-Control", "private, no-store");
 
-  const supabase = await createSupabaseRouteHandlerClient(response);
+  const supabase = await createSupabaseRouteHandlerClient(response, url.searchParams.get("fs"));
   const { data: sessionData, error } =
     await supabase.auth.exchangeCodeForSession(code);
 
   if (error || !sessionData.user) {
     console.error("OAuth exchange failed:", error);
+    // The callback ran twice (a reload, or the browser opened it again): the first run already
+    // signed the person in, so carry on instead of showing an error.
+    const { data: current } = await supabase.auth.getUser();
+    if (current.user) {
+      return response;
+    }
     response = NextResponse.redirect(
-      `${origin}/auth/login?error=${encodeURIComponent(error?.message || "OAuth failed")}`
+      `${origin}/auth/login?error=${encodeURIComponent("הכניסה עם Google או Microsoft לא הושלמה. נסו שוב, ואם זה חוזר, היכנסו עם מייל וסיסמה.")}&why=${encodeURIComponent(error?.name || error?.message?.slice(0, 40) || "unknown")}`
     );
     response.headers.set("Cache-Control", "private, no-store");
     return response;
