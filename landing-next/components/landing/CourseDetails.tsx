@@ -11,20 +11,13 @@ import {
   SECTOR_OPTIONS,
   TARGET_AUDIENCE_LABELS,
 } from "@/types/course";
+import { scheduleDatesLabel } from "@/lib/landings/date-range";
 import { labelFor, localizeAudienceText, tr, type Lang } from "@/lib/i18n";
 
 interface CourseDetailsProps {
   course: LandingPageData["course"];
   partnerLogos?: LandingPageData["assets"]["partnerLogos"];
   lang?: Lang;
-}
-
-function scheduleDatesLabel(course: LandingPageData["course"]): string | undefined {
-  if (course.schedule.dates) return course.schedule.dates;
-  const start = course.schedule.startDate || "";
-  const end = course.schedule.endDate || "";
-  if (start && end) return `${start} - ${end}`;
-  return start || end || undefined;
 }
 
 export function CourseDetails({ course, partnerLogos, lang = "he" }: CourseDetailsProps) {
@@ -45,7 +38,7 @@ export function CourseDetails({ course, partnerLogos, lang = "he" }: CourseDetai
     courseTypeOption && labelFor(lang, "courseType", courseTypeOption.value, courseTypeOption.label);
 
   const details = [
-    { icon: "calendar_month", label: tr(lang, "detail.dates"), value: scheduleDatesLabel(course) },
+    { icon: "calendar_month", label: tr(lang, "detail.dates"), value: scheduleDatesLabel(course, lang) },
     { icon: "schedule", label: tr(lang, "detail.hours"), value: course.schedule.time },
     { icon: "event_repeat", label: tr(lang, "detail.days"), value: course.schedule.days },
     { icon: "location_on", label: tr(lang, "detail.location"), value: course.location },
