@@ -1,7 +1,11 @@
 import { DICTIONARY } from "./dictionary";
 
 function cell(text: string): string {
-  return text.trim().replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+  return text
+    .trim()
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/\r?\n/g, " ");
 }
 
 /** The text of docs/arabic-ui-review.md, built from the dictionary (run `npm run i18n:review`). */

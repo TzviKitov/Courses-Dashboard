@@ -93,7 +93,7 @@ describe("confirmation email to a registrant", () => {
     assert.ok(mail.subject.includes("סדנת צילום & עריכה"));
     assert.ok(mail.html.includes("סדנת צילום &amp; עריכה"));
     assert.ok(!mail.html.includes("<b>"));
-    assert.ok(mail.html.includes("https://example.org/l/abc123"));
+    assert.match(mail.html, /href="https:\/\/example\.org\/l\/abc123"/);
     assert.ok(mail.text.includes("ירושלים"));
   });
 });
