@@ -37,8 +37,8 @@ const STATUS_LABEL: Record<ResultStatus, string> = {
   created: "נוצר, ההזמנה נשלחה",
   created_link_only: "נוצר, קישור בלבד",
   created_email_failed: "נוצר, המייל נכשל",
-  reinvited: "קישור חדש נשלח",
-  reinvited_link_only: "קישור חדש נוצר",
+  reinvited: "הקישור האישי נשלח שוב",
+  reinvited_link_only: "הקישור האישי מוכן",
   exists: "כבר קיים",
   invalid: "לא תקין",
   error: "שגיאה",
@@ -339,9 +339,9 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
                 <label className="flex items-start gap-2 text-sm rounded-lg bg-amber-50 border border-amber-200 p-2">
                   <input type="checkbox" className="mt-1" checked={reinviteExisting} onChange={(e) => setReinviteExisting(e.target.checked)} />
                   <span>
-                    {stuck.length} מהרשימה כבר קיימים ועוד לא נכנסו. לשלוח לכל אחד מהם קישור חדש אחד?
+                    {stuck.length} מהרשימה כבר קיימים ועוד לא נכנסו. לשלוח שוב לכל אחד מהם את הקישור האישי?
                     <span className="block text-xs" style={muted}>
-                      הקישורים הישנים שלהם יפסיקו לעבוד, ורק החדש יהיה תקף. בלי סימון, הם ידולגו.
+                      הקישור זהה לזה שכבר קיבלו, והישנים ימשיכו לעבוד. בלי סימון, הם ידולגו.
                     </span>
                   </span>
                 </label>

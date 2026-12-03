@@ -53,7 +53,7 @@ async function existingAccounts(): Promise<Map<string, ExistingAccount>> {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
     if (error) throw error;
     for (const u of data.users) {
-      if (u.email) accounts.set(u.email.toLowerCase(), { neverSignedIn: !u.last_sign_in_at });
+      if (u.email) accounts.set(u.email.toLowerCase(), { neverSignedIn: !u.last_sign_in_at, userId: u.id });
     }
     if (data.users.length < 200) break;
   }
@@ -159,8 +159,9 @@ export async function POST(req: Request) {
       results.push({ ...base, status: "invalid", message: PROBLEM_LABEL_HE[row.problem] });
       continue;
     }
-    if (row.exists && row.neverSignedIn && body.reinviteExisting === true) {
+    if (row.exists && row.neverSignedIn && row.userId && body.reinviteExisting === true) {
       const r = await resendInvite({
+        userId: row.userId,
         email: row.email,
         displayName: row.name,
         origin,
@@ -172,9 +173,9 @@ export async function POST(req: Request) {
       } else if (r.warning) {
         results.push({ ...base, status: "created_email_failed", message: r.warning, inviteLink: r.inviteLink });
       } else if (sendEmail) {
-        results.push({ ...base, status: "reinvited", message: "קישור חדש נשלח (הקודמים כבר לא תקפים)" });
+        results.push({ ...base, status: "reinvited", message: "הקישור האישי נשלח שוב" });
       } else {
-        results.push({ ...base, status: "reinvited_link_only", message: "קישור חדש נוצר (הקודמים כבר לא תקפים)", inviteLink: r.inviteLink });
+        results.push({ ...base, status: "reinvited_link_only", message: "הקישור האישי מוכן לשליחה", inviteLink: r.inviteLink });
       }
       if (sendEmail) await new Promise((res) => setTimeout(res, 600));
       continue;

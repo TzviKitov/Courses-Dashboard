@@ -1,6 +1,6 @@
 import { validatePassword } from "@/lib/auth/password";
 import { ensureProfile, getProfile, syncAuthAppMetadata } from "@/lib/auth/profiles";
-import { buildSafeRecoveryLink } from "@/lib/auth/safe-link";
+import { buildWelcomeLink } from "@/lib/auth/welcome-token";
 import { sendInstructorInviteEmail } from "@/lib/email/auth-emails";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { logAuditEvent } from "@/lib/security/audit";
@@ -66,23 +66,8 @@ export async function inviteInstructor(opts: {
     req: opts.req,
   });
 
-  const { data: linkData, error: linkErr } =
-    await admin.auth.admin.generateLink({
-      type: "recovery",
-      email: opts.email,
-      options: { redirectTo: `${opts.origin}/auth/set-password` },
-    });
-  if (linkErr || !linkData) {
-    console.error("generateLink failed:", linkErr);
-    return {
-      ok: true,
-      userId: data.user.id,
-      warning: "User created but invite email link failed",
-    };
-  }
-
-  const actionLink =
-    buildSafeRecoveryLink(opts.origin, linkData) || `${opts.origin}/auth/login`;
+  // A permanent personal link: it never expires and opening it twice is harmless.
+  const actionLink = buildWelcomeLink(opts.origin, data.user.id);
 
   if (opts.sendEmail === false) {
     return { ok: true, userId: data.user.id, inviteLink: actionLink };
@@ -108,21 +93,9 @@ export async function inviteInstructor(opts: {
   return { ok: true, userId: data.user.id, inviteLink: actionLink };
 }
 
-/** A fresh sign-in / set-password link for an existing account. Older links stop working. */
-export async function issueInviteLink(opts: {
-  email: string;
-  origin: string;
-}): Promise<{ ok: true; link: string } | { ok: false; error: string }> {
-  const { data, error } = await getSupabaseAdmin().auth.admin.generateLink({
-    type: "recovery",
-    email: opts.email,
-    options: { redirectTo: `${opts.origin}/auth/set-password` },
-  });
-  if (error || !data) {
-    console.error("generateLink failed:", error);
-    return { ok: false, error: "יצירת הקישור נכשלה" };
-  }
-  return { ok: true, link: buildSafeRecoveryLink(opts.origin, data) || `${opts.origin}/auth/login` };
+/** The person's permanent welcome link (the same every time; it never expires). */
+export function issueInviteLink(opts: { userId: string; origin: string }): { ok: true; link: string } {
+  return { ok: true, link: buildWelcomeLink(opts.origin, opts.userId) };
 }
 
 export type ResendResult =
@@ -130,19 +103,19 @@ export type ResendResult =
   | { ok: false; error: string };
 
 /**
- * For a guide whose invitation did not work (expired, used up, or replaced by a newer one):
- * make one fresh link, optionally email it. The link is always returned so the admin can also
+ * Send a guide their permanent welcome link again (it is always the same link, so earlier
+ * mails keep working too), optionally by email. The link is always returned so the admin can also
  * send it by hand (for example in WhatsApp).
  */
 export async function resendInvite(opts: {
+  userId: string;
   email: string;
   displayName: string;
   origin: string;
   actorId: string;
   sendEmail: boolean;
 }): Promise<ResendResult> {
-  const issued = await issueInviteLink({ email: opts.email, origin: opts.origin });
-  if (!issued.ok) return issued;
+  const issued = issueInviteLink({ userId: opts.userId, origin: opts.origin });
   if (!opts.sendEmail) return { ok: true, inviteLink: issued.link };
 
   const inviter = await getProfile(opts.actorId);

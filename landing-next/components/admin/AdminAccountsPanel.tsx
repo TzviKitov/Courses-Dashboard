@@ -121,7 +121,7 @@ export function AdminAccountsPanel() {
     toast(
       body.warning ||
         (sendEmail
-          ? "קישור חדש נשלח. הקישורים הקודמים כבר לא תקפים."
+          ? "הקישור האישי נשלח שוב. אפשר לשלוח כמה פעמים, הוא תמיד עובד."
           : "הקישור החדש מוצג למעלה, אפשר להעתיק ולשלוח בוואטסאפ."),
       body.warning ? "error" : "success"
     );
@@ -232,7 +232,7 @@ export function AdminAccountsPanel() {
           <div className="mt-3 space-y-2">
             {inviteLinkFor && (
               <p className="text-sm font-semibold" style={{ color: "var(--brand-text)" }}>
-                קישור חדש עבור {inviteLinkFor}. הקישורים הקודמים של אותו אדם כבר לא תקפים.
+                קישור אישי עבור {inviteLinkFor}. הוא קבוע ולא פג תוקף, אפשר לשלוח אותו שוב ושוב.
               </p>
             )}
             <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
@@ -314,7 +314,7 @@ export function AdminAccountsPanel() {
         <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
           {signInCounts.never === 0
             ? `כל ${signInCounts.total} המדריכים נכנסו לפחות פעם אחת.`
-            : `${signInCounts.never} מתוך ${signInCounts.total} עוד לא נכנסו. כל קישור הזמנה עובד פעם אחת, ורק הקישור האחרון שנשלח לאותו אדם תקף: מי שפתח קישור ישן, או קיבל כמה הזמנות, נתקע. לכל אחד מהם אפשר לשלוח קישור חדש אחד.`}
+            : `${signInCounts.never} מתוך ${signInCounts.total} עוד לא נכנסו. הקישור האישי שכל מדריך מקבל קבוע ולא פג תוקף, אז אפשר פשוט לשלוח אותו שוב למי שעוד לא נכנס.`}
         </p>
         <div className="flex items-center gap-3">
           <Switch label="הצגה של מי שעוד לא נכנס בלבד" checked={onlyNever} onChange={setOnlyNever} />
@@ -608,18 +608,18 @@ function AccountActions({
             className="text-xs font-semibold text-right"
             style={{ color: row.lastSignInAt ? "var(--brand-accent)" : "#b45309" }}
             onClick={() => onResend(true)}
-            title="שולח מייל עם קישור חדש. הקישורים הקודמים של האדם כבר לא יעבדו."
+            title="שולח שוב את הקישור האישי הקבוע של האדם במייל"
           >
-            {row.lastSignInAt ? "שלח קישור כניסה חדש" : "שלח קישור חדש במייל"}
+            {row.lastSignInAt ? "שלח שוב קישור כניסה" : "שלח שוב את ההזמנה במייל"}
           </button>
           <button
             type="button"
             className="text-xs text-right"
             style={{ color: "var(--brand-accent)" }}
             onClick={() => onResend(false)}
-            title="יוצר קישור חדש להעתקה, לשליחה בוואטסאפ"
+            title="מעתיק את הקישור האישי הקבוע, לשליחה בוואטסאפ"
           >
-            העתק קישור חדש (לוואטסאפ)
+            העתק קישור אישי (לוואטסאפ)
           </button>
         </>
       )}

@@ -104,6 +104,7 @@ export async function POST(
       return Response.json({ success: false, error: "לחשבון אין כתובת מייל" }, { status: 400 });
     }
     const result = await resendInvite({
+      userId: id,
       email,
       displayName: profile.display_name || email.split("@")[0],
       origin,
