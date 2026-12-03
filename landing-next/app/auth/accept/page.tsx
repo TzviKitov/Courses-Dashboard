@@ -47,7 +47,7 @@ function AcceptInner() {
               {error}
             </p>
             <a href="/auth/forgot-password" className="av-btn av-btn-secondary w-full inline-flex justify-center">
-              קבלת קישור חדש במייל
+              שכחתי סיסמה, שלחו לי מייל חדש
             </a>
             <p className="text-xs" style={{ color: "var(--brand-text-muted, #5F6B71)" }}>
               הזינו את המייל שאליו קיבלתם את ההזמנה. אם קיבלתם כמה הזמנות, רק הקישור האחרון עובד, ואחרי בקשה חדשה רק המייל החדש ביותר.
@@ -62,6 +62,14 @@ function AcceptInner() {
         >
           {loading ? "רגע..." : "המשך להגדרת סיסמה"}
         </button>
+        <div className="grid gap-2 pt-1">
+          <a href="/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
+            או כניסה עם Google
+          </a>
+          <a href="/auth/oauth?provider=azure&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
+            או כניסה עם Microsoft
+          </a>
+        </div>
       </div>
     </main>
   );

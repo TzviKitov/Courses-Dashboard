@@ -52,7 +52,7 @@ export function WelcomeActions({ token, mode }: { token: string; mode: Mode }) {
     } catch {
       // never a dead end: offer the mail instead
       setBusy(false);
-      setMessage("משהו לא עבד. אפשר לקבל קישור חדש למייל בלחיצה אחת.");
+      setMessage("משהו לא עבד. אפשר לקבל מייל חדש לקביעת סיסמה בלחיצה אחת.");
       setState("returning");
     }
   };
@@ -67,6 +67,9 @@ export function WelcomeActions({ token, mode }: { token: string; mode: Mode }) {
           <a href="/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
             או כניסה עם Google, בלי סיסמה
           </a>
+          <a href="/auth/oauth?provider=azure&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
+            או כניסה עם Microsoft
+          </a>
         </>
       )}
 
@@ -79,18 +82,21 @@ export function WelcomeActions({ token, mode }: { token: string; mode: Mode }) {
           <a href="/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
             כניסה עם Google
           </a>
+          <a href="/auth/oauth?provider=azure&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
+            כניסה עם Microsoft
+          </a>
           <div className="pt-2 border-t" style={{ borderColor: "var(--brand-border, #e2e8f0)" }}>
             {sent ? (
               <p className="text-sm" role="status">
-                שלחנו קישור חדש למייל שלכם. בדקו גם בספאם.
+                שלחנו לכם מייל. בו תוכלו לקבוע סיסמה חדשה, או להיכנס עם Google או Microsoft. בדקו גם בספאם.
               </p>
             ) : (
               <>
                 <p className="text-xs mb-2" style={{ color: "var(--brand-text-muted, #5F6B71)" }}>
-                  שכחתם סיסמה, או לא סיימתם להגדיר אותה?
+                  שכחתם סיסמה, או לא סיימתם להגדיר אותה? נשלח לכם מייל לקביעת סיסמה חדשה.
                 </p>
                 <button type="button" disabled={busy} onClick={() => void resend()} className="av-btn av-btn-secondary w-full">
-                  {busy ? "רגע..." : "שלחו לי קישור חדש למייל"}
+                  {busy ? "רגע..." : "שכחתי סיסמה, שלחו לי מייל"}
                 </button>
               </>
             )}
