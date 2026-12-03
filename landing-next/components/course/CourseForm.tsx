@@ -330,7 +330,8 @@ export function CourseForm() {
     const d = courseData.course_details;
     return [
       { value: d.audience_category },
-      { value: d.schedule.start_date },
+      // A מענה is open all year: it needs no opening date.
+      ...(d.course_type === "year_round" ? [] : [{ value: d.schedule.start_date }]),
       { value: d.course_type },
       { value: d.sector },
       { value: d.gender_separation },
@@ -760,7 +761,10 @@ export function CourseForm() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <label className="flex flex-col gap-2">
                   <span className="text-sm font-semibold text-gray-900">
-                    תאריך פתיחה <span className="text-red-500">*</span>
+                    תאריך פתיחה{" "}
+                    {courseData.course_details.course_type !== "year_round" && (
+                      <span className="text-red-500">*</span>
+                    )}
                   </span>
                   <input
                     type="date"
@@ -770,8 +774,13 @@ export function CourseForm() {
                       courseData.course_details.schedule.start_date,
                       "h-12 px-4"
                     )}
-                    required
+                    required={courseData.course_details.course_type !== "year_round"}
                   />
+                  {courseData.course_details.course_type === "year_round" && (
+                    <span className="text-xs text-gray-400">
+                      מענה פתוח כל השנה: אפשר להשאיר ריק ולמלא רק ימים, שעות, איש קשר וכתובת
+                    </span>
+                  )}
                 </label>
 
                 <label className="flex flex-col gap-2">
