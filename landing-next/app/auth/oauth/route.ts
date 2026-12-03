@@ -19,6 +19,16 @@ export async function GET(req: Request) {
   const landingId = url.searchParams.get("landingId") || "";
   const origin = getAuthOrigin(req);
 
+  // The sign-in cookie (PKCE) is set on the host that starts the flow, and Google brings the
+  // person back to the site's main address. Start on that same address, or the cookie is lost
+  // on the way back ("PKCE code verifier not found").
+  const here = url.origin;
+  if (origin !== here && !here.includes("localhost") && !here.includes("127.0.0.1")) {
+    const res = NextResponse.redirect(`${origin}${url.pathname}${url.search}`);
+    res.headers.set("Cache-Control", "private, no-store");
+    return res;
+  }
+
   if (provider !== "google" && provider !== "azure") {
     return NextResponse.json(
       { success: false, error: "Unsupported provider" },
@@ -48,5 +58,8 @@ export async function GET(req: Request) {
     );
   }
 
-  return NextResponse.redirect(data.url);
+  const res = NextResponse.redirect(data.url);
+  // carries the sign-in cookie: never cache it
+  res.headers.set("Cache-Control", "private, no-store");
+  return res;
 }

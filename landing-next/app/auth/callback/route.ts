@@ -37,8 +37,14 @@ export async function GET(req: Request) {
 
   if (error || !sessionData.user) {
     console.error("OAuth exchange failed:", error);
+    // The callback ran twice (a reload, or the browser opened it again): the first run already
+    // signed the person in, so carry on instead of showing an error.
+    const { data: current } = await supabase.auth.getUser();
+    if (current.user) {
+      return response;
+    }
     response = NextResponse.redirect(
-      `${origin}/auth/login?error=${encodeURIComponent(error?.message || "OAuth failed")}`
+      `${origin}/auth/login?error=${encodeURIComponent("הכניסה עם Google או Microsoft לא הושלמה. נסו שוב, ואם זה חוזר, היכנסו עם מייל וסיסמה.")}`
     );
     response.headers.set("Cache-Control", "private, no-store");
     return response;
