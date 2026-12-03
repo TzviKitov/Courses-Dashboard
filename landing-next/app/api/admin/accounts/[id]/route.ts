@@ -4,6 +4,8 @@ import { sendInstructorApprovedEmail } from "@/lib/email/auth-emails";
 import { getProfile, updateProfile } from "@/lib/auth/profiles";
 import { getAuthOrigin } from "@/lib/supabase/ssr";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { resendInvite } from "@/lib/admin/invite-instructor";
+import { assertRateLimit, RateLimitError, rateLimitResponse } from "@/lib/security/rate-limit";
 
 type Action =
   | "approve"
@@ -14,6 +16,7 @@ type Action =
   | "grant_learners_access"
   | "deny_learners_access"
   | "patch_caps"
+  | "resend_invite"
   | "delete";
 
 export async function POST(
@@ -27,6 +30,7 @@ export async function POST(
   let body: {
     action?: Action;
     extraEmail?: string;
+    sendEmail?: boolean;
     can_export_registrants?: boolean;
     can_view_sensitive_notes?: boolean;
     can_export_sensitive_notes?: boolean;
@@ -82,6 +86,39 @@ export async function POST(
       }
     }
     return Response.json({ success: true });
+  }
+
+  if (action === "resend_invite") {
+    if (profile.role === "student") {
+      return Response.json({ success: false, error: "זה חשבון נער, לא מדריך" }, { status: 400 });
+    }
+    try {
+      await assertRateLimit({ bucket: "admin_resend_invite", key: gate.user.id, max: 60, windowSec: 3600 });
+    } catch (err) {
+      if (err instanceof RateLimitError) return rateLimitResponse(err);
+      throw err;
+    }
+    const { data } = await admin.auth.admin.getUserById(id);
+    const email = data.user?.email;
+    if (!email) {
+      return Response.json({ success: false, error: "לחשבון אין כתובת מייל" }, { status: 400 });
+    }
+    const result = await resendInvite({
+      email,
+      displayName: profile.display_name || email.split("@")[0],
+      origin,
+      actorId: gate.user.id,
+      sendEmail: body.sendEmail === true,
+    });
+    if (!result.ok) {
+      return Response.json({ success: false, error: result.error }, { status: 400 });
+    }
+    audit("resend_invite", { sentEmail: body.sendEmail === true });
+    return Response.json({
+      success: true,
+      inviteLink: result.inviteLink,
+      ...(result.warning ? { warning: result.warning } : {}),
+    });
   }
 
   if (action === "disable") {

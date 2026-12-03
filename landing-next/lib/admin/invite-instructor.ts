@@ -107,3 +107,59 @@ export async function inviteInstructor(opts: {
   }
   return { ok: true, userId: data.user.id, inviteLink: actionLink };
 }
+
+/** A fresh sign-in / set-password link for an existing account. Older links stop working. */
+export async function issueInviteLink(opts: {
+  email: string;
+  origin: string;
+}): Promise<{ ok: true; link: string } | { ok: false; error: string }> {
+  const { data, error } = await getSupabaseAdmin().auth.admin.generateLink({
+    type: "recovery",
+    email: opts.email,
+    options: { redirectTo: `${opts.origin}/auth/set-password` },
+  });
+  if (error || !data) {
+    console.error("generateLink failed:", error);
+    return { ok: false, error: "יצירת הקישור נכשלה" };
+  }
+  return { ok: true, link: buildSafeRecoveryLink(opts.origin, data) || `${opts.origin}/auth/login` };
+}
+
+export type ResendResult =
+  | { ok: true; inviteLink: string; warning?: string }
+  | { ok: false; error: string };
+
+/**
+ * For a guide whose invitation did not work (expired, used up, or replaced by a newer one):
+ * make one fresh link, optionally email it. The link is always returned so the admin can also
+ * send it by hand (for example in WhatsApp).
+ */
+export async function resendInvite(opts: {
+  email: string;
+  displayName: string;
+  origin: string;
+  actorId: string;
+  sendEmail: boolean;
+}): Promise<ResendResult> {
+  const issued = await issueInviteLink({ email: opts.email, origin: opts.origin });
+  if (!issued.ok) return issued;
+  if (!opts.sendEmail) return { ok: true, inviteLink: issued.link };
+
+  const inviter = await getProfile(opts.actorId);
+  const sent = await sendInstructorInviteEmail({
+    to: opts.email,
+    displayName: opts.displayName,
+    inviterName: inviter?.display_name ?? null,
+    setPasswordUrl: issued.link,
+  });
+  if (!sent.ok || sent.skipped) {
+    return {
+      ok: true,
+      inviteLink: issued.link,
+      warning: sent.skipped
+        ? "הקישור נוצר אך המייל לא נשלח (חסר RESEND_API_KEY)"
+        : `הקישור נוצר אך שליחת המייל נכשלה: ${sent.error ?? "send failed"}`,
+    };
+  }
+  return { ok: true, inviteLink: issued.link };
+}
