@@ -102,21 +102,42 @@ function isHeader(raw: string): boolean {
   return cells.length > 0 && cells.every((c) => c === "" || HEADER_WORDS.has(c)) && cells.some((c) => c !== "");
 }
 
-/** Turn pasted text into rows with their problems. Rows beyond the cap are dropped. */
+/**
+ * Turn pasted text into rows with their problems. Rows beyond the cap are dropped.
+ * A name on one line followed by an email alone on the next line (how a list looks when
+ * copied from a chat or a document) is read as one row.
+ */
 export function parseGuideList(text: string): { rows: BulkRow[]; truncated: boolean } {
   const lines = text.split(/\r\n|\n|\r/);
   const rows: BulkRow[] = [];
   const seen = new Set<string>();
   let truncated = false;
+  let first = true;
+  const emailOnly = (s: string) => /^[^\s@]+@[^\s@]+$/.test(s);
   for (let i = 0; i < lines.length; i++) {
-    if (i === 0 && isHeader(lines[i])) continue;
-    const parsed = parseLine(lines[i]);
+    const current = clean(lines[i]);
+    if (!current) continue;
+    if (first) {
+      first = false;
+      if (isHeader(lines[i])) continue;
+    }
+    let source = lines[i];
+    const lineNo = i + 1;
+    if (!current.includes("@")) {
+      let j = i + 1;
+      while (j < lines.length && !clean(lines[j])) j++;
+      if (j < lines.length && emailOnly(clean(lines[j]))) {
+        source = `${current}\t${clean(lines[j])}`;
+        i = j;
+      }
+    }
+    const parsed = parseLine(source);
     if (!parsed) continue;
     if (rows.length >= MAX_BULK_ROWS) {
       truncated = true;
       break;
     }
-    rows.push(withProblem({ line: i + 1, name: parsed.name.replace(/\s+/g, " ").trim(), email: parsed.email }, seen));
+    rows.push(withProblem({ line: lineNo, name: parsed.name.replace(/\s+/g, " ").trim(), email: parsed.email }, seen));
   }
   return { rows, truncated };
 }

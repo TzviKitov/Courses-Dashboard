@@ -61,6 +61,44 @@ describe("bulk guides: parsing a pasted list", () => {
     assert.equal(noName.problem, "missing_name");
   });
 
+  it("reads a name on one line and the email on the next (a list copied from a chat)", () => {
+    const pasted = [
+      "דנה לוי ",
+      "dana_l@example.org",
+      "יוסי כהן",
+      "Yossi770@example.com",
+      "",
+      "מיכל ברק",
+      "",
+      "Michal_b@example.org",
+      "אבי שמש ",
+      "Avi@example.org",
+    ].join("\n");
+    const { rows } = parseGuideList(pasted);
+    assert.deepEqual(
+      rows.map((r) => [r.name, r.email, r.problem]),
+      [
+        ["דנה לוי", "dana_l@example.org", undefined],
+        ["יוסי כהן", "yossi770@example.com", undefined],
+        ["מיכל ברק", "michal_b@example.org", undefined],
+        ["אבי שמש", "avi@example.org", undefined],
+      ]
+    );
+    assert.equal(rows[0].line, 1);
+  });
+
+  it("does not glue a name to the next row's name, and leaves a lone name as an invalid row", () => {
+    const { rows } = parseGuideList("דנה לוי\nיוסי כהן, yossi@example.org\nגיל");
+    assert.deepEqual(
+      rows.map((r) => [r.name, r.problem]),
+      [
+        ["", "invalid_email"],
+        ["יוסי כהן", undefined],
+        ["", "invalid_email"],
+      ]
+    );
+  });
+
   it("keeps a line with no @ visible as an invalid row", () => {
     const { rows } = parseGuideList("דנה לוי");
     assert.equal(rows.length, 1);
