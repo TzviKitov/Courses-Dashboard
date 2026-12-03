@@ -7,6 +7,7 @@ import {
   cleanProgramAreas,
 } from "../types/course";
 import { isRegistrationClosed } from "../lib/landings/availability";
+import { csvEscape } from "../lib/security/csv";
 
 describe("program areas (מאיפה בקידום)", () => {
   it("offers the agreed list", () => {
@@ -51,5 +52,27 @@ describe("registration closes after the end date", () => {
     assert.equal(isRegistrationClosed(undefined, now), false);
     assert.equal(isRegistrationClosed(null, now), false);
     assert.equal(isRegistrationClosed("", now), false);
+  });
+});
+
+describe("registrants CSV is safe to open in a spreadsheet", () => {
+  it("neutralises formulas written by registrants", () => {
+    assert.equal(csvEscape("=HYPERLINK(\"http://x\")"), `"'=HYPERLINK(""http://x"")"`);
+    assert.equal(csvEscape("@SUM(A1)"), `"'@SUM(A1)"`);
+    assert.equal(csvEscape("-2+3"), `"'-2+3"`);
+    assert.equal(csvEscape("+cmd|x"), `"'+cmd|x"`);
+  });
+
+  it("leaves normal text, phone numbers and dates alone", () => {
+    assert.equal(csvEscape("דנה לוי"), "דנה לוי");
+    assert.equal(csvEscape("050-123 4567"), "050-123 4567");
+    assert.equal(csvEscape("+972501234567"), "+972501234567");
+    assert.equal(csvEscape("2026-12-01"), "2026-12-01");
+  });
+
+  it("still quotes commas, quotes and new lines", () => {
+    assert.equal(csvEscape("a,b"), '"a,b"');
+    assert.equal(csvEscape('say "hi"'), '"say ""hi"""');
+    assert.equal(csvEscape("שורה 1\nשורה 2"), '"שורה 1\nשורה 2"');
   });
 });

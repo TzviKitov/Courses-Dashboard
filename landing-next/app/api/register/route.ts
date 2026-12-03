@@ -207,9 +207,11 @@ export async function POST(req: Request) {
   }
 
   // Confirmation email: only when the guide turned it on and the registrant gave an email.
-  if (landingForm.notifyRegistrants === true && email) {
+  // It goes only to the verified email of the signed-in account, never to an address typed in
+  // the form (that would let anyone make the site mail a stranger).
+  if (landingForm.notifyRegistrants === true && user.email) {
     void sendRegistrationConfirmation({
-      to: email,
+      to: user.email,
       fullName: body.fullName.trim(),
       course: (landing?.course ?? {}) as Record<string, unknown>,
       landingId: body.landingId,

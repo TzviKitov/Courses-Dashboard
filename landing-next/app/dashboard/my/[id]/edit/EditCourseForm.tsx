@@ -239,7 +239,7 @@ export function EditCourseForm({
             <span className="block text-sm font-semibold text-gray-900">שליחת הודעת אישור לנרשמים</span>
             <span className="block text-xs text-gray-500">
               {v.notifyRegistrants
-                ? "פעיל: מי שנרשם וציין מייל יקבל מייל אישור עם פרטי הפעילות."
+                ? "פעיל: מי שנרשם עם חשבון שיש לו מייל (Google, Microsoft או מייל) יקבל מייל אישור עם פרטי הפעילות. מי שנרשם ב-SMS בלבד לא יקבל."
                 : "כבוי: לא נשלחת שום הודעה לנרשמים."}
             </span>
           </span>

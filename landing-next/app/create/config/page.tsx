@@ -626,7 +626,7 @@ export default function LandingConfigPage() {
                     </label>
                     <p className="text-xs text-gray-500 mt-1">
                       {notifyRegistrants
-                        ? "פעיל: מי שנרשם וציין מייל יקבל מייל אישור עם פרטי הפעילות."
+                        ? "פעיל: מי שנרשם עם חשבון שיש לו מייל (Google, Microsoft או מייל) יקבל מייל אישור עם פרטי הפעילות. מי שנרשם ב-SMS בלבד לא יקבל."
                         : "כבוי: לא נשלחת שום הודעה לנרשמים. אפשר להפעיל כשרוצים."}
                     </p>
                   </div>

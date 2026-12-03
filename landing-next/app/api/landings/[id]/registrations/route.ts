@@ -1,4 +1,5 @@
 import { getCurrentUser, getSupabaseServer } from "@/lib/supabase/ssr";
+import { csvEscape } from "@/lib/security/csv";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import type { RegistrationRow } from "@/lib/supabase/types";
 import { requireLandingAccess } from "@/lib/followups/access";
@@ -342,9 +343,3 @@ function toCsv(rows: RegistrationRow[], includeNotes: boolean): string {
   return "\uFEFF" + lines.join("\n");
 }
 
-function csvEscape(value: string): string {
-  if (value.includes(",") || value.includes('"') || value.includes("\n")) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
-}
