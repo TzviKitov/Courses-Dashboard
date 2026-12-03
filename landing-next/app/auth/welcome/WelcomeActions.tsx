@@ -67,9 +67,6 @@ export function WelcomeActions({ token, mode }: { token: string; mode: Mode }) {
           <a href="/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
             או כניסה עם Google, בלי סיסמה
           </a>
-          <a href="/auth/oauth?provider=azure&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
-            או כניסה עם Microsoft
-          </a>
         </>
       )}
 
@@ -82,13 +79,10 @@ export function WelcomeActions({ token, mode }: { token: string; mode: Mode }) {
           <a href="/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
             כניסה עם Google
           </a>
-          <a href="/auth/oauth?provider=azure&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
-            כניסה עם Microsoft
-          </a>
           <div className="pt-2 border-t" style={{ borderColor: "var(--brand-border, #e2e8f0)" }}>
             {sent ? (
               <p className="text-sm" role="status">
-                שלחנו לכם מייל. בו תוכלו לקבוע סיסמה חדשה, או להיכנס עם Google או Microsoft. בדקו גם בספאם.
+                שלחנו לכם מייל. בו תוכלו לקבוע סיסמה חדשה, או להיכנס עם Google. בדקו גם בספאם.
               </p>
             ) : (
               <>

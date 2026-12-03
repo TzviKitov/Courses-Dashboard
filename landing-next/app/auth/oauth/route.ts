@@ -4,11 +4,11 @@ import { readVerifierCookie, sealVerifier, verifierCookieName } from "@/lib/auth
 import { sanitizeRedirectPath } from "@/lib/auth/guards";
 import { getAuthOrigin, getSupabaseServer } from "@/lib/supabase/ssr";
 
-type Provider = "google" | "azure";
+type Provider = "google";
 type Intent = "login" | "instructor" | "student" | "link";
 
 /**
- * Starts OAuth (Google or Microsoft/Azure).
+ * Starts OAuth (Google only; Microsoft sign-in was removed).
  * Query: provider, intent, redirect, landingId (optional for student)
  */
 export async function GET(req: Request) {
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
     return res;
   }
 
-  if (provider !== "google" && provider !== "azure") {
+  if (provider !== "google") {
     return NextResponse.json(
       { success: false, error: "Unsupported provider" },
       { status: 400 }
@@ -49,7 +49,6 @@ export async function GET(req: Request) {
     provider,
     options: {
       redirectTo: `${origin}/auth/callback?${callbackParams.toString()}`,
-      scopes: provider === "azure" ? "openid email profile" : undefined,
     },
   });
 

@@ -16,7 +16,7 @@ export function LoginForm({
   const [error, setError] = useState<string | null>(notice || null);
   const [loading, setLoading] = useState(false);
 
-  const startOAuth = (provider: "google" | "azure") => {
+  const startOAuth = (provider: "google") => {
     window.location.href = `/auth/oauth?provider=${provider}&intent=login&redirect=${encodeURIComponent(redirectTo)}`;
   };
 
@@ -143,14 +143,6 @@ export function LoginForm({
           className="av-btn av-btn-ghost w-full"
         >
           המשך עם Google
-        </button>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => startOAuth("azure")}
-          className="av-btn av-btn-ghost w-full"
-        >
-          המשך עם Microsoft
         </button>
       </div>
     </div>
