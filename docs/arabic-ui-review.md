@@ -108,10 +108,10 @@ Values with `{name}` keep the placeholder as is. Some values start or end with a
 | `availability.active_range` | פעילים בטווח זמן | نشطة خلال فترة زمنية |
 | `status.open` | פתוח | مفتوح |
 | `status.year_round` | מענה (פתוח כל השנה) | خدمة دائمة (طوال السنة) |
-| `status.registration_closed` | ההרשמה נסגרה | التسجيل أُغلق |
+| `status.registration_closed` | ההרשמה נסגרה | التسجيل مغلق |
 | `status.ended` | הסתיים | انتهى |
 | `tile.openForRegistration` | פתוח להרשמה | مفتوح للتسجيل |
-| `tile.registrationClosed` | ההרשמה נסגרה | التسجيل أُغلق |
+| `tile.registrationClosed` | ההרשמה נסגרה | التسجيل مغلق |
 | `tile.details` | לפרטים והרשמה | للتفاصيل والتسجيل |
 | `tile.flexibleDate` | תאריך גמיש | تاريخ مرن |
 | `tile.free` | חינם | مجاني |

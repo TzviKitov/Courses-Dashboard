@@ -165,12 +165,12 @@ export const DICTIONARY = {
   // status shown on a single course (lib/landings/availability.ts)
   "status.open": { he: "פתוח", ar: "مفتوح" },
   "status.year_round": { he: "מענה (פתוח כל השנה)", ar: "خدمة دائمة (طوال السنة)" },
-  "status.registration_closed": { he: "ההרשמה נסגרה", ar: "التسجيل أُغلق" },
+  "status.registration_closed": { he: "ההרשמה נסגרה", ar: "التسجيل مغلق" },
   "status.ended": { he: "הסתיים", ar: "انتهى" },
 
   // ---------------------------------------------------------------- course tile
   "tile.openForRegistration": { he: "פתוח להרשמה", ar: "مفتوح للتسجيل" },
-  "tile.registrationClosed": { he: "ההרשמה נסגרה", ar: "التسجيل أُغلق" },
+  "tile.registrationClosed": { he: "ההרשמה נסגרה", ar: "التسجيل مغلق" },
   "tile.details": { he: "לפרטים והרשמה", ar: "للتفاصيل والتسجيل" },
   "tile.flexibleDate": { he: "תאריך גמיש", ar: "تاريخ مرن" },
   "tile.free": { he: "חינם", ar: "مجاني" },

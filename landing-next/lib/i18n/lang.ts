@@ -5,6 +5,31 @@ export const LANG_COOKIE = "av-lang";
 export const DEFAULT_LANG: Lang = "he";
 export const LANG_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
+/** Set by the proxy on a request that came in through /ar, so the very first page is already Arabic. */
+export const LANG_HEADER = "x-av-lang";
+
+/** The Arabic entry address: /ar opens the public site in Arabic (and keeps Arabic, via the cookie). */
+export const AR_PREFIX = "/ar";
+
+/** "/ar" -> "/", "/ar/l/abc" -> "/l/abc"; any other path is returned unchanged. */
+export function stripArPrefix(pathname: string): string {
+  if (pathname === AR_PREFIX) return "/";
+  if (pathname.startsWith(AR_PREFIX + "/")) return pathname.slice(AR_PREFIX.length);
+  return pathname;
+}
+
+export function isArPath(pathname: string): boolean {
+  return pathname === AR_PREFIX || pathname.startsWith(AR_PREFIX + "/");
+}
+
+/** The address of a public page under /ar: "/" and "/dashboard" become "/ar"; "/l/abc" becomes "/ar/l/abc". */
+export function toArPath(pathname: string): string {
+  if (isArPath(pathname)) return pathname;
+  if (pathname === "/" || pathname === "/dashboard") return AR_PREFIX;
+  if (pathname.startsWith("/l/")) return AR_PREFIX + pathname;
+  return pathname;
+}
+
 /** Anything that is not exactly "ar" or "he" (missing, odd, wrong case) means Hebrew. */
 export function parseLang(value: unknown): Lang {
   return value === "ar" ? "ar" : DEFAULT_LANG;
@@ -16,6 +41,7 @@ export function parseLang(value: unknown): Lang {
  * presses the language button.
  */
 export function langFromRequest(request: Request): Lang {
+  if (request.headers.get(LANG_HEADER) === "ar") return "ar";
   const cookie = request.headers.get("cookie") ?? "";
   for (const part of cookie.split(";")) {
     const [name, ...rest] = part.trim().split("=");
