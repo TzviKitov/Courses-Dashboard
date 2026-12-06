@@ -167,6 +167,32 @@ export function CourseForm() {
     setIsMounted(true);
   }, []);
 
+  // The guide's saved personal details (set once under "הפרטים שלי") fill the empty fields by themselves.
+  useEffect(() => {
+    if (!isMounted) return;
+    let live = true;
+    fetch("/api/me/details", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const mine = j?.details as { displayName?: string; jobTitle?: string; phone?: string; contactEmail?: string } | undefined;
+        if (!live || !mine) return;
+        setCourseData((prev) => {
+          const cd = prev.course_details;
+          const next = { ...cd };
+          if (!cd.instructor_name && mine.displayName) next.instructor_name = mine.displayName;
+          if (!cd.role && mine.jobTitle) next.role = mine.jobTitle;
+          if (!cd.contact_phone && mine.phone) next.contact_phone = mine.phone;
+          if (!cd.contact_email && mine.contactEmail) next.contact_email = mine.contactEmail;
+          const changed = (Object.keys(next) as (keyof typeof next)[]).some((k) => next[k] !== cd[k]);
+          return changed ? { ...prev, course_details: next } : prev;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [isMounted]);
+
   // Save to localStorage on change
   const saveToStorage = useCallback((data: CourseData) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));

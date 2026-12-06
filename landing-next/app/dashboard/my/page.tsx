@@ -14,6 +14,7 @@ import { getCurrentUser } from "@/lib/supabase/ssr";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { StaffCourseCard, type StaffCourseItem } from "@/components/dashboard/StaffCourseCard";
 import { MyCoursesActions } from "./MyCoursesActions";
+import { MyDetailsCard } from "@/components/dashboard/MyDetailsCard";
 
 export const dynamic = "force-dynamic";
 
@@ -121,6 +122,8 @@ export default async function MyDashboardPage() {
         </form>
       }
     >
+      <MyDetailsCard />
+
       {profile?.role === "instructor" &&
         profile.status === "active" &&
         !profile.can_view_all_learners && (
