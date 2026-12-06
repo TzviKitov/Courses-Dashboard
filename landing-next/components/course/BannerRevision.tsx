@@ -13,6 +13,9 @@ interface BannerRevisionProps {
   onSubmit: (note: string) => void;
 }
 
+/** Common requests as one-tap chips: each one is understood exactly (see lib/banner/revision). */
+const QUICK_FIXES = ["רק בנים", "רק בנות", "בלי אנשים", "בהיר יותר", "יותר צבעוני", "פחות עמוס"];
+
 /**
  * One correction round for the AI banner: the user describes what to change and the
  * image is generated again with that note on top of the same design. Only once per
@@ -35,13 +38,36 @@ export function BannerRevision({ used, hasBanner, busy, onSubmit }: BannerRevisi
           <p className="text-sm text-gray-500">
             מה לשנות בתמונה? יש סבב תיקון אחד, אז כדאי לכתוב הכול בבת אחת.
           </p>
+          <div className="flex flex-wrap gap-2" aria-label="תיקונים נפוצים">
+            {QUICK_FIXES.map((fix) => {
+              const on = note.includes(fix);
+              return (
+                <button
+                  key={fix}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={on}
+                  onClick={() =>
+                    setNote((cur) =>
+                      cur.includes(fix)
+                        ? cur.replace(fix, "").replace(/^[,\s]+|[,\s]+$/g, "").replace(/,\s*,/g, ",")
+                        : (cur.trim() ? cur.trim() + ", " : "") + fix
+                    )
+                  }
+                  className={`av-chip px-3 py-1.5 text-sm rounded-full border ${on ? "border-gray-900 bg-gray-900 text-white" : "border-gray-200 bg-white text-gray-700"}`}
+                >
+                  {fix}
+                </button>
+              );
+            })}
+          </div>
           <textarea
             rows={3}
             value={note}
             maxLength={MAX_REVISION_NOTE}
             onChange={(e) => setNote(e.target.value)}
             disabled={busy}
-            placeholder="למשל: תמונה בהירה יותר, בלי אנשים ברקע, יותר ירוק"
+            placeholder="או כתבו במילים שלכם, למשל: יותר ירוק, אנשים ברקע בלבד"
             className="w-full p-3 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course outline-none text-sm"
           />
           <div className="flex items-center justify-between gap-3">
