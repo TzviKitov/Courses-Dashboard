@@ -124,6 +124,7 @@ export async function resendInvite(opts: {
     displayName: opts.displayName,
     inviterName: inviter?.display_name ?? null,
     setPasswordUrl: issued.link,
+    reminder: true,
   });
   if (!sent.ok || sent.skipped) {
     return {

@@ -47,29 +47,39 @@ export function buildInstructorInviteEmail(opts: {
   displayName?: string | null;
   inviterName?: string | null;
   joinUrl: string;
+  /** A second mail to someone already invited: says so, and tells people who got in to ignore it. */
+  reminder?: boolean;
 }): { subject: string; html: string; text: string } {
   const name = opts.displayName?.trim() || "";
   const inviter = opts.inviterName?.trim() || "";
   const greeting = name ? `היי ${name},` : "היי,";
   // No gender slashes ("הזמין/ה") and no brackets: they read like a template and
   // render badly in right-to-left clients.
-  const subject = `הזמנה להצטרף לצוות המדריכים ב${SITE_NAME}`;
+  const subject = opts.reminder
+    ? `תזכורת: הזמנה להצטרף לצוות המדריכים ב${SITE_NAME}`
+    : `הזמנה להצטרף לצוות המדריכים ב${SITE_NAME}`;
   const from = inviter ? `מ${inviter}` : "ממנהלי המערכת";
   const intro = `קיבלת הזמנה ${from} להצטרף לצוות המדריכים ב${SITE_NAME}.`;
   const about = `${SITE_NAME} היא מערכת ל${SITE_DESCRIPTION}.`;
   const how = "כדי להצטרף, פותחים את הקישור ובוחרים איך להיכנס:";
   const ignore = "אם לא ציפית להזמנה הזאת, אפשר פשוט להתעלם ממנה.";
+  const already = "אם כבר התחברתם למערכת בהצלחה, אנא אל תתייחסו למייל זה.";
+  const again =
+    "מי שעוד לא הצליח להיכנס: זה קישור אישי שאפשר לפתוח מתי שנוח. בדף שייפתח אפשר להגדיר סיסמה או להיכנס עם Google.";
 
   const html = `
     <div dir="rtl" lang="he" style="font-family: Arial, sans-serif; line-height: 1.7; color: #1a1a1a; text-align: right;">
       <p>${escapeHtml(greeting)}</p>
       <p>${escapeHtml(intro)} ${escapeHtml(about)}</p>
-      <p>${escapeHtml(how)}</p>
+      ${opts.reminder ? `<p><strong>${escapeHtml(already)}</strong></p>` : ""}
+      <p>${escapeHtml(opts.reminder ? again : how)}</p>
       <p dir="ltr" style="text-align: right;"><a href="${escapeHtml(opts.joinUrl)}">${escapeHtml(opts.joinUrl)}</a></p>
       <p style="color:#555;font-size:13px;">${escapeHtml(ignore)}</p>
     </div>
   `;
-  const text = [greeting, `${intro} ${about}`, how, opts.joinUrl, ignore].join("\n\n");
+  const text = opts.reminder
+    ? [greeting, `${intro} ${about}`, already, again, opts.joinUrl, ignore].join("\n\n")
+    : [greeting, `${intro} ${about}`, how, opts.joinUrl, ignore].join("\n\n");
   return { subject, html, text };
 }
 
@@ -78,8 +88,10 @@ export async function sendInstructorInviteEmail(opts: {
   displayName?: string | null;
   inviterName?: string | null;
   setPasswordUrl: string;
+  reminder?: boolean;
 }): Promise<SendEmailResult> {
   const { subject, html, text } = buildInstructorInviteEmail({
+    reminder: opts.reminder,
     displayName: opts.displayName,
     inviterName: opts.inviterName,
     joinUrl: opts.setPasswordUrl,
