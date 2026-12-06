@@ -11,7 +11,7 @@ export function CreateWizardProgress({ step }: { step: 1 | 2 | 3 | 4 }) {
         <div className="flex justify-between items-end gap-3">
           <div>
             <p className="text-lg font-bold" style={{ color: "var(--brand-text)" }}>
-              יצירת קורס חדש
+              יצירת מענה חדש
             </p>
             <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
               שלב {step} מתוך {total}: {current.label}

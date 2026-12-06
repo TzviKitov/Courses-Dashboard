@@ -23,7 +23,7 @@ export default function AdminLogosPage() {
   return (
     <DashboardShell
       title="לוגואים"
-      subtitle="ניהול הספרייה שיוצרי קורסים בוחרים ממנה לוגואים לבאנר ולדף הנחיתה"
+      subtitle="ניהול הספרייה שיוצרי מענים בוחרים ממנה לוגואים לבאנר ולדף הנחיתה"
     >
       <AdminSubNav />
       <AdminLogosPanel />

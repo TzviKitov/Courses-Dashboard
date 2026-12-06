@@ -23,7 +23,7 @@ export default async function EditDesignPage({
 
   if (!isSupabaseDbEnabled()) {
     return (
-      <DashboardShell title="עיצוב הקורס">
+      <DashboardShell title="עיצוב המענה">
         <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
           נדרש USE_SUPABASE_DB=true.
         </p>
@@ -66,7 +66,7 @@ export default async function EditDesignPage({
 
   return (
     <DashboardShell
-      title={`עיצוב הקורס: ${initial.title || "ללא כותרת"}`}
+      title={`עיצוב המענה: ${initial.title || "ללא כותרת"}`}
       actions={
         <Link
           href={`/dashboard/my/${id}`}

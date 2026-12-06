@@ -128,11 +128,11 @@ export function buildCourseOpenEmail(opts: {
   registrantsUrl: string;
   bannerUrl?: string | null;
 }): { subject: string; html: string; text: string } {
-  const subject = `פתיחת קורס: ${opts.courseTitle}`;
+  const subject = `פתיחת מענה: ${opts.courseTitle}`;
   const html = `
     <div dir="rtl" style="font-family: Arial, sans-serif; line-height: 1.5;">
       <h1>${escapeHtml(opts.courseTitle)}</h1>
-      <p>הקורס נפתח. להלן הקישורים:</p>
+      <p>המענה נפתח. להלן הקישורים:</p>
       ${
         opts.bannerUrl
           ? `<p><img src="${escapeHtml(opts.bannerUrl)}" alt="" style="max-width:100%;border-radius:8px;" /></p>`
@@ -158,7 +158,7 @@ export function buildFormEmail(opts: {
   const html = `
     <div dir="rtl" style="font-family: Arial, sans-serif; line-height: 1.5;">
       <h1>${escapeHtml(opts.formLabel)}</h1>
-      <p>קורס: <strong>${escapeHtml(opts.courseTitle)}</strong></p>
+      <p>מענה: <strong>${escapeHtml(opts.courseTitle)}</strong></p>
       <p>${opts.isReminder ? "טרם מולא הטופס. " : ""}לחצו למילוי:</p>
       <p><a href="${escapeHtml(opts.formUrl)}" style="display:inline-block;padding:10px 16px;background:#0d9488;color:#fff;border-radius:6px;text-decoration:none;">מילוי הטופס</a></p>
       <p style="font-size:12px;color:#666;">או העתיקו: ${escapeHtml(opts.formUrl)}</p>

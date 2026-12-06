@@ -79,7 +79,7 @@ export default function LandingConfigPage() {
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) {
-      toast("לא נמצאו נתוני קורס. חזור לשלב 1.", "error");
+      toast("לא נמצאו נתוני מענה. חזור לשלב 1.", "error");
       router.push("/create");
       return;
     }
@@ -400,7 +400,7 @@ export default function LandingConfigPage() {
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-gray-400">סוג קורס</p>
+                    <p className="text-xs text-gray-400">סוג מענה</p>
                     <p className="text-sm font-medium text-gray-900">
                       {courseTypeLabel}
                     </p>
@@ -437,7 +437,7 @@ export default function LandingConfigPage() {
                 {/* Extended Description */}
                 <div>
                   <label className="block text-sm font-semibold text-gray-900 mb-2">
-                    מידע נוסף על הקורס
+                    מידע נוסף על המענה
                   </label>
                   <p className="text-xs text-gray-500 mb-2">
                     שורה שמסתיימת בנקודתיים היא כותרת, ושורות שמתחילות ב־• יופיעו כמשבצות
@@ -450,7 +450,7 @@ export default function LandingConfigPage() {
                     className="w-full p-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all resize-none placeholder:text-gray-400"
                     placeholder={`למשל:
 
-מה נלמד בקורס:
+מה נלמד במענה:
 • יסודות HTML ו-CSS
 • JavaScript מתחילים
 • בניית אתר אמיתי
@@ -475,7 +475,7 @@ export default function LandingConfigPage() {
                     rows={5}
                     className="w-full p-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all resize-none placeholder:text-gray-400"
                     placeholder={`שאלה: האם צריך ניסיון קודם?
-תשובה: לא, הקורס מתאים למתחילים.
+תשובה: לא, המענה מתאים למתחילים.
 
 שאלה: מתי מתחילים?
 תשובה: במחזור הקרוב.`}
@@ -579,7 +579,7 @@ export default function LandingConfigPage() {
                     <span className="text-gray-400 font-normal mr-1">(אופציונלי)</span>
                   </label>
                   <p className="text-xs text-gray-500 mb-2">
-                    מייל של המדריך. תישלח בקשה למנהל, ואחרי האישור המדריך יקבל הזמנה למייל ויוכל לנהל את הקורס.
+                    מייל של המדריך. תישלח בקשה למנהל, ואחרי האישור המדריך יקבל הזמנה למייל ויוכל לנהל את המענה.
                   </p>
                   <input
                     type="email"
@@ -600,10 +600,10 @@ export default function LandingConfigPage() {
                     </p>
                     <p className="text-xs text-gray-500 mt-1">
                       {forcedHidden
-                        ? "קורס למדריכים אף פעם לא מופיע בגלריה."
+                        ? "מענה למדריכים אף פעם לא מופיע בגלריה."
                         : hidden
-                          ? "כבוי: הקורס לא יופיע בגלריה. מי שיש לו את הקישור יכול להיכנס ולהירשם."
-                          : "דלוק: הקורס יופיע בגלריה. אפשר לכבות אם רוצים קורס שמגיעים אליו רק בקישור."}
+                          ? "כבוי: המענה לא יופיע בגלריה. מי שיש לו את הקישור יכול להיכנס ולהירשם."
+                          : "דלוק: המענה יופיע בגלריה. אפשר לכבות אם רוצים מענה שמגיעים אליו רק בקישור."}
                     </p>
                   </div>
                   <Switch

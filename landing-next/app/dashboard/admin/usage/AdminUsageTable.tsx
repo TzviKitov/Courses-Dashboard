@@ -30,7 +30,7 @@ const EVENT_LABELS: Record<string, string> = {
   banner_start: "התחלת באנר",
   banner_success: "באנר הצליח",
   banner_error: "שגיאת באנר",
-  landing_created: "קורס נוצר",
+  landing_created: "מענה נוצר",
 };
 
 export function AdminUsageTable({
@@ -100,7 +100,7 @@ export function AdminUsageTable({
                   label: "זמן",
                   value: new Date(row.createdAt).toLocaleString("he-IL"),
                 },
-                { label: "קורס", value: row.landingId ?? "—" },
+                { label: "מענה", value: row.landingId ?? "—" },
                 {
                   label: "פרטים",
                   value:
@@ -132,7 +132,7 @@ export function AdminUsageTable({
                     משתמש
                   </th>
                   <th className="p-3 text-right text-xs font-semibold" style={{ color: "var(--brand-accent)" }}>
-                    קורס
+                    מענה
                   </th>
                   <th className="p-3 text-right text-xs font-semibold" style={{ color: "var(--brand-accent)" }}>
                     פרטים

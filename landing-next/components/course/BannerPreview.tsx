@@ -78,7 +78,7 @@ export function BannerPreview({
     <div className="space-y-4">
       {/* Banner Preview */}
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
-        <h3 className="text-lg font-bold text-gray-900 mb-4">באנר הקורס</h3>
+        <h3 className="text-lg font-bold text-gray-900 mb-4">באנר המענה</h3>
         <div className="relative aspect-[16/9] rounded-xl overflow-hidden bg-gray-100 flex items-center justify-center">
           {isLoading ? (
             <div className="flex flex-col items-center gap-4 px-6 w-full">
@@ -146,7 +146,7 @@ export function BannerPreview({
           ) : bannerUrl ? (
             <OptimizedImage
               src={bannerUrl}
-              alt="תצוגה מקדימה של באנר הקורס"
+              alt="תצוגה מקדימה של באנר המענה"
               fill
               sizes="(max-width: 768px) 100vw, 640px"
               className="object-cover"
