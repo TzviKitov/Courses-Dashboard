@@ -13,6 +13,7 @@ import {
   isDisabledUser,
 } from "@/lib/auth/session-policy";
 import { getUserRole } from "@/lib/auth/types";
+import { LANG_COOKIE, LANG_COOKIE_MAX_AGE, LANG_HEADER, isArPath, stripArPrefix } from "@/lib/i18n/lang";
 
 function redirectPreservingCookies(
   url: URL,
@@ -37,6 +38,25 @@ function redirectPreservingCookies(
  * `middleware.ts`. See https://nextjs.org/docs/messages/middleware-to-proxy.
  */
 export async function proxy(request: NextRequest) {
+  // /ar and /ar/l/<id>: the public site in Arabic on a short address. Rewritten to the normal page,
+  // with the language passed along, and remembered in the cookie so links inside stay Arabic.
+  if (isArPath(request.nextUrl.pathname)) {
+    const target = request.nextUrl.clone();
+    target.pathname = stripArPrefix(request.nextUrl.pathname);
+    const forwarded = new Headers(request.headers);
+    forwarded.set(LANG_HEADER, "ar");
+    forwarded.set("x-pathname", target.pathname);
+    const rewritten = NextResponse.rewrite(target, { request: { headers: forwarded } });
+    rewritten.headers.set("x-pathname", target.pathname);
+    rewritten.cookies.set(LANG_COOKIE, "ar", {
+      path: "/",
+      maxAge: LANG_COOKIE_MAX_AGE,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+    return rewritten;
+  }
+
   const { pathname, search } = request.nextUrl;
   const returnPath = `${pathname}${search}`;
 

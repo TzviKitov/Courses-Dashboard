@@ -247,3 +247,22 @@ describe("Arabic gallery default", () => {
     assert.equal(keepEmptyQueryExplicit("he", "/dashboard"), "/dashboard");
   });
 });
+
+describe("the /ar address", () => {
+  it("maps public pages to /ar and back", async () => {
+    const { stripArPrefix, toArPath, isArPath, langFromRequest: fromReq } = await import("../lib/i18n/lang");
+    assert.equal(toArPath("/"), "/ar");
+    assert.equal(toArPath("/dashboard"), "/ar");
+    assert.equal(toArPath("/l/abc"), "/ar/l/abc");
+    assert.equal(toArPath("/privacy"), "/privacy");
+    assert.equal(toArPath("/ar/l/abc"), "/ar/l/abc");
+    assert.equal(stripArPrefix("/ar"), "/");
+    assert.equal(stripArPrefix("/ar/l/abc"), "/l/abc");
+    assert.equal(stripArPrefix("/array"), "/array");
+    assert.equal(isArPath("/ar"), true);
+    assert.equal(isArPath("/array"), false);
+    // the header the proxy sets makes the first request Arabic, with no cookie yet
+    assert.equal(fromReq(new Request("https://x.test/", { headers: { "x-av-lang": "ar" } })), "ar");
+    assert.equal(fromReq(new Request("https://x.test/", { headers: { "x-av-lang": "he" } })), "he");
+  });
+});

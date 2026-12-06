@@ -2,9 +2,10 @@
  * Every string of the public interface that depends on the language, in ONE place.
  *
  * - `he` is the text exactly as it was written before the Arabic interface existed.
- * - `ar` is Arabic in a colloquial Palestinian / East Jerusalem register, short and
- *   respectful, with plural or neutral forms. It was written by a non-native speaker and
- *   still needs a native review (see docs/arabic-ui-review.md, generated from this file).
+ * - `ar` is simple, warm standard Arabic (the register East Jerusalem education and youth
+ *   organisations write in), addressed to the reader in the plural. No dialect words in buttons,
+ *   forms, errors or legal text. It was written by a non-native speaker and still needs a native
+ *   review (see docs/arabic-ui-review.md, generated from this file).
  * - `{name}` is a placeholder; it must appear in both languages.
  * - "מענה" (a year-round service) is always «خدمة» (plural «خدمات»).
  *
@@ -52,40 +53,40 @@ export const DICTIONARY = {
   "gallery.searchResults": { he: "תוצאות חיפוש: {q}", ar: "نتائج البحث: {q}" },
   "gallery.clearSearch": { he: "נקה חיפוש", ar: "مسح البحث" },
   "gallery.clearFilters": { he: "נקה פילטרים", ar: "مسح التصفية" },
-  "gallery.loadError": { he: "שגיאה בטעינת הקורסים", ar: "صار خطأ بتحميل الدورات" },
+  "gallery.loadError": { he: "שגיאה בטעינת הקורסים", ar: "حدث خطأ أثناء تحميل الدورات" },
   "gallery.emptySearchAndFilters": {
     he: "אין קורסים שתואמים לחיפוש או לפילטרים",
-    ar: "ما في دورات بتناسب البحث أو التصفية",
+    ar: "لا توجد دورات تناسب البحث أو التصفية",
   },
   "gallery.emptySearch": {
     he: "אין קורסים שתואמים לחיפוש",
-    ar: "ما في دورات بتناسب البحث",
+    ar: "لا توجد دورات تناسب بحثكم",
   },
   "gallery.emptyFilters": {
     he: "אין קורסים שתואמים לפילטרים",
-    ar: "ما في دورات بتناسب التصفية",
+    ar: "لا توجد دورات تناسب التصفية",
   },
-  "gallery.emptyNone": { he: "אין קורסים פעילים כרגע", ar: "ما في دورات فعّالة هلأ" },
+  "gallery.emptyNone": { he: "אין קורסים פעילים כרגע", ar: "لا توجد دورات فعّالة حاليًا" },
   "gallery.hintSearchAndFilters": {
     he: "נסו מילת חיפוש אחרת, או שנו את הסינונים — כל אחד בנפרד.",
-    ar: "جرّبوا كلمة بحث ثانية، أو غيّروا التصفية، كل وحدة لحالها.",
+    ar: "جرّبوا كلمة بحث أخرى، أو غيّروا التصفية، أو امسحوا كلًّا منهما.",
   },
   "gallery.hintSearch": {
     he: "נסו מילת חיפוש אחרת, או נקו את החיפוש.",
-    ar: "جرّبوا كلمة بحث ثانية، أو امسحوا البحث.",
+    ar: "جرّبوا كلمة بحث أخرى، أو امسحوا البحث.",
   },
   "gallery.hintFilters": {
     he: "נסו לשנות את הסינונים, או נקו את הפילטרים.",
-    ar: "جرّبوا تغيّروا التصفية، أو امسحوها.",
+    ar: "جرّبوا تغيير التصفية، أو امسحوها.",
   },
   "gallery.hintNone": {
     he: "כשיווצרו קורסים חדשים הם יופיעו כאן. אפשר גם ליצור קורס דרך הכפתור בכותרת.",
-    ar: "لمّا تنضاف دورات جديدة رح تظهر هون.",
+    ar: "عند إضافة دورات جديدة ستظهر هنا.",
   },
-  "gallery.showEnded": { he: "הצגת גם קורסים שהסתיימו", ar: "عرض كمان الدورات اللي انتهت" },
+  "gallery.showEnded": { he: "הצגת גם קורסים שהסתיימו", ar: "عرض الدورات المنتهية أيضًا" },
   "gallery.defaultNote": {
     he: "מוצגים כעת קורסים פתוחים להרשמה במזרח העיר.",
-    ar: "هلأ بنعرض الدورات المفتوحة للتسجيل في شرقي القدس.",
+    ar: "نعرض الآن الدورات المفتوحة للتسجيل في شرقي القدس.",
   },
   "gallery.showAll": { he: "הצגת הכול", ar: "عرض الكل" },
 
@@ -117,7 +118,7 @@ export const DICTIONARY = {
   "filters.rangeTitle": { he: "טווח פעילות הקורס", ar: "فترة نشاط الدورة" },
   "filters.rangeHint": {
     he: "יוצגו קורסים שהיו פעילים גם בחלק מהטווח",
-    ar: "رح تظهر الدورات اللي كانت نشطة ولو بجزء من الفترة",
+    ar: "ستظهر الدورات التي كانت نشطة ولو في جزء من الفترة",
   },
   "filters.dateFrom": { he: "מתאריך", ar: "من تاريخ" },
   "filters.dateTo": { he: "עד תאריך", ar: "حتى تاريخ" },
@@ -130,10 +131,10 @@ export const DICTIONARY = {
 
   "sort.recent": { he: "חדשים ביותר", ar: "الأحدث" },
   "sort.popular": { he: "פופולריים", ar: "الأكثر شعبية" },
-  "sort.starting_soon": { he: "פותחים בקרוב", ar: "بتبدأ قريباً" },
+  "sort.starting_soon": { he: "פותחים בקרוב", ar: "تبدأ قريبًا" },
 
   // ---------------------------------------------------------------- label maps (stored values stay as they are)
-  "courseType.one_time": { he: "אירועים (חד פעמי)", ar: "فعاليات (لمرة وحدة)" },
+  "courseType.one_time": { he: "אירועים (חד פעמי)", ar: "فعاليات (لمرة واحدة)" },
   "courseType.training": { he: "הכשרה/קבוצה", ar: "تدريب / مجموعة" },
   "courseType.year_round": { he: "מענה (פתוח כל השנה)", ar: "خدمة دائمة (طوال السنة)" },
 
@@ -155,7 +156,7 @@ export const DICTIONARY = {
   "sector.east_jerusalem": { he: "מזרח העיר", ar: "شرقي القدس" },
   "sector.general": { he: "כללי", ar: "عام" },
 
-  "availability.open": { he: "פתוחים כעת", ar: "المفتوحة هلأ" },
+  "availability.open": { he: "פתוחים כעת", ar: "المفتوحة الآن" },
   "availability.year_round": { he: "מענה (פתוח כל השנה)", ar: "خدمة دائمة (طوال السنة)" },
   "availability.ended": { he: "הסתיימו", ar: "انتهت" },
   "availability.open_from": { he: "פתוחים מ-", ar: "مفتوحة من" },
@@ -164,12 +165,12 @@ export const DICTIONARY = {
   // status shown on a single course (lib/landings/availability.ts)
   "status.open": { he: "פתוח", ar: "مفتوح" },
   "status.year_round": { he: "מענה (פתוח כל השנה)", ar: "خدمة دائمة (طوال السنة)" },
-  "status.registration_closed": { he: "ההרשמה נסגרה", ar: "التسجيل أُغلق" },
+  "status.registration_closed": { he: "ההרשמה נסגרה", ar: "التسجيل مغلق" },
   "status.ended": { he: "הסתיים", ar: "انتهى" },
 
   // ---------------------------------------------------------------- course tile
   "tile.openForRegistration": { he: "פתוח להרשמה", ar: "مفتوح للتسجيل" },
-  "tile.registrationClosed": { he: "ההרשמה נסגרה", ar: "التسجيل أُغلق" },
+  "tile.registrationClosed": { he: "ההרשמה נסגרה", ar: "التسجيل مغلق" },
   "tile.details": { he: "לפרטים והרשמה", ar: "للتفاصيل والتسجيل" },
   "tile.flexibleDate": { he: "תאריך גמיש", ar: "تاريخ مرن" },
   "tile.free": { he: "חינם", ar: "مجاني" },
@@ -221,18 +222,18 @@ export const DICTIONARY = {
   "reg.title": { he: "הרשמה לקורס", ar: "التسجيل في الدورة" },
   "reg.intro": {
     he: "השאירו פרטים ונחזור אליכם לשיחת היכרות",
-    ar: "اتركوا تفاصيلكم وبنتواصل معكم لمحادثة تعارف",
+    ar: "اتركوا تفاصيلكم وسنتواصل معكم لمحادثة تعارف",
   },
   "reg.pay": { he: "לתשלום", ar: "للدفع" },
   "reg.closedTitle": { he: "ההרשמה סגורה", ar: "التسجيل مغلق" },
   "reg.closedText": {
     he: "הפעילות כבר התחילה ולכן ההרשמה דרך האתר נסגרה. אפשר לפנות לאיש הקשר של הפעילות.",
-    ar: "النشاط بلّش، فالتسجيل عن طريق الموقع انسدّ. فيك تتواصل مع الشخص المسؤول عن النشاط.",
+    ar: "بدأ النشاط، لذلك أُغلق التسجيل عبر الموقع. يمكنكم التواصل مع المسؤول عن النشاط.",
   },
-  "reg.endedTitle": { he: "הפעילות הסתיימה", ar: "النشاط خلص" },
+  "reg.endedTitle": { he: "הפעילות הסתיימה", ar: "انتهى النشاط" },
   "reg.endedText": {
     he: "הפעילות הסתיימה ולכן אי אפשר להירשם אליה יותר. אפשר לחפש מענה דומה בגלריה.",
-    ar: "النشاط خلص، وما عاد في إمكانية للتسجيل. فيك تدوّر على خدمة مشابهة بالمعرض.",
+    ar: "انتهى النشاط ولم يعد التسجيل متاحًا. يمكنكم البحث عن خدمة مشابهة في المعرض.",
   },
   "reg.toGallery": { he: "לגלריה", ar: "للمعرض" },
   "reg.open": { he: "להרשמה", ar: "للتسجيل" },
@@ -252,21 +253,21 @@ export const DICTIONARY = {
   "reg.emailSignIn": { he: "התחבר / הירשם", ar: "تسجيل الدخول / فتح حساب" },
   "reg.errPhone": {
     he: "יש להזין מספר נייד ישראלי תקין (05X)",
-    ar: "لازم تدخلوا رقم جوال إسرائيلي صحيح (05X)",
+    ar: "يرجى إدخال رقم هاتف محمول إسرائيلي صحيح (05X)",
   },
   "reg.errSendCode": { he: "שליחת קוד נכשלה", ar: "فشل إرسال الرمز" },
-  "reg.errMissingCode": { he: "חסר קוד או מספר", ar: "الرمز أو الرقم ناقص" },
-  "reg.errEmail": { he: "נדרש אימייל", ar: "لازم تدخلوا البريد الإلكتروني" },
-  "reg.errPassword": { he: "הסיסמה לא עומדת בדרישות", ar: "كلمة السر ما بتحقق الشروط" },
+  "reg.errMissingCode": { he: "חסר קוד או מספר", ar: "الرمز أو الرقم غير مكتمل" },
+  "reg.errEmail": { he: "נדרש אימייל", ar: "يرجى إدخال البريد الإلكتروني" },
+  "reg.errPassword": { he: "הסיסמה לא עומדת בדרישות", ar: "كلمة السر لا تستوفي الشروط" },
   "reg.errVerify": { he: "אימות נכשל", ar: "فشل التأكيد" },
   "reg.email": { he: "אימייל", ar: "البريد الإلكتروني" },
   "reg.optional": { he: "(אופציונלי)", ar: "(اختياري)" },
-  "reg.referral": { he: "דרך מי הגעת אלינו?", ar: "عن طريق مين وصلتوا إلينا؟" },
+  "reg.referral": { he: "דרך מי הגעת אלינו?", ar: "كيف وصلتم إلينا؟" },
   "reg.referralPlaceholder": {
     he: "למשל: שם המדריך או המטפל, חבר/ה, אינסטגרם",
-    ar: "مثلاً: اسم المرشد أو المعالج، صديق أو صديقة، إنستغرام",
+    ar: "مثلًا: اسم المرشد أو المعالج، صديق أو صديقة، إنستغرام",
   },
-  "reg.referralFriend": { he: "חבר/ה המליץ", ar: "صديق أو صديقة نصح" },
+  "reg.referralFriend": { he: "חבר/ה המליץ", ar: "نصيحة من صديق أو صديقة" },
   "reg.referralFacebook": { he: "פייסבוק", ar: "فيسبوك" },
   "reg.referralInstagram": { he: "אינסטגרם", ar: "إنستغرام" },
   "reg.referralGoogle": { he: "גוגל", ar: "جوجل" },
@@ -275,7 +276,7 @@ export const DICTIONARY = {
   "reg.interview": { he: "זמינות לראיון קבלה", ar: "التوفّر لمقابلة القبول" },
   "reg.interviewPlaceholder": {
     he: "באילו ימים ושעות נוח לך לקיים ראיון?",
-    ar: "أي أيام وساعات بتناسبكم للمقابلة؟",
+    ar: "أي أيام وساعات تناسبكم للمقابلة؟",
   },
   "reg.interviewPick": { he: "בחרו מועד לראיון קבלה", ar: "اختاروا موعدًا لمقابلة القبول" },
   "reg.interviewHint": { he: "בחרו יום ואז שעה פנויה. שעות חצויות כבר תפוסות.", ar: "اختاروا يومًا ثم ساعة متاحة. الساعات المشطوبة محجوزة." },
@@ -299,7 +300,7 @@ export const DICTIONARY = {
   "reg.privacyPolicy": { he: "מדיניות הפרטיות", ar: "سياسة الخصوصية" },
   "reg.marketing": {
     he: "אני מסכים/ה לקבל עדכונים ותזכורות על הקורס (אופציונלי, נפרד מההרשמה). ניתן להסיר בכל עת.",
-    ar: "أوافق على استلام تحديثات وتذكيرات عن الدورة (اختياري، ومنفصل عن التسجيل). بتقدروا تلغوا بأي وقت.",
+    ar: "أوافق على استلام تحديثات وتذكيرات عن الدورة (اختياري، ومنفصل عن التسجيل). يمكنكم الإلغاء في أي وقت.",
   },
   // the legal* and parentConsent pieces sit around links, so their spaces are part of the text
   "reg.legalBefore": {
@@ -317,28 +318,28 @@ export const DICTIONARY = {
   "reg.sending": { he: "שולח...", ar: "جارٍ الإرسال..." },
   "reg.marketingNote": {
     he: "ההרשמה אינה כוללת הסכמה לקבלת דיוור שיווקי — סמנו את התיבה הייעודית אם תרצו עדכונים.",
-    ar: "التسجيل ما بشمل الموافقة على استلام رسائل تسويقية، حددوا المربع الخاص إذا بدكم تحديثات.",
+    ar: "التسجيل لا يشمل الموافقة على استلام رسائل تسويقية، فعّلوا المربع الخاص إذا أردتم تحديثات.",
   },
   "reg.successTitle": { he: "ההרשמה התקבלה!", ar: "وصل تسجيلكم!" },
   "reg.successText": {
     he: "נחזור אליך בהקדם עם פרטים נוספים.",
-    ar: "رح نتواصل معكم قريباً بتفاصيل أكثر.",
+    ar: "سنتواصل معكم قريبًا بتفاصيل أكثر.",
   },
   "reg.toastMissing": {
     he: "חסרים שדות חובה (מוקפים באדום)",
-    ar: "في حقول إلزامية ناقصة (محاطة بالأحمر)",
+    ar: "هناك حقول إلزامية ناقصة (محاطة بالأحمر)",
   },
   "reg.toastMinor": {
     he: "לקטינים נדרשים פרטי הורה והסכמה מפורשת",
-    ar: "للقاصرين لازم تفاصيل ولي الأمر وموافقة صريحة",
+    ar: "للقاصرين يجب إدخال بيانات ولي الأمر وموافقته الصريحة",
   },
   "reg.toastAuth": {
     he: "יש להשלים אימות (SMS / Google / מייל) לפני השליחה",
-    ar: "لازم تكمّلوا التأكيد (SMS / Google / بريد إلكتروني) قبل الإرسال",
+    ar: "يرجى إكمال التأكيد (SMS / Google / بريد إلكتروني) قبل الإرسال",
   },
   "reg.toastFailed": {
     he: "שגיאה בשליחת ההרשמה. נסה שוב.",
-    ar: "صار خطأ بإرسال التسجيل. جرّبوا مرة ثانية.",
+    ar: "حدث خطأ أثناء إرسال التسجيل. جرّبوا مرة أخرى.",
   },
 
   "password.length": { he: "לפחות 10 תווים", ar: "10 رموز على الأقل" },
