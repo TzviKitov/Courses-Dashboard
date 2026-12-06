@@ -36,7 +36,7 @@ export function MyCoursesActions({ landingId, isPublic }: MyCoursesActionsProps)
   };
 
   const handleDelete = () => {
-    if (!confirm("למחוק את הקורס לצמיתות? לא ניתן לבטל פעולה זו.")) return;
+    if (!confirm("למחוק את המענה? אפשר לשחזר אותו עד 30 יום.")) return;
     startTransition(async () => {
       try {
         const r = await fetch(`/api/landings/${landingId}`, {
