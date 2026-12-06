@@ -282,7 +282,7 @@ function DeleteConfirmationDialog({
           className="mt-3 text-sm sm:text-base leading-6"
           style={{ color: "var(--color-text-muted)" }}
         >
-          {count === 1 ? "מענה אחד יימחק לצמיתות." : `${count} מענים יימחקו לצמיתות.`}
+          {count === 1 ? "מענה אחד יימחק, ואפשר לשחזר אותו עד 30 יום." : `${count} מענים יימחקו, ואפשר לשחזר אותם עד 30 יום.`}
           {" "}לא ניתן לבטל פעולה זו.
         </p>
         <div className="mt-7 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
