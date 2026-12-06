@@ -20,7 +20,7 @@ import type {
 
 const FORM_LABELS: Record<"form1" | "form2" | "form3", string> = {
   form1: "טופס 1 — קבלה לנרשמים",
-  form2: "טופס 2 — סיום קורס",
+  form2: "טופס 2 — סיום מענה",
   form3: "טופס 3 — השמה",
 };
 
@@ -203,7 +203,7 @@ export async function runFollowupCron(now: Date = new Date()): Promise<{
     }
 
     const landing = landingRaw as LandingRow;
-    const title = landing.course?.title || "קורס";
+    const title = landing.course?.title || "מענה";
     const emailType = job.email_type as EmailOutboxType;
     const isReminder = emailType.startsWith("reminder_");
     const baseType = (

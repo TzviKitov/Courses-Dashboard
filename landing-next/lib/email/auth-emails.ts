@@ -20,7 +20,7 @@ export async function sendInstructorApprovedEmail(opts: {
   const html = `
     <div dir="rtl" style="font-family: Arial, sans-serif; line-height: 1.6;">
       <h1>שלום ${escapeHtml(name)},</h1>
-      <p>ההרשמה שלך כמדריך/ה אושרה. אפשר להתחיל ליצור קורסים.</p>
+      <p>ההרשמה שלך כמדריך/ה אושרה. אפשר להתחיל ליצור מענים.</p>
       <p><a href="${escapeHtml(opts.loginUrl)}">כניסה למערכת</a></p>
     </div>
   `;

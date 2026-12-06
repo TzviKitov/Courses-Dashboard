@@ -48,7 +48,7 @@ export default async function AdminUsagePage({ searchParams }: AdminUsagePagePro
   const items = data?.items ?? [];
 
   return (
-    <DashboardShell title="יומן שימוש" subtitle="אירועי יצירת באנר וקורסים">
+    <DashboardShell title="יומן שימוש" subtitle="אירועי יצירת באנר ומענים">
       <AdminSubNav />
 
       {!data ? (

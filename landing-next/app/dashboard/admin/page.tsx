@@ -51,7 +51,7 @@ export default async function AdminOverviewPage() {
   return (
     <DashboardShell
       title="ניהול מערכת"
-      subtitle="סקירת פעילות, קורסים ושימוש בפלטפורמה"
+      subtitle="סקירת פעילות, מענים ושימוש בפלטפורמה"
     >
       <AdminSubNav />
 
@@ -62,7 +62,7 @@ export default async function AdminOverviewPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-            <KpiCard label="סה״כ קורסים" value={stats.totalLandings} />
+            <KpiCard label="סה״כ מענים" value={stats.totalLandings} />
             <KpiCard label="יוצרים" value={stats.uniqueCreators} />
             <KpiCard label="לייקים" value={stats.totalLikes} />
             <KpiCard label="הרשמות" value={stats.totalRegistrations} />

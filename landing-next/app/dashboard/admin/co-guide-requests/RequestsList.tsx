@@ -41,7 +41,7 @@ export function RequestsList({ items }: { items: RequestItem[] }) {
           toast(
             data.invited
               ? "המדריך נוסף ונשלחה לו הזמנה למייל"
-              : "המדריך נוסף לקורס",
+              : "המדריך נוסף למענה",
             "success"
           );
         router.refresh();
@@ -112,7 +112,7 @@ export function RequestsList({ items }: { items: RequestItem[] }) {
               <span dir="ltr">{it.email}</span>
             </p>
             <p className="text-xs" style={{ color: "var(--brand-text-muted)" }}>
-              לקורס{" "}
+              למענה{" "}
               <Link href={`/l/${it.landingId}`} className="underline">
                 {it.courseTitle}
               </Link>

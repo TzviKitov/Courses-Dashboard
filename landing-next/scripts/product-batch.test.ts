@@ -11,8 +11,8 @@ import { csvEscape } from "../lib/security/csv";
 
 describe("program areas (מאיפה בקידום)", () => {
   it("offers the agreed list", () => {
-    assert.equal(PROGRAM_AREA_OPTIONS.length, 13);
-    for (const area of ["אזור דרום", "אזור מערב", "אזור מרכז", "אזור צפון", "אזור מזרח", 'מקב"ץ', "מענה", "מדיה", 'היל"ה', "פיתוח מקצועי והדרכה"]) {
+    assert.equal(PROGRAM_AREA_OPTIONS.length, 14);
+    for (const area of ["אזור דרום", "אזור מערב", "אזור מרכז", "אזור צפון", "אזור מזרח", 'מקב"ץ', "מענה", "מדיה", 'היל"ה', "חדשנות", "פיתוח מקצועי והדרכה"]) {
       assert.ok(PROGRAM_AREA_OPTIONS.includes(area), area);
     }
   });

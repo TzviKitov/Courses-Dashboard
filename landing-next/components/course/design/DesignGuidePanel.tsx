@@ -398,7 +398,7 @@ export function DesignGuidePanel({
             )}
             {prefs.background_prompt?.mode === "surprise" && (
               <p className="text-xs text-gray-500">
-                המערכת תבחר כיוון ויזואלי מפתיע ומתאים לנושא הקורס.
+                המערכת תבחר כיוון ויזואלי מפתיע ומתאים לנושא המענה.
               </p>
             )}
           </section>
