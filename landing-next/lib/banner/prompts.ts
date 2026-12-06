@@ -69,11 +69,15 @@ export function cleanRevisionNote(raw: unknown): string {
   return raw.replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_REVISION_NOTE);
 }
 
-/** The user's one-time correction, as a prompt line ("" when none). Applied on top of the concept. */
+/**
+ * The user's one-time correction, as a prompt line ("" when none). `note` is either the raw
+ * note or the text built by lib/banner/revision (the user's words plus explicit instructions).
+ * It is a hard requirement: it wins over the style, people and composition lines below.
+ */
 function revisionLine(note?: string): string {
-  const clean = cleanRevisionNote(note);
+  const clean = typeof note === "string" ? note.replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 900) : "";
   return clean
-    ? `Correction requested by the user (apply it to the picture and keep the other requirements; it never asks for writing in the image): ${clean}
+    ? `MANDATORY CHANGE requested by the user. It overrides every style, people and composition instruction below, and the picture must visibly follow it. It never asks for writing in the image. ${clean}
 `
     : "";
 }
