@@ -102,7 +102,7 @@ export function CourseTile({
             {selected ? "check" : ""}
           </span>
           <span className="sr-only">
-            {selected ? "בטל בחירה של" : "בחר למחיקה את"} {item.title || "הקורס"}
+            {selected ? "בטל בחירה של" : "בחר למחיקה את"} {item.title || "המענה"}
           </span>
         </label>
       ) : null}

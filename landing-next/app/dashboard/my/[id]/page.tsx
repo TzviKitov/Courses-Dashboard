@@ -44,7 +44,7 @@ export default async function ManageCoursePage({
 
   if (!isSupabaseDbEnabled()) {
     return (
-      <DashboardShell title="ניהול קורס">
+      <DashboardShell title="ניהול מענה">
         <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
           נדרש USE_SUPABASE_DB=true.
         </p>
@@ -99,7 +99,7 @@ export default async function ManageCoursePage({
   return (
     <DashboardShell
       title={`ניהול: ${title}`}
-      subtitle={landing.is_public ? "הקורס מופיע בגלריה" : "הקורס מוסתר מהגלריה"}
+      subtitle={landing.is_public ? "המענה מופיע בגלריה" : "המענה מוסתר מהגלריה"}
       actions={
         <Link
           href="/dashboard/my"
@@ -109,7 +109,7 @@ export default async function ManageCoursePage({
             color: "var(--brand-text-muted)",
           }}
         >
-          חזרה לקורסים שלי
+          חזרה למענים שלי
         </Link>
       }
     >
@@ -143,7 +143,7 @@ export default async function ManageCoursePage({
                   </a>
                 ) : (
                   <p className="text-xs" style={{ color: "var(--brand-text-muted)" }}>
-                    אין תמונה כזאת בקורס.
+                    אין תמונה כזאת במענה.
                   </p>
                 )}
               </div>
@@ -153,12 +153,12 @@ export default async function ManageCoursePage({
 
         <Section title="עריכה">
           <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
-            אפשר לשנות את פרטי הקורס ואת הטקסטים בדף הנחיתה: כותרת, תיאור, תאריכים,
+            אפשר לשנות את פרטי המענה ואת הטקסטים בדף הנחיתה: כותרת, תיאור, תאריכים,
             מיקום, מחיר, לינק תשלום והסתרה מהגלריה.
           </p>
           <div className="flex flex-wrap gap-2">
             <Link href={`/dashboard/my/${id}/edit`} className="av-btn av-btn-primary">
-              עריכת הקורס ודף הנחיתה
+              עריכת המענה ודף הנחיתה
             </Link>
             <Link href={`/dashboard/my/${id}/design`} className="av-btn av-btn-primary">
               עריכת עיצוב הבאנר והדף
@@ -175,7 +175,7 @@ export default async function ManageCoursePage({
 
         <Section title="מדריכים שותפים">
           <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
-            מדריך שותף רואה את הקורס אצלו ב&quot;הקורסים שלי&quot; ויכול לנהל אותו: נרשמים,
+            מדריך שותף רואה את המענה אצלו ב&quot;המענים שלי&quot; ויכול לנהל אותו: נרשמים,
             ייצוא ופעולות נוספות. שולחים בקשה, מנהל מאשר, והמדריך מקבל הזמנה למייל.
           </p>
           <CoGuidesPanel

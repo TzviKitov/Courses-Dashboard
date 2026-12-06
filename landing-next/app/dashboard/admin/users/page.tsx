@@ -75,7 +75,7 @@ export default async function AdminUsersPage() {
             >
               <RecordMeta
                 items={[
-                  { label: "קורסים", value: row.landingsCount },
+                  { label: "מענים", value: row.landingsCount },
                   { label: "לייקים", value: row.likesTotal },
                   { label: "הרשמות", value: row.registrationsTotal },
                 ]}
@@ -103,7 +103,7 @@ export default async function AdminUsersPage() {
                       className="p-3 text-right text-xs font-semibold"
                       style={{ color: "var(--brand-accent)" }}
                     >
-                      קורסים
+                      מענים
                     </th>
                     <th
                       className="p-3 text-right text-xs font-semibold"

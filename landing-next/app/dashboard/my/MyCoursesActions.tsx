@@ -27,7 +27,7 @@ export function MyCoursesActions({ landingId, isPublic }: MyCoursesActionsProps)
           const data = await r.json().catch(() => ({}));
           throw new Error(data.error || "עדכון הסטטוס נכשל");
         }
-        toast(isPublic ? "הקורס הוסתר" : "הקורס פורסם", "success");
+        toast(isPublic ? "המענה הוסתר" : "המענה פורסם", "success");
         router.refresh();
       } catch (e) {
         toast(e instanceof Error ? e.message : "עדכון הסטטוס נכשל", "error");
@@ -36,7 +36,7 @@ export function MyCoursesActions({ landingId, isPublic }: MyCoursesActionsProps)
   };
 
   const handleDelete = () => {
-    if (!confirm("למחוק את הקורס לצמיתות? לא ניתן לבטל פעולה זו.")) return;
+    if (!confirm("למחוק את המענה? אפשר לשחזר אותו עד 30 יום.")) return;
     startTransition(async () => {
       try {
         const r = await fetch(`/api/landings/${landingId}`, {
@@ -46,7 +46,7 @@ export function MyCoursesActions({ landingId, isPublic }: MyCoursesActionsProps)
           const data = await r.json().catch(() => ({}));
           throw new Error(data.error || "המחיקה נכשלה");
         }
-        toast("הקורס נמחק", "success");
+        toast("המענה נמחק", "success");
         router.refresh();
       } catch (e) {
         toast(e instanceof Error ? e.message : "המחיקה נכשלה", "error");

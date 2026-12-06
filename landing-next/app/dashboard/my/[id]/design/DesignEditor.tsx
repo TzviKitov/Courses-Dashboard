@@ -236,7 +236,7 @@ export function DesignEditor({
       <div className="w-full lg:w-2/3 space-y-6">
         <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-6">
           <div>
-            <h2 className="text-base font-bold text-gray-900 mb-1">התמונות של הקורס</h2>
+            <h2 className="text-base font-bold text-gray-900 mb-1">התמונות של המענה</h2>
             <p className="text-sm text-gray-500 mb-3">
               אפשר להסיר תמונה עם ה-X ולהעלות אחרת במקומה, או ליצור חדשות מטה. כלום לא משתנה עד שתשמרו.
             </p>

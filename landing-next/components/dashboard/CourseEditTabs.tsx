@@ -3,7 +3,7 @@ import Link from "next/link";
 type Tab = "edit" | "design" | "registrants" | "interviews" | "manage";
 
 const TABS: { key: Tab; label: string; href: (id: string) => string }[] = [
-  { key: "edit", label: "פרטי הקורס, דף הנחיתה וההרשמה", href: (id) => `/dashboard/my/${id}/edit` },
+  { key: "edit", label: "פרטי המענה, דף הנחיתה וההרשמה", href: (id) => `/dashboard/my/${id}/edit` },
   { key: "design", label: "באנר, תמונות ועיצוב", href: (id) => `/dashboard/my/${id}/design` },
   { key: "registrants", label: "נרשמים", href: (id) => `/dashboard/my/${id}/registrants` },
   { key: "interviews", label: "ראיונות", href: (id) => `/dashboard/my/${id}/interviews` },
@@ -17,7 +17,7 @@ const TABS: { key: Tab; label: string; href: (id: string) => string }[] = [
  */
 export function CourseEditTabs({ landingId, active }: { landingId: string; active: Tab }) {
   return (
-    <nav aria-label="עריכת הקורס" className="mb-6 flex flex-wrap items-center gap-2">
+    <nav aria-label="עריכת המענה" className="mb-6 flex flex-wrap items-center gap-2">
       {TABS.map((tab) => {
         const current = tab.key === active;
         return (
@@ -41,7 +41,7 @@ export function CourseEditTabs({ landingId, active }: { landingId: string; activ
         className="ms-auto px-4 h-10 inline-flex items-center rounded-full border text-sm"
         style={{ borderColor: "var(--brand-border)", color: "var(--brand-text-muted)" }}
       >
-        לדף הקורס
+        לדף המענה
       </Link>
     </nav>
   );

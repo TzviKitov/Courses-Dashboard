@@ -14,11 +14,13 @@ import { getCurrentUser } from "@/lib/supabase/ssr";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { StaffCourseCard, type StaffCourseItem } from "@/components/dashboard/StaffCourseCard";
 import { MyCoursesActions } from "./MyCoursesActions";
+import { MyDetailsCard } from "@/components/dashboard/MyDetailsCard";
+import { TrashSection } from "@/components/dashboard/TrashSection";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "הקורסים שלי",
+  title: "המענים שלי",
 };
 
 interface MyCourseRow {
@@ -34,7 +36,7 @@ interface MyCourseRow {
 export default async function MyDashboardPage() {
   if (!isSupabaseDbEnabled()) {
     return (
-      <DashboardShell title="הקורסים שלי">
+      <DashboardShell title="המענים שלי">
         <NotConfiguredNotice />
       </DashboardShell>
     );
@@ -104,8 +106,8 @@ export default async function MyDashboardPage() {
 
   return (
     <DashboardShell
-      title="הקורסים שלי"
-      subtitle={`מחובר כ-${user.email ?? "מדריך"}. כאן מוצגים הקורסים שלך, ומתחתיהם הכשרות וקורסים לצוות.`}
+      title="המענים שלי"
+      subtitle={`מחובר כ-${user.email ?? "מדריך"}. כאן מוצגים המענים שלך, ומתחתיהם הכשרות ומענים לצוות.`}
       actions={
         <form action="/auth/sign-out" method="post">
           <button
@@ -121,6 +123,8 @@ export default async function MyDashboardPage() {
         </form>
       }
     >
+      <MyDetailsCard />
+
       {profile?.role === "instructor" &&
         profile.status === "active" &&
         !profile.can_view_all_learners && (
@@ -133,12 +137,12 @@ export default async function MyDashboardPage() {
           >
             {profile.requested_all_learners_at ? (
               <p className="text-sm" style={{ color: "var(--brand-text)" }}>
-                בקשת הגישה לנתוני נערים מכל הקורסים ממתינה לאישור מנהל.
+                בקשת הגישה לנתוני נערים מכל המענים ממתינה לאישור מנהל.
               </p>
             ) : (
               <>
                 <p className="text-sm mb-3" style={{ color: "var(--brand-text)" }}>
-                  אפשר לבקש גישה לנתוני נער שנרשם לקורס שלך — גם בקורסים אחרים.
+                  אפשר לבקש גישה לנתוני נער שנרשם למענה שלך — גם במענים אחרים.
                 </p>
                 <RequestLearnersAccessButton />
               </>
@@ -155,7 +159,7 @@ export default async function MyDashboardPage() {
           }}
         >
           <p className="text-sm mb-4" style={{ color: "var(--brand-text-muted)" }}>
-            עדיין לא יצרת קורסים.
+            עדיין לא יצרת מענים.
           </p>
           <Link
             href="/create"
@@ -212,7 +216,7 @@ export default async function MyDashboardPage() {
               <table className="w-full text-sm" style={{ background: "var(--brand-surface)" }}>
                 <thead style={{ background: "var(--brand-accent-soft)" }}>
                   <tr>
-                    <Th>קורס</Th>
+                    <Th>מענה</Th>
                     <Th>תאריך פתיחה</Th>
                     <Th>סטטוס</Th>
                     <Th>לייקים</Th>
@@ -284,7 +288,7 @@ export default async function MyDashboardPage() {
       {staffItems.length > 0 && (
         <section className="mt-12" aria-labelledby="staff-courses">
           <h2 id="staff-courses" className="text-lg font-bold mb-1" style={{ color: "var(--brand-text)" }}>
-            הכשרות וקורסים לצוות
+            הכשרות ומענים לצוות
           </h2>
           <p className="text-sm mb-4" style={{ color: "var(--brand-text-muted)" }}>
             פנימי: לא מופיע בגלריה ומוצג רק למדריכים מחוברים.
@@ -296,6 +300,8 @@ export default async function MyDashboardPage() {
           </div>
         </section>
       )}
+
+      <TrashSection />
     </DashboardShell>
   );
 }

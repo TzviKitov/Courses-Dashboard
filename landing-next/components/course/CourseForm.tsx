@@ -167,6 +167,32 @@ export function CourseForm() {
     setIsMounted(true);
   }, []);
 
+  // The guide's saved personal details (set once under "הפרטים שלי") fill the empty fields by themselves.
+  useEffect(() => {
+    if (!isMounted) return;
+    let live = true;
+    fetch("/api/me/details", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const mine = j?.details as { displayName?: string; jobTitle?: string; phone?: string; contactEmail?: string } | undefined;
+        if (!live || !mine) return;
+        setCourseData((prev) => {
+          const cd = prev.course_details;
+          const next = { ...cd };
+          if (!cd.instructor_name && mine.displayName) next.instructor_name = mine.displayName;
+          if (!cd.role && mine.jobTitle) next.role = mine.jobTitle;
+          if (!cd.contact_phone && mine.phone) next.contact_phone = mine.phone;
+          if (!cd.contact_email && mine.contactEmail) next.contact_email = mine.contactEmail;
+          const changed = (Object.keys(next) as (keyof typeof next)[]).some((k) => next[k] !== cd[k]);
+          return changed ? { ...prev, course_details: next } : prev;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [isMounted]);
+
   // Save to localStorage on change
   const saveToStorage = useCallback((data: CourseData) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -692,7 +718,7 @@ export function CourseForm() {
               </h1>
               <p className="text-gray-500">
                 {wizardStep === 0
-                  ? "מלא את הפרטים הבסיסיים של ההכשרה/התוכנית. פרטים אלו יופיעו בדף הקורס ובחומרי השיווק."
+                  ? "מלא את הפרטים הבסיסיים של ההכשרה/התוכנית. פרטים אלו יופיעו בדף המענה ובחומרי השיווק."
                   : "מי משתתף, מתי ואיפה מתקיימת ההכשרה."}
               </p>
             </div>
@@ -740,7 +766,7 @@ export function CourseForm() {
               {/* Description */}
               <label className="flex flex-col gap-2">
                 <span className="text-sm font-semibold text-gray-900">
-                  תיאור הקורס <span className="text-red-500">*</span>
+                  תיאור המענה <span className="text-red-500">*</span>
                 </span>
                 <span className="text-xs text-gray-500">
                   מופיע בדף הנחיתה באתר, לא בפלאייר.
@@ -754,7 +780,7 @@ export function CourseForm() {
                     courseData.course_details.description,
                     "p-4 resize-none placeholder:text-gray-400"
                   )}
-                  placeholder="פרט על מה נלמד בקורס, למי הוא מתאים ומה הערך המוסף..."
+                  placeholder="פרט על המענה: מה קורה בו, למי הוא מתאים ומה הערך המוסף..."
                   rows={4}
                   required
                 />
@@ -792,7 +818,7 @@ export function CourseForm() {
                       role="status"
                       className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2"
                     >
-                      תאריך הפתיחה כבר עבר: הדף יסומן &quot;ההרשמה נסגרה&quot; ולא יציג טופס הרשמה. אפשר להוסיף נרשמים ידנית בעמוד &quot;נרשמים&quot; של הקורס.
+                      תאריך הפתיחה כבר עבר: הדף יסומן &quot;ההרשמה נסגרה&quot; ולא יציג טופס הרשמה. אפשר להוסיף נרשמים ידנית בעמוד &quot;נרשמים&quot; של המענה.
                     </span>
                   )}
                 </label>
@@ -919,7 +945,7 @@ export function CourseForm() {
               {/* Course type */}
               <label className="flex flex-col gap-2">
                 <span className="text-sm font-semibold text-gray-900">
-                  סוג קורס <span className="text-red-500">*</span>
+                  סוג מענה <span className="text-red-500">*</span>
                 </span>
                 <select
                   value={courseData.course_details.course_type}
@@ -935,7 +961,7 @@ export function CourseForm() {
                   )}
                   required
                 >
-                  <option value="">בחר סוג קורס</option>
+                  <option value="">בחר סוג מענה</option>
                   {COURSE_TYPE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
@@ -1038,7 +1064,7 @@ export function CourseForm() {
 
                 <label className="flex flex-col gap-2">
                   <span className="text-sm font-semibold text-gray-900">
-                    האם הקורס בהפרדה מגדרית?{" "}
+                    האם המענה בהפרדה מגדרית?{" "}
                     <span className="text-red-500">*</span>
                   </span>
                   <select
@@ -1247,7 +1273,7 @@ export function CourseForm() {
                   courseData.design_preferences.background_mode ===
                     "same_as_flyer"
                     ? "התמונה שהעלית תשמש כבאנר וכרקע לדף הנחיתה."
-                    : "ניצור תמונות לפי פרטי הקורס והעדפות העיצוב שנבחרו."}
+                    : "ניצור תמונות לפי פרטי המענה והעדפות העיצוב שנבחרו."}
                 </p>
               </div>
             </div>

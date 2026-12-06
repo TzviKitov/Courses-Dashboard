@@ -1,3 +1,4 @@
+import { snapshotLandings } from "@/lib/landings/trash";
 import { isAdmin } from "@/lib/auth/admin";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/ssr";
@@ -80,6 +81,13 @@ export async function DELETE(request: Request) {
       { success: false, error: "אין הרשאה למחוק אחד או יותר מהקורסים שנבחרו" },
       { status: 403 }
     );
+  }
+
+  // Keep a copy for 30 days first. If the copy cannot be saved, nothing is deleted.
+  const saveError = await snapshotLandings(ids, user.id);
+  if (saveError) {
+    console.error("[bulk-delete] snapshot failed:", saveError);
+    return Response.json({ success: false, error: `${saveError}. המחיקה בוטלה` }, { status: 500 });
   }
 
   const { error: deleteError } = await admin

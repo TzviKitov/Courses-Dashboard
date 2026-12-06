@@ -73,7 +73,7 @@ export function CoGuidesPanel({
     <div className="space-y-4">
       {guides.length === 0 ? (
         <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
-          אין עדיין מדריך שותף בקורס.
+          אין עדיין מדריך שותף במענה.
         </p>
       ) : (
         <ul className="space-y-2">
@@ -100,8 +100,8 @@ export function CoGuidesPanel({
                   type="button"
                   disabled={isPending}
                   onClick={() => {
-                    if (!confirm("להסיר את המדריך מהקורס?")) return;
-                    call("DELETE", { userId: g.userId }, () => "המדריך הוסר מהקורס");
+                    if (!confirm("להסיר את המדריך מהמענה?")) return;
+                    call("DELETE", { userId: g.userId }, () => "המדריך הוסר מהמענה");
                   }}
                   className="text-xs underline min-h-12 px-2 disabled:opacity-50"
                   style={{ color: "#c43030" }}
@@ -141,7 +141,7 @@ export function CoGuidesPanel({
                 ? "הבקשה נשלחה לאישור מנהל. אחרי האישור המדריך יקבל הזמנה למייל"
                 : d.invited
                   ? "המדריך נוסף ונשלחה לו הזמנה למייל"
-                  : "המדריך נוסף לקורס"
+                  : "המדריך נוסף למענה"
             );
           }}
         >
@@ -174,7 +174,7 @@ export function CoGuidesPanel({
         </form>
       ) : (
         <p className="text-xs" style={{ color: "var(--brand-text-muted)" }}>
-          רק מנהל הקורס הראשי יכול להוסיף או להסיר מדריכים.
+          רק מנהל המענה הראשי יכול להוסיף או להסיר מדריכים.
         </p>
       )}
 

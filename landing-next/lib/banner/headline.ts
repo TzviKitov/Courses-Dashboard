@@ -246,6 +246,16 @@ function scrimSvg(
   );
 }
 
+/**
+ * How much of the text box may sit over bodies and still count as a clean place. Only faces are
+ * strict: the text sits on its own dark box, so torsos behind it are fine. (0.3 asked for a new
+ * scene far too often.)
+ */
+const BODY_OVERLAP_OK = 0.6;
+
+/** Warm accent used for the frame around the headline (the one human colour on the banner). */
+const ACCENT = "#E8894A";
+
 export interface HeadlineText {
   title: string;
   subtitle?: string;
@@ -371,7 +381,7 @@ async function renderHeadline(
   const MIN_TITLE = minTitleSize(H);
   const MIN_SUB = minSubtitleSize(H);
   const maxW = W * cfg.maxWidth;
-  let maxBlockH = H * 0.2;
+  let maxBlockH = H * 0.26;
   // People padded a little, in pixels.
   const pad2 = Math.round(Math.min(W, H) * 0.015);
   const padded: Rect[] = people.map((p) => ({
@@ -501,12 +511,13 @@ async function renderHeadline(
         }
       }
     }
-    maxBlockH = H * 0.2;
+    maxBlockH = H * 0.26;
   }
 
   // Otherwise: biggest text first; if it cannot avoid the people, try smaller text
   // (never below the readable minimum).
-  const startSize = Math.round(H * 0.092);
+  // Big and confident: the headline is the first thing read on a flyer.
+  const startSize = Math.round(H * 0.125);
   for (const factor of topThird ? [] : [1, 0.85, 0.72, 0.6]) {
     const layout = compactLayout(Math.max(Math.round(startSize * factor), MIN_TITLE));
     const placement = analysis
@@ -518,7 +529,7 @@ async function renderHeadline(
       (placement.overlap === best.placement.overlap && placement.bodyOverlap < best.placement.bodyOverlap);
     if (better) best = { layout, placement };
     // Good enough: no head covered and at most a small part over bodies.
-    if (placement.overlap === 0 && placement.bodyOverlap <= 0.3) {
+    if (placement.overlap === 0 && placement.bodyOverlap <= BODY_OVERLAP_OK) {
       best = { layout, placement };
       break;
     }
@@ -552,7 +563,8 @@ async function renderHeadline(
   if (subFit) {
     cy += gap;
     g.font = `${font.weight} ${subFit.size}px ${font.stack}`;
-    g.globalAlpha = 0.92;
+    g.globalAlpha = 0.96;
+    g.fillStyle = "#FFE6CF";
     for (const line of subFit.lines) {
       g.fillText(line, anchorX, cy);
       cy += subLH;
@@ -569,11 +581,11 @@ async function renderHeadline(
   const subH = subFit ? subFit.lines.length * subLH : 0;
   const centreX = placement.x + block.w / 2;
   const boxAround = (w: number, top: number, h: number, size: number) => ({
-    x: centreX - w / 2 - size * 0.32,
-    y: top - size * 0.1,
-    w: w + size * 0.64,
-    h: h + size * 0.2,
-    r: Math.min(size * 0.38, (h + size * 0.2) / 2),
+    x: centreX - w / 2 - size * 0.4,
+    y: top - size * 0.2,
+    w: w + size * 0.8,
+    h: h + size * 0.36,
+    r: Math.min(size * 0.4, (h + size * 0.36) / 2),
   });
   const boxes: { x: number; y: number; w: number; h: number; r: number }[] = [];
   if (!subFit || subW / titleW >= 0.72) {
@@ -587,11 +599,27 @@ async function renderHeadline(
     const x = Math.min(Math.max(feather, Math.round(bx.x)), W - feather - Math.round(bx.w));
     const y = Math.min(Math.max(feather, Math.round(bx.y)), H - feather - Math.round(bx.h));
     return {
-      input: scrimSvg(Math.round(bx.w), Math.round(bx.h), feather, scrimColor, 0.52, Math.round(bx.r)),
+      input: scrimSvg(Math.round(bx.w), Math.round(bx.h), feather, scrimColor, 0.6, Math.round(bx.r)),
       left: Math.max(0, x - feather),
       top: Math.max(0, y - feather),
     };
   });
+  // A thin warm frame on the boxes: a designed badge instead of a plain dark label.
+  for (const bx of boxes) {
+    const x = Math.min(Math.max(feather, Math.round(bx.x)), W - feather - Math.round(bx.w));
+    const y = Math.min(Math.max(feather, Math.round(bx.y)), H - feather - Math.round(bx.h));
+    const sw = Math.max(2, Math.round(titleFit.size * 0.04));
+    const bw = Math.round(bx.w);
+    const bh = Math.round(bx.h);
+    overlays.push({
+      input: Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${bw}" height="${bh}">` +
+          `<rect x="${sw / 2}" y="${sw / 2}" width="${bw - sw}" height="${bh - sw}" rx="${Math.round(bx.r)}" fill="none" stroke="${ACCENT}" stroke-opacity="0.95" stroke-width="${sw}"/></svg>`
+      ),
+      left: x,
+      top: y,
+    });
+  }
   overlays.push({
     input: canvas.toBuffer("image/png"),
     left: Math.max(0, placement.x - pad),
@@ -602,7 +630,7 @@ async function renderHeadline(
   // Clean = no head covered, the subtitle kept, and at most a small part over bodies.
   // (A skin-tone check was tried as a backup for the people detector, but warm walls, wood
   // and sunsets read as skin, so it flagged nearly every scene and doubled the image calls.)
-  const clean = placement.overlap === 0 && !droppedSubtitle && placement.bodyOverlap <= 0.3;
+  const clean = placement.overlap === 0 && !droppedSubtitle && placement.bodyOverlap <= BODY_OVERLAP_OK;
   return { bytes: new Uint8Array(out), clean, skin: placement.stats.skin };
 }
 

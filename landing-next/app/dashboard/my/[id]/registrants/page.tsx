@@ -90,7 +90,7 @@ export default async function RegistrantsPage({
   const dues = computeFollowupDueDates(landing.start_date, landing.end_date);
 
   return (
-    <DashboardShell title="נרשמים לקורס">
+    <DashboardShell title="נרשמים למענה">
       <CourseEditTabs landingId={id} active="registrants" />
       <RegistrantsTable
         landingId={id}

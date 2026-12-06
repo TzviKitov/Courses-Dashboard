@@ -16,6 +16,8 @@ import { assertRateLimit, RateLimitError, rateLimitResponse } from "@/lib/securi
 import { clientIpFromRequest } from "@/lib/security/request-meta";
 import { getServerBaseUrlFromRequest } from "@/lib/server-base-url";
 import { MAX_LOGOS } from "@/lib/logos/composite-banner";
+import { municipalityFirst } from "@/lib/logos/order";
+import { buildRevisionText } from "@/lib/banner/revision";
 import { buildDetailsText, detailsLineAvailable } from "@/lib/logos/details-line";
 import {
   buildArtDirection,
@@ -565,6 +567,9 @@ export async function POST(req: Request) {
 
         const client = new GoogleGenAI({ apiKey });
 
+        // The correction note, turned into explicit picture instructions the image model cannot ignore.
+        const revisionText = await buildRevisionText(revisionNote, client);
+
         // Inspiration image (optional)
         let inspirationBase64: { mimeType: string; data: string } | null = null;
         if (
@@ -587,7 +592,8 @@ export async function POST(req: Request) {
         });
 
         const logoBuffers: Uint8Array[] = [];
-        const logos = branding?.logos || [];
+        // The Jerusalem municipality logo, when chosen, is always first: the far top-left.
+        const logos = municipalityFirst(branding?.logos || []);
 
         if (!skipBannerAi) {
           for (const logo of logos.slice(0, MAX_LOGOS)) {
@@ -673,7 +679,7 @@ export async function POST(req: Request) {
               inspirationBase64,
               onRetry,
               signal,
-              revisionNote
+              revisionText
             );
             throwIfAborted(signal);
             // A vision model finds the people; the text is placed where it covers none of them.
@@ -757,7 +763,7 @@ export async function POST(req: Request) {
               });
             },
             signal,
-            revisionNote
+            revisionText
           );
         }
 

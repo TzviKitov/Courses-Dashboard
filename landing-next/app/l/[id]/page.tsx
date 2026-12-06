@@ -121,7 +121,7 @@ export default async function LandingPage({
             style={{ background: "var(--color-primary, #00739A)", color: "var(--color-on-primary, #fff)" }}
           >
             <span>מצב עריכה:</span>
-            <a className="underline" href={`/dashboard/my/${id}/edit`}>עריכת הקורס והדף</a>
+            <a className="underline" href={`/dashboard/my/${id}/edit`}>עריכת המענה והדף</a>
             <a className="underline" href={`/dashboard/my/${id}/design`}>עיצוב ותמונות</a>
             <a className="underline" href={`/dashboard/my/${id}`}>ניהול</a>
             <a className="underline" href={`/dashboard/my/${id}/registrants`}>נרשמים</a>

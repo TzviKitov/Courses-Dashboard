@@ -34,7 +34,7 @@ export function ManagementBottomNav({
     },
     {
       href: myCoursesHref,
-      label: "הקורסים שלי",
+      label: "המענים שלי",
       icon: "school",
       match: (path) => path.startsWith("/dashboard/my"),
     },
