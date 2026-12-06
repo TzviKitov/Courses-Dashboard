@@ -24,6 +24,8 @@ interface RegistrantsTableProps {
   windows: { form1: boolean; form2: boolean; form3: boolean };
   dueDates: { form1: string | null; form2: string | null; form3: string | null };
   canViewNotes?: boolean;
+  /** Interview time per registration id, from the interview calendar. */
+  interviews?: Record<string, string>;
 }
 
 export function RegistrantsTable({
@@ -34,6 +36,7 @@ export function RegistrantsTable({
   windows,
   dueDates,
   canViewNotes = false,
+  interviews = {},
 }: RegistrantsTableProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -218,7 +221,7 @@ export function RegistrantsTable({
                     { label: "טלפון", value: <span dir="ltr">{row.phone}</span> },
                     { label: "אימייל", value: row.email || "—" },
                     { label: "הפניה", value: row.referral || "—" },
-                    { label: "זמינות לראיון", value: row.notes || "—" },
+                    { label: "ראיון", value: interviews[row.id] || row.notes || "—" },
                     {
                       label: "קבלה",
                       value: (
@@ -282,7 +285,7 @@ export function RegistrantsTable({
                       <Th>טלפון</Th>
                       <Th>אימייל</Th>
                       <Th>הפניה</Th>
-                      <Th>זמינות לראיון</Th>
+                      <Th>ראיון</Th>
                       <Th>הערות מדריך</Th>
                       <Th>קבלה</Th>
                       <Th>סיום</Th>
@@ -314,8 +317,8 @@ export function RegistrantsTable({
                         <Td>{row.phone}</Td>
                         <Td>{row.email || "—"}</Td>
                         <Td>{row.referral || "—"}</Td>
-                        <Td className="max-w-[140px] truncate" title={row.notes ?? ""}>
-                          {row.notes || "—"}
+                        <Td className="max-w-[180px] truncate" title={interviews[row.id] || row.notes || ""}>
+                          {interviews[row.id] || row.notes || "—"}
                         </Td>
                         <Td>
                           {canViewNotes ? (

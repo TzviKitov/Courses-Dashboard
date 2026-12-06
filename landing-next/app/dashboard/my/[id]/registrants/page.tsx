@@ -16,6 +16,7 @@ import type {
   RegistrationAttachmentRow,
   RegistrationRow,
 } from "@/lib/supabase/types";
+import { formatSlot } from "@/lib/landings/interview-time";
 import { RegistrantsTable } from "./RegistrantsTable";
 
 export const dynamic = "force-dynamic";
@@ -61,6 +62,17 @@ export default async function RegistrantsPage({
 
   const canNotes = await viewerCanSeeSensitiveNotes(user, id, landing.owner_id);
 
+  // Interview time of each registrant, from the interview calendar (empty if there is none).
+  const interviews: Record<string, string> = {};
+  const { data: slotRows } = await admin
+    .from("interview_slots")
+    .select("registration_id, starts_at")
+    .eq("landing_id", id)
+    .not("registration_id", "is", null);
+  for (const row of slotRows ?? []) {
+    interviews[row.registration_id as string] = formatSlot(row.starts_at as string);
+  }
+
   const [regsResult, attachmentsResult] = await Promise.all([
     admin
       .from("registrations")
@@ -82,6 +94,7 @@ export default async function RegistrantsPage({
       <CourseEditTabs landingId={id} active="registrants" />
       <RegistrantsTable
         landingId={id}
+        interviews={interviews}
         title={(landing.course as { title?: string })?.title ?? ""}
         items={(regsResult.data ?? []) as unknown as RegistrationRow[]}
         attachments={(attachmentsResult.data ?? []) as unknown as RegistrationAttachmentRow[]}

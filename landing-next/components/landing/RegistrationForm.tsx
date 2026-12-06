@@ -10,6 +10,7 @@ import { normalizeIsraeliPhone } from "@/lib/auth/phone";
 import { normalizeReferral } from "@/lib/landing/referral";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 import { useT } from "@/lib/i18n/provider";
+import { InterviewPicker } from "./InterviewPicker";
 import type { LandingPageData } from "@/types/landing";
 
 interface RegistrationFormProps {
@@ -29,7 +30,9 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [referral, setReferral] = useState("");
-  const [interviewAvailability, setInterviewAvailability] = useState("");
+  const [interviewSlotId, setInterviewSlotId] = useState("");
+  const [slotCount, setSlotCount] = useState(0);
+  const [pickerKey, setPickerKey] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const questions = form.customQuestions ?? [];
   const [birthYear, setBirthYear] = useState("");
@@ -185,8 +188,8 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
     e.preventDefault();
     setShowValidation(true);
 
-    const interviewRequired =
-      form.requiresInterview && !interviewAvailability.trim();
+    // With an interview calendar the person must pick a slot (no calendar, nothing to pick).
+    const interviewRequired = form.requiresInterview && slotCount > 0 && !interviewSlotId;
 
     const yearNum = Number(birthYear);
     const yearNow = new Date().getFullYear();
@@ -231,7 +234,8 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       phone: phone.trim(),
       email: email.trim(),
       referral: normalizeReferral(referral) ?? "",
-      notes: interviewAvailability.trim(),
+      notes: "",
+      interviewSlotId: interviewSlotId || undefined,
       birthYear: Number(birthYear),
       parentName: parentName.trim() || undefined,
       parentPhone: parentPhone.trim() || undefined,
@@ -252,7 +256,11 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       if (result.success) {
         setFormState("success");
       } else {
-        throw new Error(result.error || "Registration failed");
+        if (result.code === "SLOT_TAKEN") {
+          setInterviewSlotId("");
+          setPickerKey((k) => k + 1); // reload the calendar so the taken time shows as taken
+        }
+        throw new Error(result.code === "SLOT_TAKEN" ? t("reg.interviewTaken") : result.error || "Registration failed");
       }
     } catch (error) {
       console.error("Registration error:", error);
@@ -486,23 +494,14 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       </div>
 
       {form.requiresInterview && (
-        <div>
-          <label className={labelClass}>
-            {t("reg.interview")} <span className="text-red-500">*</span>
-          </label>
-          <textarea
-            name="interview_availability"
-            value={interviewAvailability}
-            onChange={(e) => setInterviewAvailability(e.target.value)}
-            required
-            rows={3}
-            className={inputClass(
-              isMissing(interviewAvailability),
-              "p-4 resize-none"
-            )}
-            placeholder={t("reg.interviewPlaceholder")}
-          />
-        </div>
+        <InterviewPicker
+          key={pickerKey}
+          landingId={landingId}
+          value={interviewSlotId}
+          onChange={setInterviewSlotId}
+          onSlotCount={setSlotCount}
+          invalid={showValidation && slotCount > 0 && !interviewSlotId}
+        />
       )}
 
       {questions.map((q) => {

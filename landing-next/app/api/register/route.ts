@@ -1,3 +1,4 @@
+import { attachRegistration, claimSlot, countSlots, formatSlot, releaseSlot, type SlotRow } from "@/lib/landings/interview-slots";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { ensureProfile } from "@/lib/auth/profiles";
@@ -21,6 +22,8 @@ interface RegisterPayload {
   email?: string;
   referral?: string;
   notes?: string;
+  /** The interview slot the person picked (when the activity has an interview calendar). */
+  interviewSlotId?: string;
   birthYear?: number;
   parentName?: string;
   parentPhone?: string;
@@ -142,7 +145,7 @@ export async function POST(req: Request) {
   }
 
   // Extra questions the guide added: checked on the server against the landing's own list.
-  const landingForm = (landing?.form ?? {}) as { customQuestions?: unknown; notifyRegistrants?: unknown };
+  const landingForm = (landing?.form ?? {}) as { customQuestions?: unknown; notifyRegistrants?: unknown; requiresInterview?: unknown };
   const questions = cleanQuestions(landingForm.customQuestions);
   let answersText = "";
   if (questions.length > 0) {
@@ -151,6 +154,25 @@ export async function POST(req: Request) {
       return Response.json({ success: false, error: checked.error }, { status: 400 });
     }
     answersText = answersToText(questions, checked.answers);
+  }
+
+  // Interview calendar: the person takes one free slot. The claim is atomic, so nobody else can
+  // get the same one; if anything below fails the slot is given back.
+  let claimedSlot: SlotRow | null = null;
+  let interviewText = "";
+  if (landingForm.requiresInterview === true && isSupabaseDbEnabled() && (await countSlots(body.landingId)) > 0) {
+    const slotId = typeof body.interviewSlotId === "string" ? body.interviewSlotId : "";
+    if (!slotId) {
+      return Response.json({ success: false, error: "בחרו מועד לראיון", code: "INTERVIEW_REQUIRED" }, { status: 400 });
+    }
+    claimedSlot = await claimSlot(slotId, body.landingId, user.id);
+    if (!claimedSlot) {
+      return Response.json(
+        { success: false, error: "המועד כבר נתפס. בחרו מועד אחר", code: "SLOT_TAKEN" },
+        { status: 409 }
+      );
+    }
+    interviewText = `ראיון: ${formatSlot(claimedSlot.starts_at)}`;
   }
 
   const phoneNorm = normalizeIsraeliPhone(body.phone) || body.phone.trim();
@@ -186,24 +208,25 @@ export async function POST(req: Request) {
       const parentPhoneNorm = isMinor
         ? normalizeIsraeliPhone(body.parentPhone || "")
         : null;
-      const { error } = await admin.from("registrations").insert({
+      const { data: inserted, error } = await admin.from("registrations").insert({
         landing_id: body.landingId,
         full_name: body.fullName.trim(),
         phone: phoneNorm,
         email,
         referral: normalizeReferral(body.referral),
-        notes: composeNotes(body.notes, answersText),
+        notes: composeNotes(body.notes, [interviewText, answersText].filter(Boolean).join("\n")),
         user_id: user.id,
         birth_year: birthYear,
         parent_name: isMinor ? String(body.parentName).trim() : null,
         parent_phone: parentPhoneNorm,
         parent_consent_at: isMinor ? new Date().toISOString() : null,
         marketing_opt_in: Boolean(body.marketingOptIn),
-      });
+      }).select("id").maybeSingle();
       if (error) {
         console.error("Supabase registration insert failed:", error);
       } else {
         storedInDb = true;
+        if (claimedSlot && inserted?.id) await attachRegistration(claimedSlot.id, inserted.id as string);
       }
     } catch (error) {
       console.error("Registration error:", error);
@@ -211,6 +234,7 @@ export async function POST(req: Request) {
   }
 
   if (!storedInDb && isSupabaseDbEnabled()) {
+    if (claimedSlot) await releaseSlot(claimedSlot.id).catch(() => {});
     return Response.json(
       { success: false, error: "Failed to store registration" },
       { status: 500 }
