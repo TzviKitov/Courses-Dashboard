@@ -39,14 +39,14 @@ export default async function CoGuideRequestsPage() {
     email: r.email,
     name: r.display_name,
     landingId: r.landing_id,
-    courseTitle: titles.get(r.landing_id) ?? "קורס שנמחק",
+    courseTitle: titles.get(r.landing_id) ?? "מענה שנמחק",
     requestedBy: r.requested_by ? requesters.get(r.requested_by) ?? "מדריך" : "לא ידוע",
   }));
 
   return (
     <DashboardShell
       title="בקשות להזמנת מדריך שותף"
-      subtitle="אישור שולח למדריך החדש הזמנה למייל ומוסיף אותו לקורס"
+      subtitle="אישור שולח למדריך החדש הזמנה למייל ומוסיף אותו למענה"
     >
       <AdminSubNav />
       <RequestsList items={items} />

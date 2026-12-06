@@ -17,7 +17,7 @@ export interface StaffCourseItem {
 
 const TYPE_LABEL: Record<string, string> = {
   one_time: "אירוע",
-  training: "קורס",
+  training: "הכשרה",
   year_round: "מענה",
 };
 
@@ -42,7 +42,7 @@ const STATUS = {
 
 /** One internal course / training for the staff: picture, what it is, when, and whether it is open. */
 export function StaffCourseCard({ item }: { item: StaffCourseItem }) {
-  const type = TYPE_LABEL[item.course?.courseType ?? ""] ?? "קורס";
+  const type = TYPE_LABEL[item.course?.courseType ?? ""] ?? "מענה";
   const state = getRegistrationState({
     startDate: item.start_date,
     endDate: item.end_date,

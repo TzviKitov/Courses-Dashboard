@@ -176,13 +176,13 @@ export function EditCourseForm({
   return (
     <form onSubmit={save} className="space-y-6 max-w-3xl">
       <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">
-        <h2 className="text-base font-bold text-gray-900">פרטי הקורס</h2>
-        {field("title", "שם הקורס", { required: true })}
+        <h2 className="text-base font-bold text-gray-900">פרטי המענה</h2>
+        {field("title", "שם המענה", { required: true })}
         {field("subtitle", "כותרת משנה לפלאייר (לא מופיעה בדף, משפיעה על הבאנר הבא)")}
         {area("description", "תיאור קצר (מופיע בדף הנחיתה)", 3)}
         {area(
           "extendedDescription",
-          "מידע נוסף על הקורס",
+          "מידע נוסף על המענה",
           6,
           "שורה שמסתיימת בנקודתיים היא כותרת, ושורות שמתחילות ב־• יופיעו כמשבצות"
         )}
@@ -272,8 +272,8 @@ export function EditCourseForm({
             <span className="block text-sm font-semibold text-gray-900">הצגה בגלריה</span>
             <span className="block text-xs text-gray-500">
               {hiddenLocked
-                ? "קורס למדריכים אף פעם לא מופיע בגלריה."
-                : "כשזה כבוי הקורס לא מופיע בגלריה, ומי שיש לו את הקישור יכול להיכנס ולהירשם."}
+                ? "מענה למדריכים אף פעם לא מופיע בגלריה."
+                : "כשזה כבוי המענה לא מופיע בגלריה, ומי שיש לו את הקישור יכול להיכנס ולהירשם."}
             </span>
           </span>
           <Switch

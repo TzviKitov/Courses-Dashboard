@@ -192,6 +192,7 @@ export const PROGRAM_AREA_OPTIONS: string[] = [
   "מענה",
   "מדיה",
   'היל"ה',
+  "חדשנות",
   "פיתוח מקצועי והדרכה",
 ];
 

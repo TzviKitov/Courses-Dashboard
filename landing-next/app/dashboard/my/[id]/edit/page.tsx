@@ -26,7 +26,7 @@ export default async function EditCoursePage({
 
   if (!isSupabaseDbEnabled()) {
     return (
-      <DashboardShell title="עריכת קורס">
+      <DashboardShell title="עריכת מענה">
         <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
           נדרש USE_SUPABASE_DB=true.
         </p>
@@ -89,7 +89,7 @@ export default async function EditCoursePage({
 
   return (
     <DashboardShell
-      title={`עריכת קורס: ${initial.title || "ללא כותרת"}`}
+      title={`עריכת מענה: ${initial.title || "ללא כותרת"}`}
       actions={
         <Link
           href={`/dashboard/my/${id}`}
