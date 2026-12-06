@@ -14,13 +14,13 @@ import { MyCoursesActions } from "@/app/dashboard/my/MyCoursesActions";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "כל הקורסים | ניהול",
+  title: "כל המענים | ניהול",
 };
 
 export default async function AdminCoursesPage() {
   if (!isSupabaseDbEnabled()) {
     return (
-      <DashboardShell title="כל הקורסים">
+      <DashboardShell title="כל המענים">
         <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
           נדרש USE_SUPABASE_DB=true.
         </p>
@@ -36,16 +36,16 @@ export default async function AdminCoursesPage() {
   }
 
   return (
-    <DashboardShell title="כל הקורסים" subtitle="עריכה ומחיקה לכל הקורסים בפלטפורמה">
+    <DashboardShell title="כל המענים" subtitle="עריכה ומחיקה לכל המענים בפלטפורמה">
       <AdminSubNav />
 
       {items === null ? (
         <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
-          לא ניתן לטעון קורסים.
+          לא ניתן לטעון מענים.
         </p>
       ) : items.length === 0 ? (
         <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
-          אין קורסים.
+          אין מענים.
         </p>
       ) : (
         <ResponsiveRecords
@@ -100,7 +100,7 @@ export default async function AdminCoursesPage() {
               <table className="w-full text-sm" style={{ background: "var(--brand-surface)" }}>
                 <thead style={{ background: "var(--brand-accent-soft)" }}>
                   <tr>
-                    <Th>קורס</Th>
+                    <Th>מענה</Th>
                     <Th>בעלים</Th>
                     <Th>תאריך</Th>
                     <Th>סטטוס</Th>

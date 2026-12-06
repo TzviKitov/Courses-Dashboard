@@ -12,6 +12,7 @@ import {
   isSupabaseDbEnabled,
 } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/ssr";
+import { rememberDetailsIfBlank } from "@/lib/auth/my-details";
 import { canCreateCourses } from "@/lib/auth/admin";
 import { getProfile } from "@/lib/auth/profiles";
 import { getServerBaseUrlFromRequest } from "@/lib/server-base-url";
@@ -367,6 +368,15 @@ export async function POST(req: Request) {
         target_audience_tags: normalizeAudienceTags(metadata.target_audience_tags),
       };
       let { error } = await admin.from("landings").insert(landingRow);
+      if (!error) {
+        // The details typed here are remembered (only where nothing is saved yet) and filled in next time.
+        void rememberDetailsIfBlank(currentUser, {
+          name: details.instructor_name,
+          role: details.role,
+          phone: details.contact_phone,
+          email: details.contact_email,
+        });
+      }
       // The "religious" sector needs db/schema-batch-1.sql. Until it is applied, the course is
       // still created (the sector stays in the course data), only the gallery filter misses it.
       if (error && courseSector === "religious" && /enum|sector_kind/i.test(error.message)) {

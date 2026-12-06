@@ -93,8 +93,8 @@ export default async function LearnerProfilePage({
       title={learner.display_name || "פרופיל נער/ה"}
       subtitle={
         canSeeAllCourses
-          ? "הרשמות מכל הקורסים"
-          : "הרשמות לקורסים שלך בלבד (בקש הרשאה חוצת־קורסים להרחבה)"
+          ? "הרשמות מכל המענים"
+          : "הרשמות למענים שלך בלבד (בקש הרשאה חוצת־מענים להרחבה)"
       }
     >
       <dl className="mb-6 text-sm grid gap-2">
@@ -158,7 +158,7 @@ export default async function LearnerProfilePage({
               >
                 <thead style={{ background: "var(--brand-accent-soft)" }}>
                   <tr>
-                    <th className="p-3 text-right text-xs">קורס</th>
+                    <th className="p-3 text-right text-xs">מענה</th>
                     <th className="p-3 text-right text-xs">שם בטופס</th>
                     <th className="p-3 text-right text-xs">טלפון</th>
                     <th className="p-3 text-right text-xs">תאריך</th>

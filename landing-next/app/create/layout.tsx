@@ -22,7 +22,7 @@ export default async function CreateLayout({
         className="min-h-8 px-4 flex items-center justify-center text-center text-sm font-semibold text-white"
         style={{ background: "var(--brand-accent)" }}
       >
-        מצב ניהול פנימי · יצירת קורס
+        מצב ניהול פנימי · יצירת מענה
       </div>
       <CreateFlowHeader signInReturnTo={pathname} />
       {children}

@@ -105,7 +105,7 @@ export default async function AdminInsightsPage({
   return (
     <DashboardShell
       title="תובנות הכשרות"
-      subtitle="ניתוח קורסים, השמה ומדריכים לפי שנה / מגזר / קהל"
+      subtitle="ניתוח מענים, השמה ומדריכים לפי שנה / מגזר / קהל"
     >
       <AdminSubNav />
 
@@ -128,7 +128,7 @@ export default async function AdminInsightsPage({
       ) : (
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-            <Kpi label="קורסים שנפתחו" value={insights.coursesOpened} />
+            <Kpi label="מענים שנפתחו" value={insights.coursesOpened} />
             <Kpi label="סיימו" value={insights.completedCount} />
             <Kpi label="הושמו" value={insights.placedCount} />
             <Kpi label="שיעור השמה" value={pct(insights.placementRate)} />
@@ -199,7 +199,7 @@ export default async function AdminInsightsPage({
                     >
                       <RecordMeta
                         items={[
-                          { label: "קורסים", value: row.courses },
+                          { label: "מענים", value: row.courses },
                           { label: "נרשמים", value: row.registrants },
                           { label: "השמות", value: row.placements },
                         ]}
@@ -211,7 +211,7 @@ export default async function AdminInsightsPage({
                       <thead>
                         <tr>
                           <Th>מדריך</Th>
-                          <Th>קורסים</Th>
+                          <Th>מענים</Th>
                           <Th>נרשמים</Th>
                           <Th>השמות</Th>
                         </tr>
@@ -238,15 +238,15 @@ export default async function AdminInsightsPage({
           </section>
 
           <p className="mt-4 text-xs" style={{ color: "var(--brand-text-muted)" }}>
-            שאלות נפוצות: אילו קורסים נפתחו השנה בתחום/מגזר — סננו למעלה. דירוג לפי צפיות,
-            נרשמים, סיום או השמה — ברשימת הקורסים. מי מוביל בהשמה — טבלת המדריכים.
+            שאלות נפוצות: אילו מענים נפתחו השנה בתחום/מגזר — סננו למעלה. דירוג לפי צפיות,
+            נרשמים, סיום או השמה — ברשימת המענים. מי מוביל בהשמה — טבלת המדריכים.
           </p>
           <Link
             href="/dashboard/admin/courses"
             className="inline-block mt-2 text-xs underline hover-wiggle"
             style={{ color: "var(--brand-accent)" }}
           >
-            לרשימת כל הקורסים
+            לרשימת כל המענים
           </Link>
         </>
       )}
@@ -346,10 +346,10 @@ function CourseRanking({
       >
         <div>
           <h2 className="text-sm font-semibold" style={{ color: "var(--brand-accent)" }}>
-            רשימת הקורסים
+            רשימת המענים
           </h2>
           <p className="text-xs mt-0.5" style={{ color: "var(--brand-text-muted)" }}>
-            {courses.length} קורסים
+            {courses.length} מענים
             {instructor ? " למדריך/ה שנבחר/ה" : ""}
           </p>
         </div>
@@ -368,7 +368,7 @@ function CourseRanking({
       <div className="p-2">
         {courses.length === 0 ? (
           <p className="p-4 text-center text-sm" style={{ color: "var(--brand-text-muted)" }}>
-            אין קורסים לסינון הזה
+            אין מענים לסינון הזה
           </p>
         ) : (
           <ResponsiveRecords
@@ -411,7 +411,7 @@ function CourseRanking({
                 <table className="w-full text-sm">
                   <thead>
                     <tr>
-                      <Th>קורס</Th>
+                      <Th>מענה</Th>
                       <Th>מדריך/ה</Th>
                       <Th>צפיות</Th>
                       <Th>נרשמים</Th>

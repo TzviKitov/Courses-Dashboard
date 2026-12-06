@@ -33,7 +33,7 @@ export function RequestLearnersAccessButton() {
         onClick={onClick}
         className="av-btn av-btn-primary w-full whitespace-normal"
       >
-        {status === "done" ? "הבקשה נשלחה" : "בקש גישה לנתוני נערים מכל הקורסים"}
+        {status === "done" ? "הבקשה נשלחה" : "בקש גישה לנתוני נערים מכל המענים"}
       </button>
       {message && (
         <p

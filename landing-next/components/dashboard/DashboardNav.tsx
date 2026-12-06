@@ -58,11 +58,11 @@ export async function DashboardNav({
             title="אזור אישי לנרשמים יתווסף בהמשך"
             style={{ color: "var(--color-text-muted)", cursor: "not-allowed" }}
           >
-            הקורסים שלי
+            המענים שלי
           </span>
         ) : (
           <NavLink href={myCoursesHref} prefix={myCoursesHref.startsWith("/dashboard/my")} className={staffLinkClass}>
-            {pendingInstructor ? "סטטוס הרשמה" : "הקורסים שלי"}
+            {pendingInstructor ? "סטטוס הרשמה" : "המענים שלי"}
           </NavLink>
         )
       )}

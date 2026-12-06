@@ -53,19 +53,19 @@ export function BulkCourseGallery({
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
-          throw new Error(data.error || "מחיקת הקורסים נכשלה");
+          throw new Error(data.error || "מחיקת המענים נכשלה");
         }
 
         setConfirmOpen(false);
         leaveSelectionMode();
         toast(
-          ids.length === 1 ? "הקורס נמחק" : `${ids.length} קורסים נמחקו`,
+          ids.length === 1 ? "המענה נמחק" : `${ids.length} מענים נמחקו`,
           "success"
         );
         router.refresh();
       } catch (error) {
         toast(
-          error instanceof Error ? error.message : "מחיקת הקורסים נכשלה",
+          error instanceof Error ? error.message : "מחיקת המענים נכשלה",
           "error"
         );
       }
@@ -88,7 +88,7 @@ export function BulkCourseGallery({
               <>
                 <div className="min-w-0">
                   <p className="font-bold" style={{ color: "var(--color-text)" }}>
-                    בחירת קורסים למחיקה
+                    בחירת מענים למחיקה
                   </p>
                   <p
                     className="text-sm tabular-nums"
@@ -142,7 +142,7 @@ export function BulkCourseGallery({
                     ניהול מהיר
                   </p>
                   <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-                    אפשר לבחור ולמחוק כמה קורסים ישירות מהגלריה
+                    אפשר לבחור ולמחוק כמה מענים ישירות מהגלריה
                   </p>
                 </div>
                 <button
@@ -275,14 +275,14 @@ function DeleteConfirmationDialog({
           </span>
         </div>
         <h2 id={titleId} className="text-xl sm:text-2xl font-bold leading-tight">
-          האם אתם בטוחים שתרצו למחוק את הקורסים הנבחרים?
+          האם אתם בטוחים שתרצו למחוק את המענים הנבחרים?
         </h2>
         <p
           id={descriptionId}
           className="mt-3 text-sm sm:text-base leading-6"
           style={{ color: "var(--color-text-muted)" }}
         >
-          {count === 1 ? "קורס אחד יימחק, ואפשר לשחזר אותו עד 30 יום." : `${count} קורסים יימחקו, ואפשר לשחזר אותם עד 30 יום.`}
+          {count === 1 ? "מענה אחד יימחק, ואפשר לשחזר אותו עד 30 יום." : `${count} מענים יימחקו, ואפשר לשחזר אותם עד 30 יום.`}
           {" "}לא ניתן לבטל פעולה זו.
         </p>
         <div className="mt-7 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
@@ -302,7 +302,7 @@ function DeleteConfirmationDialog({
             disabled={pending}
             style={{ background: "#b3261e", color: "#fff" }}
           >
-            {pending ? "מוחקים…" : `כן, למחוק ${count === 1 ? "קורס" : `${count} קורסים`}`}
+            {pending ? "מוחקים…" : `כן, למחוק ${count === 1 ? "מענה" : `${count} מענים`}`}
           </button>
         </div>
       </section>
