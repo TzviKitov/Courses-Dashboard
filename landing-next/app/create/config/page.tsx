@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { StaffSuggestionList, useStaffSuggestions } from "@/components/dashboard/StaffSuggestions";
 import { useRouter } from "next/navigation";
 import type { CourseData, LandingFontMode } from "@/types/course";
 import {
@@ -57,6 +58,8 @@ export default function LandingConfigPage() {
   const [paymentLink, setPaymentLink] = useState("");
   const [hidden, setHidden] = useState(false);
   const [coGuideEmail, setCoGuideEmail] = useState("");
+  const [coGuideFocus, setCoGuideFocus] = useState(false);
+  const coGuideSuggestions = useStaffSuggestions(coGuideEmail, coGuideFocus);
   const [notifyRegistrants, setNotifyRegistrants] = useState(false);
   const [showContactPublic, setShowContactPublic] = useState(true);
   const [myContactEmail, setMyContactEmail] = useState("");
@@ -596,15 +599,32 @@ export default function LandingConfigPage() {
                   <p className="text-xs text-gray-500 mb-2">
                     מייל של המדריך. תישלח בקשה למנהל, ואחרי האישור המדריך יקבל הזמנה למייל ויוכל לנהל את המענה.
                   </p>
-                  <input
-                    type="email"
-                    value={coGuideEmail}
-                    onChange={(e) => setCoGuideEmail(e.target.value)}
-                    onBlur={() => updateLandingConfig()}
-                    placeholder="name@example.com"
-                    dir="ltr"
-                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all placeholder:text-gray-400"
-                  />
+                  <div className="relative">
+                    <input
+                      type="email"
+                      value={coGuideEmail}
+                      onChange={(e) => setCoGuideEmail(e.target.value)}
+                      onFocus={() => setCoGuideFocus(true)}
+                      onBlur={() => {
+                        setCoGuideFocus(false);
+                        updateLandingConfig();
+                      }}
+                      placeholder="שם או מייל של מדריך"
+                      dir="ltr"
+                      autoComplete="off"
+                      className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all placeholder:text-gray-400"
+                    />
+                    {coGuideFocus && (
+                      <StaffSuggestionList
+                        items={coGuideSuggestions}
+                        onPick={(p) => {
+                          setCoGuideEmail(p.email);
+                          setCoGuideFocus(false);
+                          persistFontAndConfig({ co_guide_email: p.email });
+                        }}
+                      />
+                    )}
+                  </div>
                 </div>
 
                 {/* Contact person visibility (on by default) */}
