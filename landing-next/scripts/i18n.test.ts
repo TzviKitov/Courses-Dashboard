@@ -266,3 +266,22 @@ describe("the /ar address", () => {
     assert.equal(fromReq(new Request("https://x.test/", { headers: { "x-av-lang": "he" } })), "he");
   });
 });
+
+describe("the bare address opens in Hebrew", () => {
+  it("resets only for a typed, bookmarked or cross-site arrival on the public entry pages", async () => {
+    const { isFreshEntry } = await import("../lib/i18n/lang");
+    assert.equal(isFreshEntry("/", "none"), true);
+    assert.equal(isFreshEntry("/", "cross-site"), true);
+    assert.equal(isFreshEntry("/dashboard", "none"), true);
+    assert.equal(isFreshEntry("/", "same-origin"), false);
+    assert.equal(isFreshEntry("/", "same-site"), false);
+    assert.equal(isFreshEntry("/", null), false);
+    assert.equal(isFreshEntry("/l/abc", "none"), false);
+    assert.equal(isFreshEntry("/ar", "none"), false);
+  });
+  it("a Hebrew header from the proxy wins over the cookie", async () => {
+    const { langFromRequest: fromReq } = await import("../lib/i18n/lang");
+    assert.equal(fromReq(new Request("https://x.test/", { headers: { "x-av-lang": "he", cookie: "av-lang=ar" } })), "he");
+  });
+});
+

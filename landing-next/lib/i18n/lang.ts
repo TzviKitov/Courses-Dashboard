@@ -41,7 +41,8 @@ export function parseLang(value: unknown): Lang {
  * presses the language button.
  */
 export function langFromRequest(request: Request): Lang {
-  if (request.headers.get(LANG_HEADER) === "ar") return "ar";
+  const forced = request.headers.get(LANG_HEADER);
+  if (forced === "ar" || forced === "he") return forced;
   const cookie = request.headers.get("cookie") ?? "";
   for (const part of cookie.split(";")) {
     const [name, ...rest] = part.trim().split("=");
@@ -53,6 +54,17 @@ export function langFromRequest(request: Request): Lang {
 /** Only these public pages are translated; every other page (admin, create, privacy, ...) stays Hebrew. */
 export function isTranslatedPath(pathname: string): boolean {
   return pathname === "/" || pathname === "/dashboard" || pathname.startsWith("/l/");
+}
+
+/**
+ * Opening the bare address (typed, bookmarked, or from WhatsApp/another site) always starts in
+ * Hebrew, even if an earlier visit left the Arabic cookie. Moving around inside the site keeps the
+ * visitor's language. The browser says how the page was reached in Sec-Fetch-Site: "none" (typed or
+ * bookmarked) or "cross-site" (a link from elsewhere); a missing header changes nothing.
+ */
+export function isFreshEntry(pathname: string, secFetchSite: string | null): boolean {
+  if (pathname !== "/" && pathname !== "/dashboard") return false;
+  return secFetchSite === "none" || secFetchSite === "cross-site";
 }
 
 /** The language the switch button offers. */
