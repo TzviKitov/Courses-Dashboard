@@ -13,7 +13,7 @@ import {
   isDisabledUser,
 } from "@/lib/auth/session-policy";
 import { getUserRole } from "@/lib/auth/types";
-import { LANG_COOKIE, LANG_COOKIE_MAX_AGE, LANG_HEADER, isArPath, stripArPrefix } from "@/lib/i18n/lang";
+import { LANG_COOKIE, LANG_COOKIE_MAX_AGE, LANG_HEADER, isArPath, isFreshEntry, stripArPrefix } from "@/lib/i18n/lang";
 
 function redirectPreservingCookies(
   url: URL,
@@ -55,6 +55,26 @@ export async function proxy(request: NextRequest) {
       secure: process.env.NODE_ENV === "production",
     });
     return rewritten;
+  }
+
+  // The bare address opens in Hebrew when someone arrives from outside (typed, bookmark, a shared link),
+  // even if an earlier visit left the Arabic cookie. Language is kept when moving inside the site.
+  if (
+    isFreshEntry(request.nextUrl.pathname, request.headers.get("sec-fetch-site")) &&
+    request.cookies.get(LANG_COOKIE)?.value === "ar"
+  ) {
+    const forwarded = new Headers(request.headers);
+    forwarded.set(LANG_HEADER, "he");
+    forwarded.set("x-pathname", request.nextUrl.pathname);
+    const res = NextResponse.next({ request: { headers: forwarded } });
+    res.headers.set("x-pathname", request.nextUrl.pathname);
+    res.cookies.set(LANG_COOKIE, "he", {
+      path: "/",
+      maxAge: LANG_COOKIE_MAX_AGE,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+    return res;
   }
 
   const { pathname, search } = request.nextUrl;
