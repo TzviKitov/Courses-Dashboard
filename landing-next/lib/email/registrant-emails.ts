@@ -27,7 +27,8 @@ export function buildRegistrationConfirmation(opts: {
     ["ימים", s(schedule.days)],
     ["שעות", s(schedule.time)],
     ["מיקום", s(course.location)],
-    ["איש קשר", [s(course.instructorName), s(course.contactPhone), s(course.contactEmail)].filter(Boolean).join(" · ")],
+    // hidden from the youth on the page, so also not in their email
+    ["איש קשר", course.showContactPublicly === false ? "" : [s(course.instructorName), s(course.contactPhone), s(course.contactEmail)].filter(Boolean).join(" · ")],
   ].filter((r): r is [string, string] => Boolean(r[1]));
 
   const link = opts.baseUrl ? `${opts.baseUrl.replace(/\/$/, "")}/l/${opts.landingId}` : "";

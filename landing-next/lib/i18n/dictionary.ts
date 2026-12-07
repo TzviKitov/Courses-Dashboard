@@ -216,6 +216,7 @@ export const DICTIONARY = {
   "detail.gender": { he: "הפרדה מגדרית", ar: "الفصل حسب الجنس" },
   "detail.courseType": { he: "סוג", ar: "النوع" },
   "detail.programAreas": { he: "מאיפה בקידום", ar: "المنطقة أو المجال" },
+  "detail.contactStaff": { he: "פרטי קשר (לצוות בלבד)", ar: "بيانات التواصل (للطاقم فقط)" },
   "detail.contact": { he: "לפרטים נוספים", ar: "لتفاصيل أكثر" },
 
   // ---------------------------------------------------------------- registration (card, sheet, form)

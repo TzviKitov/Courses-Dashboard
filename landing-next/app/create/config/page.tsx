@@ -58,6 +58,8 @@ export default function LandingConfigPage() {
   const [hidden, setHidden] = useState(false);
   const [coGuideEmail, setCoGuideEmail] = useState("");
   const [notifyRegistrants, setNotifyRegistrants] = useState(false);
+  const [showContactPublic, setShowContactPublic] = useState(true);
+  const [myContactEmail, setMyContactEmail] = useState("");
   const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
   const [requiresInterview, setRequiresInterview] = useState(false);
   const [landingFontMode, setLandingFontMode] = useState<LandingFontMode>("same");
@@ -73,6 +75,14 @@ export default function LandingConfigPage() {
       link.href = url;
       document.head.appendChild(link);
     }
+  }, []);
+
+  // The guide's own contact email, so we do not suggest adding them as their own co-guide.
+  useEffect(() => {
+    fetch("/api/me/details", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setMyContactEmail(String(j?.details?.contactEmail ?? "")))
+      .catch(() => {});
   }, []);
 
   // Load from localStorage on mount
@@ -112,6 +122,7 @@ export default function LandingConfigPage() {
         setHidden(Boolean(data.landing_config.hidden));
         setCoGuideEmail(data.landing_config.co_guide_email || "");
         setNotifyRegistrants(Boolean(data.landing_config.notify_registrants));
+        setShowContactPublic(data.landing_config.show_contact_public !== false);
         setCustomQuestions(cleanQuestions(data.landing_config.custom_questions));
       }
 
@@ -153,6 +164,7 @@ export default function LandingConfigPage() {
     hidden?: boolean;
     co_guide_email?: string;
     notify_registrants?: boolean;
+    show_contact_public?: boolean;
     custom_questions?: CustomQuestion[];
   }) => ({
     extended_description: overrides?.extended_description ?? extendedDescription,
@@ -165,6 +177,7 @@ export default function LandingConfigPage() {
     hidden: overrides?.hidden ?? hidden,
     co_guide_email: (overrides?.co_guide_email ?? coGuideEmail).trim(),
     notify_registrants: overrides?.notify_registrants ?? notifyRegistrants,
+    show_contact_public: overrides?.show_contact_public ?? showContactPublic,
     custom_questions: overrides?.custom_questions ?? customQuestions,
   });
 
@@ -178,6 +191,7 @@ export default function LandingConfigPage() {
     hidden?: boolean;
     co_guide_email?: string;
     notify_registrants?: boolean;
+    show_contact_public?: boolean;
     custom_questions?: CustomQuestion[];
     landing_font_mode?: LandingFontMode;
     landing_font_id?: string;
@@ -225,6 +239,7 @@ export default function LandingConfigPage() {
     hidden?: boolean;
     co_guide_email?: string;
     notify_registrants?: boolean;
+    show_contact_public?: boolean;
     custom_questions?: CustomQuestion[];
   }) => {
     persistFontAndConfig(overrides);
@@ -559,7 +574,7 @@ export default function LandingConfigPage() {
                       נדרש ראיון קבלה
                     </p>
                     <p className="text-xs text-gray-500 mt-1">
-                      אם מופעל, יתווסף שדה &quot;זמינות לראיון&quot; בטופס
+                      אם מופעל, הנרשמים יבחרו מועד פנוי ביומן (מגדירים ימים ושעות אחרי יצירת המענה)
                     </p>
                   </div>
                   <Switch
@@ -590,6 +605,46 @@ export default function LandingConfigPage() {
                     dir="ltr"
                     className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all placeholder:text-gray-400"
                   />
+                </div>
+
+                {/* Contact person visibility (on by default) */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900">הצגת פרטי איש הקשר באתר לנוער</p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {showContactPublic
+                          ? "דלוק: הטלפון של איש הקשר מופיע בדף המענה לכולם."
+                          : "כבוי: הפרטים לא מוצגים לנוער. רכזים ומדריכים מחוברים יראו אותם, עם סימון שהם לצוות בלבד."}
+                      </p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        אפשר לכתוב כאיש קשר גם רכז או רכזת אחרים. מי שעוד לא במערכת אפשר להוסיף כמדריך שותף, והוא יקבל הזמנה.
+                      </p>
+                    </div>
+                    <Switch
+                      label="הצגת פרטי איש הקשר באתר לנוער"
+                      checked={showContactPublic}
+                      onChange={(checked) => {
+                        setShowContactPublic(checked);
+                        persistFontAndConfig({ show_contact_public: checked });
+                      }}
+                    />
+                  </div>
+                  {courseData?.course_details.contact_email &&
+                    courseData.course_details.contact_email.trim().toLowerCase() !== myContactEmail.toLowerCase() &&
+                    coGuideEmail.trim().toLowerCase() !== courseData.course_details.contact_email.trim().toLowerCase() && (
+                      <button
+                        type="button"
+                        className="av-btn av-btn-secondary"
+                        onClick={() => {
+                          const email = courseData.course_details.contact_email.trim();
+                          setCoGuideEmail(email);
+                          persistFontAndConfig({ co_guide_email: email });
+                        }}
+                      >
+                        להוסיף את {courseData.course_details.contact_email.trim()} כמדריך שותף
+                      </button>
+                    )}
                 </div>
 
                 {/* Show in gallery switch (on by default) */}
@@ -626,7 +681,7 @@ export default function LandingConfigPage() {
                     </label>
                     <p className="text-xs text-gray-500 mt-1">
                       {notifyRegistrants
-                        ? "פעיל: מי שנרשם עם חשבון שיש לו מייל (Google, Microsoft או מייל) יקבל מייל אישור עם פרטי הפעילות. מי שנרשם ב-SMS בלבד לא יקבל."
+                        ? "פעיל: מי שנרשם עם חשבון שיש לו מייל (Google או מייל) יקבל מייל אישור עם פרטי הפעילות. מי שנרשם ב-SMS בלבד לא יקבל."
                         : "כבוי: לא נשלחת שום הודעה לנרשמים. אפשר להפעיל כשרוצים."}
                     </p>
                   </div>

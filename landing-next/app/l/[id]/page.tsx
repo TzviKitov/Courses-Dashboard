@@ -12,7 +12,8 @@ import { getLandingById } from "@/lib/landings/get-landing";
 import { getRegistrationState } from "@/lib/landings/availability";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
-import { userCanManageLanding } from "@/lib/auth/admin";
+import { isPendingInstructor, userCanManageLanding } from "@/lib/auth/admin";
+import { getUserRole } from "@/lib/auth/types";
 import { LanguageSwitch } from "@/components/ui/LanguageSwitch";
 import { tr } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
@@ -27,6 +28,18 @@ async function viewerCanManage(id: string): Promise<boolean> {
     if (!user) return false;
     const { data } = await getSupabaseAdmin().from("landings").select("owner_id").eq("id", id).maybeSingle();
     return data ? await userCanManageLanding(user, id, data.owner_id) : false;
+  } catch {
+    return false;
+  }
+}
+
+/** Signed-in guides and admins (approved), who may see contact details that are hidden from the public. */
+async function isStaffViewer(): Promise<boolean> {
+  try {
+    const user = await getCurrentUser();
+    if (!user) return false;
+    const role = getUserRole(user);
+    return (role === "admin" || role === "instructor") && !isPendingInstructor(user);
   } catch {
     return false;
   }
@@ -70,6 +83,7 @@ export default async function LandingPage({
   }
 
   const manageable = await viewerCanManage(id);
+  const viewerIsStaff = await isStaffViewer();
 
   // Get font family from theme, default to Heebo
   const storedFont = data.theme?.fontFamily || "Heebo";
@@ -157,6 +171,7 @@ export default async function LandingPage({
               course={data.course}
               partnerLogos={data.assets.partnerLogos}
               lang={lang}
+              viewerIsStaff={viewerIsStaff}
             />
 
             <LandingRegistration

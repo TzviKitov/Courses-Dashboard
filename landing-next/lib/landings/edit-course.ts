@@ -27,6 +27,7 @@ export interface CourseEdits {
   role?: unknown;
   contactPhone?: unknown;
   contactEmail?: unknown;
+  showContactPublicly?: unknown;
   startDate?: unknown;
   endDate?: unknown;
   interviewDate?: unknown;
@@ -133,6 +134,7 @@ export function applyCourseEdits(
   setOptional(course, "role", text(edits.role, SHORT));
   setOptional(course, "contactPhone", text(edits.contactPhone, 40));
   setOptional(course, "contactEmail", text(edits.contactEmail, 254));
+  if (typeof edits.showContactPublicly === "boolean") course.showContactPublicly = edits.showContactPublicly;
 
   let startDate = existing.startDate;
   let endDate = existing.endDate;

@@ -11,6 +11,7 @@ import {
   SECTOR_OPTIONS,
   TARGET_AUDIENCE_LABELS,
 } from "@/types/course";
+import { contactViewFor } from "@/lib/landings/contact-visibility";
 import { scheduleDatesLabel } from "@/lib/landings/date-range";
 import { labelFor, localizeAudienceText, tr, type Lang } from "@/lib/i18n";
 
@@ -18,9 +19,12 @@ interface CourseDetailsProps {
   course: LandingPageData["course"];
   partnerLogos?: LandingPageData["assets"]["partnerLogos"];
   lang?: Lang;
+  /** Signed-in guide or admin: sees contact details that are hidden from the public. */
+  viewerIsStaff?: boolean;
 }
 
-export function CourseDetails({ course, partnerLogos, lang = "he" }: CourseDetailsProps) {
+export function CourseDetails({ course, partnerLogos, lang = "he", viewerIsStaff = false }: CourseDetailsProps) {
+  const contact = contactViewFor(course, viewerIsStaff);
   const sectorOption =
     course.sector && course.sector !== "general"
       ? SECTOR_OPTIONS.find((o) => o.value === course.sector)
@@ -59,7 +63,11 @@ export function CourseDetails({ course, partnerLogos, lang = "he" }: CourseDetai
       label: tr(lang, "detail.programAreas"),
       value: course.programAreas?.length ? course.programAreas.join(", ") : undefined,
     },
-    { icon: "call", label: tr(lang, "detail.contact"), value: course.contactPhone },
+    {
+      icon: "call",
+      label: contact?.staffOnly ? tr(lang, "detail.contactStaff") : tr(lang, "detail.contact"),
+      value: contact?.text,
+    },
   ].filter((d) => d.value); // Only show items with values
 
   const logos = partnerLogos?.filter((l) => l.url) || [];

@@ -31,6 +31,7 @@ export interface EditCourseValues {
   role: string;
   contactPhone: string;
   contactEmail: string;
+  showContactPublicly: boolean;
   startDate: string;
   endDate: string;
   interviewDate: string;
@@ -232,6 +233,23 @@ export function EditCourseForm({
           {field("organization", "שם הארגון (אם יש)")}
           {field("contactPhone", "טלפון", { type: "tel", ltr: true })}
           {field("contactEmail", "מייל", { type: "email", ltr: true })}
+          <div className="sm:col-span-2 flex items-start justify-between gap-3">
+            <span>
+              <span className="block text-sm font-semibold text-gray-900">הצגת פרטי איש הקשר באתר לנוער</span>
+              <span className="block text-xs text-gray-500">
+                {v.showContactPublicly
+                  ? "דלוק: הטלפון של איש הקשר מופיע בדף המענה לכולם."
+                  : "כבוי: הפרטים לא מוצגים לנוער. רכזים ומדריכים מחוברים רואים אותם, עם סימון שהם לצוות בלבד."}
+                {" "}
+                אפשר לכתוב כאן גם את הפרטים של רכז או רכזת אחרים.
+              </span>
+            </span>
+            <Switch
+              label="הצגת פרטי איש הקשר באתר לנוער"
+              checked={v.showContactPublicly}
+              onChange={(checked) => set("showContactPublicly", checked)}
+            />
+          </div>
           {field("price", "מחיר (ש״ח)", { type: "number", ltr: true })}
           <ProgramAreaPicker value={v.programAreas} onChange={(next) => set("programAreas", next)} />
         </div>
@@ -243,14 +261,14 @@ export function EditCourseForm({
         {toggle(
           "requiresInterview",
           "נדרש ראיון קבלה",
-          "יתווסף שדה זמינות לראיון בטופס ההרשמה"
+          "הנרשמים יבחרו מועד פנוי ביומן הראיונות (הימים והשעות מוגדרים בלשונית ראיונות)"
         )}
         <div className="flex items-start justify-between gap-3">
           <span>
             <span className="block text-sm font-semibold text-gray-900">שליחת הודעת אישור לנרשמים</span>
             <span className="block text-xs text-gray-500">
               {v.notifyRegistrants
-                ? "פעיל: מי שנרשם עם חשבון שיש לו מייל (Google, Microsoft או מייל) יקבל מייל אישור עם פרטי הפעילות. מי שנרשם ב-SMS בלבד לא יקבל."
+                ? "פעיל: מי שנרשם עם חשבון שיש לו מייל (Google או מייל) יקבל מייל אישור עם פרטי הפעילות. מי שנרשם ב-SMS בלבד לא יקבל."
                 : "כבוי: לא נשלחת שום הודעה לנרשמים."}
             </span>
           </span>
