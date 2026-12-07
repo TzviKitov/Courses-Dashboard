@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useToast } from "@/components/ui/Toast";
+import { StaffSuggestionList, useStaffSuggestions } from "@/components/dashboard/StaffSuggestions";
 
 export interface CoGuideItem {
   userId: string;
@@ -38,6 +39,9 @@ export function CoGuidesPanel({
   const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  // which field is being typed in, so the matching guides can be suggested under it
+  const [focus, setFocus] = useState<"name" | "email" | null>(null);
+  const suggestions = useStaffSuggestions(focus === "name" ? name : email, focus !== null);
   const [isPending, startTransition] = useTransition();
   const [inviteLink, setInviteLink] = useState<string | null>(null);
 
@@ -145,25 +149,55 @@ export function CoGuidesPanel({
             );
           }}
         >
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="שם המדריך (אופציונלי)"
-            maxLength={80}
-            className="sm:w-48 h-12 px-4 rounded-lg border bg-white text-gray-900"
-            style={{ borderColor: "var(--brand-border)" }}
-          />
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="מייל של המדריך השותף"
-            dir="ltr"
-            required
-            className="flex-1 h-12 px-4 rounded-lg border bg-white text-gray-900"
-            style={{ borderColor: "var(--brand-border)" }}
-          />
+          <div className="relative sm:w-56">
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onFocus={() => setFocus("name")}
+              onBlur={() => setFocus((f) => (f === "name" ? null : f))}
+              placeholder="שם המדריך (אופציונלי)"
+              maxLength={80}
+              autoComplete="off"
+              className="w-full h-12 px-4 rounded-lg border bg-white text-gray-900"
+              style={{ borderColor: "var(--brand-border)" }}
+            />
+            {focus === "name" && (
+              <StaffSuggestionList
+                items={suggestions}
+                onPick={(p) => {
+                  setName(p.name);
+                  setEmail(p.email);
+                  setFocus(null);
+                }}
+              />
+            )}
+          </div>
+          <div className="relative flex-1">
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onFocus={() => setFocus("email")}
+              onBlur={() => setFocus((f) => (f === "email" ? null : f))}
+              placeholder="מייל של המדריך השותף"
+              dir="ltr"
+              required
+              autoComplete="off"
+              className="w-full h-12 px-4 rounded-lg border bg-white text-gray-900"
+              style={{ borderColor: "var(--brand-border)" }}
+            />
+            {focus === "email" && (
+              <StaffSuggestionList
+                items={suggestions}
+                onPick={(p) => {
+                  setName(p.name);
+                  setEmail(p.email);
+                  setFocus(null);
+                }}
+              />
+            )}
+          </div>
           <button
             type="submit"
             disabled={isPending}
