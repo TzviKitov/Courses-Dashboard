@@ -52,6 +52,8 @@ export interface CourseDetails {
   role: string;
   contact_phone: string;
   contact_email: string;
+  /** Show the contact details on the public (youth) site. Missing = shown. */
+  show_contact_public?: boolean;
   course_type: CourseType | "";
   age_range: string;
   sector: Sector | "";
@@ -137,8 +139,6 @@ export interface GeneratedAssets {
 export interface LandingConfig {
   /** Send the registrant a confirmation email after registering (default off). */
   notify_registrants?: boolean;
-  /** Show the contact person's details on the public (youth) site. false = staff only. Default on. */
-  show_contact_public?: boolean;
   /** Extra registration questions. */
   custom_questions?: import("@/lib/landings/custom-questions").CustomQuestion[];
   extended_description: string;
@@ -342,6 +342,7 @@ export const defaultCourseData: CourseData = {
     role: "",
     contact_phone: "",
     contact_email: "",
+    show_contact_public: true,
     course_type: "",
     age_range: "",
     sector: "",
