@@ -153,6 +153,7 @@ Values with `{name}` keep the placeholder as is. Some values start or end with a
 | `detail.gender` | הפרדה מגדרית | الفصل حسب الجنس |
 | `detail.courseType` | סוג | النوع |
 | `detail.programAreas` | מאיפה בקידום | المنطقة أو المجال |
+| `detail.contactStaff` | פרטי קשר (לצוות בלבד) | بيانات التواصل (للطاقم فقط) |
 | `detail.contact` | לפרטים נוספים | لتفاصيل أكثر |
 | `reg.title` | הרשמה לקורס | التسجيل في الدورة |
 | `reg.intro` | השאירו פרטים ונחזור אליכם לשיחת היכרות | اتركوا تفاصيلكم وسنتواصل معكم لمحادثة تعارف |

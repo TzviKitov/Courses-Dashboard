@@ -45,6 +45,8 @@ export interface LandingPageData {
     role?: string;
     contactPhone?: string;
     contactEmail?: string;
+    /** false = the contact details are for signed-in staff only. Missing = shown (older pages). */
+    showContactPublicly?: boolean;
   };
 
   // Visual assets - URLs only (Supabase Storage). No base64.

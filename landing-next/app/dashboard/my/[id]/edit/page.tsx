@@ -70,6 +70,7 @@ export default async function EditCoursePage({
     role: str(course.role),
     contactPhone: str(course.contactPhone),
     contactEmail: str(course.contactEmail),
+    showContactPublicly: course.showContactPublicly !== false,
     startDate: landing.start_date ?? str(schedule.startDate),
     endDate: landing.end_date ?? str(schedule.endDate),
     interviewDate: str(schedule.interviewDate),

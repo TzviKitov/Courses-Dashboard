@@ -939,6 +939,9 @@ export function CourseForm() {
                   />
                 </label>
               </div>
+              <p className="text-xs text-gray-500 -mt-3">
+                אפשר לכתוב כאן גם את הפרטים של רכז או רכזת אחרים. בשלב האחרון בוחרים אם להציג אותם באתר לנוער.
+              </p>
               </div>
 
               <div className={wizardStep === 1 ? "space-y-6" : "hidden"}>
