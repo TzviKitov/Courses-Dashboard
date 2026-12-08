@@ -12,7 +12,13 @@ import {
   type RowProblem,
 } from "@/lib/admin/bulk-guides";
 
-type Checked = BulkRow & { exists: boolean; neverSignedIn: boolean };
+/** The chosen role is higher than the one the existing account has: the account is lifted (the higher permission wins). */
+function liftsRole(existing: string | null | undefined, chosen: string): boolean {
+  const rank: Record<string, number> = { student: 0, instructor: 1, admin: 2 };
+  return (rank[chosen] ?? 0) > (rank[existing ?? ""] ?? 0);
+}
+
+type Checked = BulkRow & { exists: boolean; neverSignedIn: boolean; existingRole?: string | null };
 
 type ResultStatus =
   | "created"
@@ -20,6 +26,8 @@ type ResultStatus =
   | "created_email_failed"
   | "reinvited"
   | "reinvited_link_only"
+  | "upgraded"
+  | "upgraded_link_only"
   | "exists"
   | "invalid"
   | "error";
@@ -39,6 +47,8 @@ const STATUS_LABEL: Record<ResultStatus, string> = {
   created_email_failed: "נוצר, המייל נכשל",
   reinvited: "הקישור האישי נשלח שוב",
   reinvited_link_only: "הקישור האישי מוכן",
+  upgraded: "ההרשאה הוגדלה ונשלח מייל",
+  upgraded_link_only: "ההרשאה הוגדלה, הקישור מוכן",
   exists: "כבר קיים",
   invalid: "לא תקין",
   error: "שגיאה",
@@ -75,20 +85,24 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
 
   const stuck = useMemo(() => (rows ?? []).filter((r) => !r.problem && r.exists && r.neverSignedIn), [rows]);
   const ready = useMemo(
-    () => (rows ?? []).filter((r) => !r.problem && (!r.exists || (reinviteExisting && r.neverSignedIn))),
-    [rows, reinviteExisting]
+    () =>
+      (rows ?? []).filter(
+        (r) => !r.problem && (!r.exists || (reinviteExisting && r.neverSignedIn) || liftsRole(r.existingRole, role))
+      ),
+    [rows, reinviteExisting, role]
   );
   const counts = useMemo(() => {
     const list = rows ?? [];
     const by = (p: RowProblem) => list.filter((r) => r.problem === p).length;
     return {
       ready: ready.length,
-      exists: list.filter((r) => !r.problem && r.exists).length,
+      exists: list.filter((r) => !r.problem && r.exists && !liftsRole(r.existingRole, role)).length,
+      lifted: list.filter((r) => !r.problem && r.exists && liftsRole(r.existingRole, role)).length,
       duplicate: by("duplicate"),
       invalid: by("invalid_email"),
       missingName: by("missing_name"),
     };
-  }, [rows, ready]);
+  }, [rows, ready, role]);
 
   const check = async () => {
     setResults([]);
@@ -110,13 +124,14 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
       const body = await res.json();
       if (!res.ok || !body.success) throw new Error(body.error || "הבדיקה נכשלה");
       setRows(
-        (body.rows as (BulkRow & { problem: RowProblem | null; exists: boolean; neverSignedIn: boolean })[]).map((r) => ({
+        (body.rows as (BulkRow & { problem: RowProblem | null; exists: boolean; neverSignedIn: boolean; existingRole?: string | null })[]).map((r) => ({
           line: r.line,
           name: r.name,
           email: r.email,
           problem: r.problem ?? undefined,
           exists: r.exists,
           neverSignedIn: Boolean(r.neverSignedIn),
+          existingRole: r.existingRole ?? null,
         }))
       );
     } catch (e) {
@@ -181,7 +196,7 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
     reader.readAsText(file, "utf-8");
   };
 
-  const created = results.filter((r) => r.status.startsWith("created") || r.status.startsWith("reinvited"));
+  const created = results.filter((r) => r.status.startsWith("created") || r.status.startsWith("reinvited") || r.status.startsWith("upgraded"));
   const needLinks = results.filter((r) => r.inviteLink);
   const failed = results.filter((r) => r.status === "error" || r.status === "invalid");
 
@@ -266,6 +281,11 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
           )}
           <div className="flex flex-wrap gap-2 text-xs">
             <span className="px-3 py-1 rounded-full bg-green-100 text-green-900">{counts.ready} יווצרו</span>
+            {counts.lifted > 0 && (
+              <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-900">
+                {counts.lifted} כבר במערכת בהרשאה נמוכה יותר: יועלו להרשאה שבחרתם וישלח להם מייל
+              </span>
+            )}
             {counts.exists > 0 && (
               <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900">{counts.exists} כבר במערכת, לא יתווספו שוב</span>
             )}
@@ -299,6 +319,8 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
                     <td className="p-2">
                       {r.problem ? (
                         <span className="text-red-700">{PROBLEM_LABEL_HE[r.problem]}</span>
+                      ) : r.exists && liftsRole(r.existingRole, role) ? (
+                        <span className="text-blue-800">כבר במערכת, תוגדל ההרשאה ויישלח מייל</span>
                       ) : r.exists ? (
                         <span className="text-amber-800">
                           כבר במערכת, לא יתווסף

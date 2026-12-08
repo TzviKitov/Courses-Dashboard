@@ -47,15 +47,19 @@ export function buildInstructorInviteEmail(opts: {
   displayName?: string | null;
   inviterName?: string | null;
   joinUrl: string;
+  /** "admin": an invitation to the management team instead of the guides team. */
+  role?: "instructor" | "admin";
 }): { subject: string; html: string; text: string } {
   const name = opts.displayName?.trim() || "";
   const inviter = opts.inviterName?.trim() || "";
   const greeting = name ? `היי ${name},` : "היי,";
   // No gender slashes ("הזמין/ה") and no brackets: they read like a template and
   // render badly in right-to-left clients.
-  const subject = `הזמנה להצטרף לצוות המדריכים ב${SITE_NAME}`;
+  const isAdmin = opts.role === "admin";
+  const team = isAdmin ? "צוות הניהול" : "צוות המדריכים";
+  const subject = `הזמנה להצטרף ל${team} ב${SITE_NAME}`;
   const from = inviter ? `מ${inviter}` : "ממנהלי המערכת";
-  const intro = `קיבלת הזמנה ${from} להצטרף לצוות המדריכים ב${SITE_NAME}.`;
+  const intro = `קיבלת הזמנה ${from} להצטרף ל${team} ב${SITE_NAME}.${isAdmin ? " ההרשאה כוללת ניהול מענים, מדריכים ונרשמים." : ""}`;
   const about = `${SITE_NAME} היא מערכת ל${SITE_DESCRIPTION}.`;
   const how = "כדי להצטרף, פותחים את הקישור ובוחרים איך להיכנס:";
   const ignore = "אם לא ציפית להזמנה הזאת, אפשר פשוט להתעלם ממנה.";
@@ -78,8 +82,10 @@ export async function sendInstructorInviteEmail(opts: {
   displayName?: string | null;
   inviterName?: string | null;
   setPasswordUrl: string;
+  role?: "instructor" | "admin";
 }): Promise<SendEmailResult> {
   const { subject, html, text } = buildInstructorInviteEmail({
+    role: opts.role,
     displayName: opts.displayName,
     inviterName: opts.inviterName,
     joinUrl: opts.setPasswordUrl,

@@ -190,6 +190,8 @@ export interface ExistingAccount {
   neverSignedIn: boolean;
   /** Auth user id (used to build the person's permanent welcome link). */
   userId?: string;
+  /** The account's current role (student, instructor or admin). */
+  role?: string;
 }
 
 /**
@@ -199,9 +201,9 @@ export interface ExistingAccount {
 export function markExisting<T extends BulkRow>(
   rows: T[],
   existing: Map<string, ExistingAccount>
-): (T & { exists: boolean; neverSignedIn: boolean; userId?: string })[] {
+): (T & { exists: boolean; neverSignedIn: boolean; userId?: string; existingRole?: string })[] {
   return rows.map((r) => {
     const found = r.problem ? undefined : existing.get(r.email.toLowerCase());
-    return { ...r, exists: Boolean(found), neverSignedIn: Boolean(found?.neverSignedIn), userId: found?.userId };
+    return { ...r, exists: Boolean(found), neverSignedIn: Boolean(found?.neverSignedIn), userId: found?.userId, existingRole: found?.role };
   });
 }
