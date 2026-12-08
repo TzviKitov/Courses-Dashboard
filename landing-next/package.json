@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test scripts/security-checks.test.ts scripts/email-checks.test.ts scripts/course-sections.test.ts scripts/brand-tokens.test.ts scripts/banner-details.test.ts scripts/banner-layout.test.ts scripts/bulk-guides.test.ts scripts/product-batch.test.ts scripts/custom-questions.test.ts scripts/i18n.test.ts scripts/sign-in-status.test.ts scripts/welcome-token.test.ts scripts/oauth-callback.test.ts scripts/date-range.test.ts scripts/revision.test.ts scripts/my-details.test.ts scripts/trash.test.ts scripts/interview-slots.test.ts scripts/contact-visibility.test.ts scripts/staff-search.test.ts",
+    "test": "tsx --test scripts/security-checks.test.ts scripts/email-checks.test.ts scripts/course-sections.test.ts scripts/brand-tokens.test.ts scripts/banner-details.test.ts scripts/banner-layout.test.ts scripts/bulk-guides.test.ts scripts/product-batch.test.ts scripts/custom-questions.test.ts scripts/i18n.test.ts scripts/sign-in-status.test.ts scripts/welcome-token.test.ts scripts/oauth-callback.test.ts scripts/date-range.test.ts scripts/revision.test.ts scripts/my-details.test.ts scripts/trash.test.ts scripts/interview-slots.test.ts scripts/contact-visibility.test.ts scripts/staff-search.test.ts scripts/elevate-account.test.ts",
     "migrate:landings": "tsx scripts/migrate-landings.ts",
     "i18n:review": "tsx scripts/generate-arabic-review.ts"
   },

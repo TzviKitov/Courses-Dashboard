@@ -1,5 +1,6 @@
 import { requireAdminApi } from "@/lib/admin/require-admin";
 import { inviteInstructor, resendInvite } from "@/lib/admin/invite-instructor";
+import { elevateExisting, needsUpgrade } from "@/lib/admin/elevate-account";
 import {
   BULK_BATCH_SIZE,
   PROBLEM_LABEL_HE,
@@ -31,6 +32,8 @@ type Status =
   | "created_email_failed"
   | "reinvited"
   | "reinvited_link_only"
+  | "upgraded"
+  | "upgraded_link_only"
   | "exists"
   | "invalid"
   | "error";
@@ -49,11 +52,18 @@ interface RowResult {
 async function existingAccounts(): Promise<Map<string, ExistingAccount>> {
   const admin = getSupabaseAdmin();
   const accounts = new Map<string, ExistingAccount>();
+  const { data: profileRows, error: profileError } = await admin.from("profiles").select("id, role").limit(5000);
+  if (profileError) throw profileError;
+  const roleById = new Map((profileRows ?? []).map((p) => [p.id as string, p.role as string]));
   for (let page = 1; page <= 50; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
     if (error) throw error;
     for (const u of data.users) {
-      if (u.email) accounts.set(u.email.toLowerCase(), { neverSignedIn: !u.last_sign_in_at, userId: u.id });
+      if (u.email) accounts.set(u.email.toLowerCase(), {
+        neverSignedIn: !u.last_sign_in_at,
+        userId: u.id,
+        role: roleById.get(u.id),
+      });
     }
     if (data.users.length < 200) break;
   }
@@ -99,6 +109,7 @@ export async function POST(req: Request) {
           problem: r.problem ?? null,
           exists: r.exists,
           neverSignedIn: r.neverSignedIn,
+          existingRole: r.existingRole ?? null,
         })),
       });
     } catch (e) {
@@ -157,6 +168,40 @@ export async function POST(req: Request) {
     const base = { line: row.line, name: row.name, email: row.email };
     if (row.problem) {
       results.push({ ...base, status: "invalid", message: PROBLEM_LABEL_HE[row.problem] });
+      continue;
+    }
+    // Already has an account, but a lower permission than the one chosen now: the higher one wins.
+    // The account is lifted and the invitation is sent (it is the first one for most of them).
+    if (row.exists && row.userId && needsUpgrade(row.existingRole, role)) {
+      try {
+        const r = await elevateExisting({
+          userId: row.userId,
+          email: row.email,
+          displayName: row.name,
+          role,
+          origin,
+          actorId: gate.user.id,
+          sendEmail,
+          req,
+        });
+        if (!r.ok) {
+          results.push({ ...base, status: "error", message: r.error });
+        } else if (r.warning) {
+          results.push({ ...base, status: "created_email_failed", message: r.warning, inviteLink: r.inviteLink });
+        } else if (sendEmail) {
+          results.push({ ...base, status: "upgraded", message: role === "admin" ? "כבר היה קיים כמדריך/ה. הוגדר/ה מנהל/ת ונשלח מייל הזמנה" : "ההרשאה הוגדלה ונשלח מייל הזמנה" });
+        } else {
+          results.push({ ...base, status: "upgraded_link_only", message: "ההרשאה הוגדלה. הקישור האישי מוכן לשליחה", inviteLink: r.inviteLink });
+        }
+      } catch (e) {
+        console.error("bulk upgrade row failed:", e);
+        results.push({ ...base, status: "error", message: "שגיאה לא צפויה" });
+      }
+      if (sendEmail) await new Promise((res) => setTimeout(res, 600));
+      continue;
+    }
+    if (row.exists && row.existingRole === "admin" && role !== "admin") {
+      results.push({ ...base, status: "exists", message: "כבר מנהל/ת במערכת. ההרשאה העליונה נשארת" });
       continue;
     }
     if (row.exists && row.neverSignedIn && row.userId && body.reinviteExisting === true) {
@@ -233,6 +278,7 @@ export async function POST(req: Request) {
       rows: results.length,
       created: count("created") + count("created_link_only") + count("created_email_failed"),
       reinvited: count("reinvited") + count("reinvited_link_only"),
+      upgraded: count("upgraded") + count("upgraded_link_only"),
       exists: count("exists"),
       failed: count("error") + count("invalid"),
     },

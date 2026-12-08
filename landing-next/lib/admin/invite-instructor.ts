@@ -1,9 +1,24 @@
 import { validatePassword } from "@/lib/auth/password";
 import { ensureProfile, getProfile, syncAuthAppMetadata } from "@/lib/auth/profiles";
 import { buildWelcomeLink } from "@/lib/auth/welcome-token";
+import { elevateExisting } from "@/lib/admin/elevate-account";
 import { sendInstructorInviteEmail } from "@/lib/email/auth-emails";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { logAuditEvent } from "@/lib/security/audit";
+
+/** The auth user id of an email, or null. Reads the accounts page by page (there are only a few hundred). */
+async function findUserIdByEmail(email: string): Promise<string | null> {
+  const admin = getSupabaseAdmin();
+  const wanted = email.trim().toLowerCase();
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) return null;
+    const hit = data.users.find((u) => (u.email ?? "").toLowerCase() === wanted);
+    if (hit) return hit.id;
+    if (data.users.length < 200) break;
+  }
+  return null;
+}
 
 export type InviteResult =
   | { ok: true; userId: string; warning?: string; inviteLink?: string }
@@ -44,6 +59,30 @@ export async function inviteInstructor(opts: {
     app_metadata: { role, status: "active" },
   });
   if (error || !data.user) {
+    // The email already has an account: one person, one account. The higher permission wins.
+    if (error && /already|registered|exists|duplicate/i.test(error.message)) {
+      const existingId = await findUserIdByEmail(opts.email);
+      if (existingId) {
+        const lifted = await elevateExisting({
+          userId: existingId,
+          email: opts.email,
+          displayName: opts.displayName,
+          role,
+          origin: opts.origin,
+          actorId: opts.actorId,
+          sendEmail: opts.sendEmail !== false,
+          req: opts.req,
+        });
+        if (!lifted.ok) return { ok: false, error: lifted.error };
+        return {
+          ok: true,
+          userId: existingId,
+          ...(lifted.inviteLink ? { inviteLink: lifted.inviteLink } : {}),
+          ...(lifted.warning ? { warning: lifted.warning } : {}),
+          ...(lifted.outcome === "upgraded" ? {} : { warning: "כבר במערכת. לא נוצר חשבון נוסף" }),
+        };
+      }
+    }
     return { ok: false, error: error?.message || "Create user failed" };
   }
 
