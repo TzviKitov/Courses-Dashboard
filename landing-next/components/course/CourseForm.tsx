@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { Switch } from "@/components/ui/Switch";
 import { useRouter } from "next/navigation";
 import type {
   AudienceCategory,
@@ -939,9 +940,30 @@ export function CourseForm() {
                   />
                 </label>
               </div>
-              <p className="text-xs text-gray-500 -mt-3">
-                אפשר לכתוב כאן גם את הפרטים של רכז או רכזת אחרים. בשלב האחרון בוחרים אם להציג אותם באתר לנוער.
-              </p>
+              <div className="flex items-start justify-between gap-4 rounded-xl border border-gray-200 bg-white p-4">
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">פרסום הפרטים גם באתר לנוער</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {courseData.course_details.show_contact_public !== false
+                      ? "דלוק: הטלפון של איש הקשר מופיע בדף המענה, יחד עם פרסום המענה."
+                      : "כבוי: הפרטים לא מוצגים לנוער. רכזים ומדריכים מחוברים רואים אותם."}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    אפשר לכתוב כאן גם את הפרטים של רכז או רכזת אחרים, ולא חובה להציג את הפרטים שלך.
+                  </p>
+                </div>
+                <Switch
+                  label="פרסום הפרטים גם באתר לנוער"
+                  checked={courseData.course_details.show_contact_public !== false}
+                  onChange={(checked) =>
+                    setCourseData((prev) => {
+                      const updated = { ...prev, course_details: { ...prev.course_details, show_contact_public: checked } };
+                      saveToStorage(updated);
+                      return updated;
+                    })
+                  }
+                />
+              </div>
               </div>
 
               <div className={wizardStep === 1 ? "space-y-6" : "hidden"}>

@@ -61,7 +61,6 @@ export default function LandingConfigPage() {
   const [coGuideFocus, setCoGuideFocus] = useState(false);
   const coGuideSuggestions = useStaffSuggestions(coGuideEmail, coGuideFocus);
   const [notifyRegistrants, setNotifyRegistrants] = useState(false);
-  const [showContactPublic, setShowContactPublic] = useState(true);
   const [myContactEmail, setMyContactEmail] = useState("");
   const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
   const [requiresInterview, setRequiresInterview] = useState(false);
@@ -125,7 +124,6 @@ export default function LandingConfigPage() {
         setHidden(Boolean(data.landing_config.hidden));
         setCoGuideEmail(data.landing_config.co_guide_email || "");
         setNotifyRegistrants(Boolean(data.landing_config.notify_registrants));
-        setShowContactPublic(data.landing_config.show_contact_public !== false);
         setCustomQuestions(cleanQuestions(data.landing_config.custom_questions));
       }
 
@@ -167,7 +165,6 @@ export default function LandingConfigPage() {
     hidden?: boolean;
     co_guide_email?: string;
     notify_registrants?: boolean;
-    show_contact_public?: boolean;
     custom_questions?: CustomQuestion[];
   }) => ({
     extended_description: overrides?.extended_description ?? extendedDescription,
@@ -180,7 +177,6 @@ export default function LandingConfigPage() {
     hidden: overrides?.hidden ?? hidden,
     co_guide_email: (overrides?.co_guide_email ?? coGuideEmail).trim(),
     notify_registrants: overrides?.notify_registrants ?? notifyRegistrants,
-    show_contact_public: overrides?.show_contact_public ?? showContactPublic,
     custom_questions: overrides?.custom_questions ?? customQuestions,
   });
 
@@ -194,7 +190,6 @@ export default function LandingConfigPage() {
     hidden?: boolean;
     co_guide_email?: string;
     notify_registrants?: boolean;
-    show_contact_public?: boolean;
     custom_questions?: CustomQuestion[];
     landing_font_mode?: LandingFontMode;
     landing_font_id?: string;
@@ -242,7 +237,6 @@ export default function LandingConfigPage() {
     hidden?: boolean;
     co_guide_email?: string;
     notify_registrants?: boolean;
-    show_contact_public?: boolean;
     custom_questions?: CustomQuestion[];
   }) => {
     persistFontAndConfig(overrides);
@@ -627,29 +621,8 @@ export default function LandingConfigPage() {
                   </div>
                 </div>
 
-                {/* Contact person visibility (on by default) */}
+                {/* Suggest adding the contact person (typed in step 1) as a co-guide */}
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-semibold text-gray-900">הצגת פרטי איש הקשר באתר לנוער</p>
-                      <p className="text-xs text-gray-500 mt-1">
-                        {showContactPublic
-                          ? "דלוק: הטלפון של איש הקשר מופיע בדף המענה לכולם."
-                          : "כבוי: הפרטים לא מוצגים לנוער. רכזים ומדריכים מחוברים יראו אותם, עם סימון שהם לצוות בלבד."}
-                      </p>
-                      <p className="text-xs text-gray-500 mt-1">
-                        אפשר לכתוב כאיש קשר גם רכז או רכזת אחרים. מי שעוד לא במערכת אפשר להוסיף כמדריך שותף, והוא יקבל הזמנה.
-                      </p>
-                    </div>
-                    <Switch
-                      label="הצגת פרטי איש הקשר באתר לנוער"
-                      checked={showContactPublic}
-                      onChange={(checked) => {
-                        setShowContactPublic(checked);
-                        persistFontAndConfig({ show_contact_public: checked });
-                      }}
-                    />
-                  </div>
                   {courseData?.course_details.contact_email &&
                     courseData.course_details.contact_email.trim().toLowerCase() !== myContactEmail.toLowerCase() &&
                     coGuideEmail.trim().toLowerCase() !== courseData.course_details.contact_email.trim().toLowerCase() && (

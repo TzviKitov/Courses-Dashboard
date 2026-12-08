@@ -111,6 +111,7 @@ interface CourseData {
     role?: string;
     contact_phone?: string;
     contact_email?: string;
+    show_contact_public?: boolean;
     course_type?: string;
     age_range?: string;
     sector?: string;
@@ -148,7 +149,6 @@ interface CourseData {
     custom_questions?: unknown;
     extended_description?: string;
     requires_interview?: boolean;
-    show_contact_public?: boolean;
     referral_options?: string[];
     faq_text?: string;
     syllabus_text?: string;
@@ -307,7 +307,7 @@ export async function POST(req: Request) {
       role: details.role || undefined,
       contactPhone: details.contact_phone || undefined,
       contactEmail: details.contact_email || undefined,
-      showContactPublicly: landingConfig.show_contact_public !== false,
+      showContactPublicly: details.show_contact_public !== false,
     };
 
     const themeRecord = {
