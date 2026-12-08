@@ -12,6 +12,7 @@ const LINKS: { href: string; label: string; exact?: boolean }[] = [
   { href: "/dashboard/admin/logos", label: "לוגואים" },
   { href: "/dashboard/admin/usage", label: "יומן שימוש" },
   { href: "/dashboard/admin/privacy", label: "בקשות פרטיות" },
+  { href: "/dashboard/admin/help", label: "הדרכה" },
 ];
 
 export function AdminSubNav() {

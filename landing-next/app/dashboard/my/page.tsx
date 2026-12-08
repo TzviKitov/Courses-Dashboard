@@ -109,6 +109,14 @@ export default async function MyDashboardPage() {
       title="המענים שלי"
       subtitle={`מחובר כ-${user.email ?? "מדריך"}. כאן מוצגים המענים שלך, ומתחתיהם הכשרות ומענים לצוות.`}
       actions={
+        <div className="flex gap-2">
+        <Link
+          href="/dashboard/my/help"
+          className="px-3 py-2 text-xs font-medium rounded-md border hover-nudge"
+          style={{ borderColor: "var(--brand-border)", color: "var(--brand-text-muted)" }}
+        >
+          הדרכה
+        </Link>
         <form action="/auth/sign-out" method="post">
           <button
             type="submit"
@@ -121,6 +129,7 @@ export default async function MyDashboardPage() {
             התנתק
           </button>
         </form>
+        </div>
       }
     >
       <MyDetailsCard />
