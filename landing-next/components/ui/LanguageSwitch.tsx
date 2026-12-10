@@ -8,6 +8,9 @@ const NATIVE_NAME: Record<Lang, string> = { he: "עברית", ar: "العربي�
  * /api/lang, so it works without JavaScript; the route sets the cookie and comes back here.
  */
 export function LanguageSwitch({ lang }: { lang: Lang }) {
+  // Hebrew is the default and the Arabic site is reached through the /ar address, so the
+  // button only shows once someone is already reading Arabic (to get back to Hebrew).
+  if (lang === "he") return null;
   const next = otherLang(lang);
   return (
     <form action="/api/lang" method="post" className="shrink-0">
