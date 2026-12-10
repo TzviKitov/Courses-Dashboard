@@ -154,7 +154,7 @@ export default async function LandingPage({
           <LanguageSwitch lang={lang} />
           <a
             href="/dashboard"
-            className="inline-flex items-center gap-1.5 text-sm font-medium min-h-11"
+            className="ms-auto inline-flex items-center gap-1.5 text-sm font-medium min-h-11"
             style={{ color: "var(--color-text-muted)" }}
           >
             <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 20 }}>
