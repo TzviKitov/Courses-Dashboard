@@ -1,6 +1,16 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { readVerifierCookie, sealVerifier, verifierCookieName } from "@/lib/auth/pkce-state";
+import {
+  buildGoogleAuthUrl,
+  GOOGLE_CALLBACK_PATH,
+  GOOGLE_STATE_COOKIE,
+  googleClientId,
+  googleDirectEnabled,
+  hashNonce,
+  randomToken,
+  sealGoogleState,
+} from "@/lib/auth/google-direct";
 import { sanitizeRedirectPath } from "@/lib/auth/guards";
 import { getAuthOrigin, getSupabaseServer } from "@/lib/supabase/ssr";
 
@@ -36,6 +46,38 @@ export async function GET(req: Request) {
       { success: false, error: "Unsupported provider" },
       { status: 400 }
     );
+  }
+
+  // Municipal computers block *.supabase.co, so when the Google client is configured here the site
+  // talks to Google itself and the browser never visits Supabase (see lib/auth/google-direct.ts).
+  if (googleDirectEnabled()) {
+    const nonce = randomToken();
+    const csrf = randomToken();
+    let state: string;
+    try {
+      state = sealGoogleState({ nonce, csrf, intent, redirect: redirectTo, landingId });
+    } catch (err) {
+      console.error("Google sign-in: could not seal state:", err);
+      return NextResponse.json({ success: false, error: "Failed to start OAuth" }, { status: 500 });
+    }
+    const res = NextResponse.redirect(
+      buildGoogleAuthUrl({
+        clientId: googleClientId(),
+        redirectUri: `${origin}${GOOGLE_CALLBACK_PATH}`,
+        state,
+        nonceHash: hashNonce(nonce),
+      })
+    );
+    res.cookies.set(GOOGLE_STATE_COOKIE, csrf, {
+      httpOnly: true,
+      // Google returns with a cross-site POST (form_post): a Lax cookie would not come along.
+      secure: origin.startsWith("https://"),
+      sameSite: origin.startsWith("https://") ? "none" : "lax",
+      path: GOOGLE_CALLBACK_PATH,
+      maxAge: 15 * 60,
+    });
+    res.headers.set("Cache-Control", "private, no-store");
+    return res;
   }
 
   const callbackParams = new URLSearchParams({
