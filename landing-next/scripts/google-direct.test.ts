@@ -58,3 +58,17 @@ describe("direct Google sign-in (no *.supabase.co in the browser)", () => {
     assert.equal(csrfMatches("abc", undefined), false);
   });
 });
+
+describe("signed OAuth intent on /auth/callback", async () => {
+  const { signIntent, trustedIntent } = await import("../lib/auth/signed-intent");
+  it("keeps a signed known intent", () => {
+    assert.equal(trustedIntent("student", signIntent("student")), "student");
+    assert.equal(trustedIntent("instructor", signIntent("instructor")), "instructor");
+  });
+  it("treats unsigned, altered or unknown intents as a plain login", () => {
+    assert.equal(trustedIntent("student", null), "login");
+    assert.equal(trustedIntent("instructor", signIntent("student")), "login");
+    assert.equal(trustedIntent("instructor_signup", signIntent("instructor_signup")), "login");
+    assert.equal(trustedIntent(null, "x"), "login");
+  });
+});
