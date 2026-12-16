@@ -291,3 +291,28 @@ SMS_ISRAEL_ONLY=true
 
 `GET /api/learners/[userId]` — admin always; instructor only if `can_view_all_learners` **and** the learner registered to at least one of the instructor’s courses.
 
+
+## Google sign-in that works on municipal computers (direct Google flow)
+
+The municipality's web filter blocks `*.supabase.co`. Supabase's own Google flow sends the browser
+to `<project>.supabase.co/auth/v1/authorize` and back to `<project>.supabase.co/auth/v1/callback`,
+so it is blocked there. Now the site talks to Google itself: `/auth/oauth` → accounts.google.com,
+and Google posts an ID token back to `/auth/google/callback` (`response_type=id_token`,
+`response_mode=form_post`). The server signs in with `signInWithIdToken`, which checks Google's
+signature, the client ID and the nonce. The browser only sees this site and Google, and no client
+secret is involved.
+
+The Google client is Avuyoyo's own: Google Cloud project `avuyoyo-login` (account
+abuyoyo.curses@gmail.com), client `839548922223-j27ha46dgrk6c5d2orvnm4ejtbuenrg5`, published to
+production. Its Authorized redirect URIs are already set:
+`https://avuyoyo.youth-knowledge-center.work/auth/google/callback`,
+`https://courses-dashboard-eta.vercel.app/auth/google/callback`,
+`http://localhost:3000/auth/google/callback`.
+
+**Before deploying this**, in Supabase → Auth → Providers → Google → *Client IDs*, add that client
+ID after the existing one, comma-separated, and save (needs Owner/Admin on the Supabase org).
+Without it Supabase refuses the token and Google sign-in fails. *Skip nonce checks* stays off.
+
+Optional: `GOOGLE_CLIENT_ID` uses another client; `GOOGLE_DIRECT_SIGNIN=off` goes back to
+Supabase's own flow. Same buttons, same links, same roles and intents either way (the logic lives
+in `lib/auth/finish-sign-in.ts`, shared by both return routes).
