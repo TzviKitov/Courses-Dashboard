@@ -12,6 +12,7 @@ import {
   sealGoogleState,
 } from "@/lib/auth/google-direct";
 import { sanitizeRedirectPath } from "@/lib/auth/guards";
+import { signIntent } from "@/lib/auth/signed-intent";
 import { getAuthOrigin, getSupabaseServer } from "@/lib/supabase/ssr";
 
 type Provider = "google";
@@ -85,6 +86,7 @@ export async function GET(req: Request) {
     intent,
   });
   if (landingId) callbackParams.set("landingId", landingId);
+  callbackParams.set("is", signIntent(intent));
 
   const supabase = await getSupabaseServer();
   const { data, error } = await supabase.auth.signInWithOAuth({
