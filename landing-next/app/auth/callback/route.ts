@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sanitizeRedirectPath } from "@/lib/auth/guards";
 import { finishOAuthSignIn, redirectKeepingCookies } from "@/lib/auth/finish-sign-in";
+import { trustedIntent } from "@/lib/auth/signed-intent";
 import {
   createSupabaseRouteHandlerClient,
   getAuthOrigin,
@@ -12,7 +13,8 @@ import {
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
-  const intent = url.searchParams.get("intent") || "login";
+  // Only an intent signed by /auth/oauth counts; anything else is a plain login (see signed-intent).
+  const intent = trustedIntent(url.searchParams.get("intent"), url.searchParams.get("is"));
   const redirect = sanitizeRedirectPath(
     url.searchParams.get("redirect") || "/dashboard"
   );
