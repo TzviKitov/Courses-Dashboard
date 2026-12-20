@@ -305,7 +305,7 @@ secret is involved.
 The Google client is Avuyoyo's own: Google Cloud project `avuyoyo-login` (account
 abuyoyo.curses@gmail.com), client `839548922223-j27ha46dgrk6c5d2orvnm4ejtbuenrg5`, published to
 production. Its Authorized redirect URIs are already set:
-`https://avuyoyo.youth-knowledge-center.work/auth/google/callback`,
+`https://abuyoyo.youth-knowledge-center.work/auth/google/callback`,
 `https://courses-dashboard-eta.vercel.app/auth/google/callback`,
 `http://localhost:3000/auth/google/callback`.
 
