@@ -19,6 +19,80 @@ function dist(r: number, g: number, b: number, bg: readonly [number, number, num
   return Math.sqrt(dr * dr + dg * dg + db * db);
 }
 
+const HOLE_MAX = 0.015; // an enclosed background pocket is a "hole" only up to this share of the image
+const BADGE_AREA = 0.1; // a solid shape bigger than this share of the image...
+const BADGE_FILL = 0.6; // ...that fills this much of its box is a badge: its inner white is content
+
+/**
+ * Pockets of background colour that the edge fill could not reach, such as the inside of the letter
+ * ם or ס, are made transparent too (marks them in `removed`). Not inside a solid badge, where white
+ * lettering is part of the logo.
+ */
+function clearEnclosedHoles(
+  data: Uint8Array,
+  width: number,
+  height: number,
+  bg: readonly [number, number, number],
+  removed: Uint8Array
+): void {
+  const n = width * height;
+  const label = new Int32Array(n); // 0 none, >0 pocket id, <0 ink component id
+  const label2 = (p: number) => label[p];
+  const isBg = (p: number) => dist(data[p * 4], data[p * 4 + 1], data[p * 4 + 2], bg) <= TOLERANCE;
+  const flood = (start: number, want: (p: number) => boolean, id: number) => {
+    const st = [start];
+    label[start] = id;
+    const members: number[] = [];
+    let minX = width, maxX = 0, minY = height, maxY = 0;
+    while (st.length) {
+      const p = st.pop() as number;
+      members.push(p);
+      const x = p % width;
+      const y = (p - x) / width;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      const nb = [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, y > 0 ? p - width : -1, y < height - 1 ? p + width : -1];
+      for (const q of nb) {
+        if (q >= 0 && !label[q] && !removed[q] && want(q)) {
+          label[q] = id;
+          st.push(q);
+        }
+      }
+    }
+    return { members, box: (maxX - minX + 1) * (maxY - minY + 1) };
+  };
+
+  // pockets (background-coloured, not removed) and ink components (everything else not removed)
+  const pockets: { members: number[] }[] = [];
+  const ink: { area: number; box: number }[] = [];
+  for (let p = 0; p < n; p++) {
+    if (removed[p] || label[p]) continue;
+    if (isBg(p)) {
+      pockets.push({ members: flood(p, isBg, pockets.length + 1).members });
+    } else {
+      const r = flood(p, (q) => !isBg(q), -(ink.length + 1));
+      ink.push({ area: r.members.length, box: r.box });
+    }
+  }
+  for (let i = 0; i < pockets.length; i++) {
+    const m = pockets[i].members;
+    if (m.length / n > HOLE_MAX) continue;
+    // the ink around the pocket
+    let enclosing = -1;
+    for (const p of m) {
+      const x = p % width;
+      const nbs = [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p >= width ? p - width : -1, p + width < n ? p + width : -1];
+      for (const q of nbs) if (q >= 0 && label2(q) < 0) { enclosing = -label2(q) - 1; break; }
+      if (enclosing >= 0) break;
+    }
+    const c = enclosing >= 0 ? ink[enclosing] : undefined;
+    if (c && c.area / n > BADGE_AREA && c.area / c.box > BADGE_FILL) continue;
+    for (const p of m) removed[p] = 1;
+  }
+}
+
 /** RGBA pixels in, RGBA pixels out (same size). Returns null when nothing should change. */
 export function clearBackground(
   data: Uint8Array,
@@ -78,7 +152,9 @@ export function clearBackground(
   let count = 0;
   for (let i = 0; i < n; i++) count += removed[i];
   if (count / n < 0.03) return null; // nothing worth removing
-  if (count / n > 0.97) return null; // the logo is the same colour as its surround: keep it
+  if (count / n > 0.995) return null; // the logo is the same colour as its surround: keep it
+
+  clearEnclosedHoles(data, width, height, bg, removed);
 
   const out = new Uint8Array(data);
   for (let p = 0; p < n; p++) {
