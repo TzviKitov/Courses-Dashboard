@@ -8,6 +8,7 @@ import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { userCanManageLanding } from "@/lib/auth/admin";
 import { DesignEditor, type DesignEditorCourse } from "./DesignEditor";
 import { CourseEditTabs } from "@/components/dashboard/CourseEditTabs";
+import { bannerIsOnScene } from "@/lib/banner/scene-check";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ export default async function EditDesignPage({
 
   const { data: landing } = await getSupabaseAdmin()
     .from("landings")
-    .select("id, owner_id, course, assets")
+    .select("id, owner_id, course, assets, theme")
     .eq("id", id)
     .maybeSingle();
 
@@ -50,6 +51,31 @@ export default async function EditDesignPage({
   const course = (landing.course ?? {}) as Json;
   const schedule = (course.schedule ?? {}) as Json;
   const assets = (landing.assets ?? {}) as Json;
+
+  // Can the banner be redrawn on the saved picture (no new AI picture)? Only when the saved
+  // background really is the text-free scene the banner was made on.
+  let canRecompose = false;
+  const bannerUrl = str(assets.bannerFullUrl);
+  const backgroundUrl = str(assets.backgroundFullUrl);
+  if (bannerUrl && backgroundUrl && bannerUrl !== backgroundUrl) {
+    try {
+      const [b, g] = await Promise.all(
+        [bannerUrl, backgroundUrl].map(async (u) => {
+          const res = await fetch(u);
+          if (!res.ok) throw new Error("fetch failed");
+          return Buffer.from(await res.arrayBuffer());
+        })
+      );
+      canRecompose = await bannerIsOnScene(b, g);
+    } catch {
+      canRecompose = false;
+    }
+  }
+  const rawLogos = Array.isArray(assets.bannerLogos) ? (assets.bannerLogos as Json[]) : [];
+  const savedLogos = rawLogos
+    .filter((l) => str(l.id) && str(l.name) && str(l.url))
+    .map((l) => ({ id: str(l.id), name: str(l.name), url: str(l.url) }));
+  const theme = (landing.theme ?? {}) as Json;
 
   const initial: DesignEditorCourse = {
     title: str(course.title),
@@ -81,7 +107,13 @@ export default async function EditDesignPage({
       }
     >
       <CourseEditTabs landingId={id} active="design" />
-      <DesignEditor landingId={id} initial={initial} />
+      <DesignEditor
+        landingId={id}
+        initial={initial}
+        canRecompose={canRecompose}
+        savedLogos={savedLogos}
+        savedFontName={str(theme.fontFamily)}
+      />
     </DashboardShell>
   );
 }

@@ -58,6 +58,8 @@ export interface LandingAssets {
   backgroundFullUrl?: string;
   backgroundThumbUrl?: string;
   partnerLogos?: { id: string; name: string; url: string }[];
+  /** The logos drawn on the banner, so the design editor can put them back when it redraws it. */
+  bannerLogos?: { id: string; name: string; url: string }[];
 }
 
 /** Row stored in the `brand_logos` table (admin-managed library). */
