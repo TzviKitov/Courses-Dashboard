@@ -17,6 +17,7 @@ import { clientIpFromRequest } from "@/lib/security/request-meta";
 import { getServerBaseUrlFromRequest } from "@/lib/server-base-url";
 import { MAX_LOGOS } from "@/lib/logos/composite-banner";
 import { municipalityFirst } from "@/lib/logos/order";
+import { removeLogoBackground } from "@/lib/logos/remove-background";
 import { buildRevisionText } from "@/lib/banner/revision";
 import { buildDetailsText, detailsLineAvailable } from "@/lib/logos/details-line";
 import {
@@ -121,7 +122,10 @@ async function fetchLogoBytes(
     const buf = new Uint8Array(await res.arrayBuffer());
     const kind = detectFileKind(buf);
     if (kind === "png" || kind === "jpeg" || kind === "webp" || kind === "gif") {
-      return buf;
+      // A logo saved earlier without transparency (a white or coloured box around it) gets its
+      // plain surround removed here, so it sits cleanly on the banner. Already-transparent
+      // logos come back unchanged, and a failure keeps the original.
+      return new Uint8Array(await removeLogoBackground(buf));
     }
     if (looksLikeSvg(buf)) return buf;
     console.warn("Logo bytes are not a usable image:", absolute);
