@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { removeLogoBackground } from "@/lib/logos/remove-background";
 import { getSupabaseAdmin, STORAGE_BUCKET, isSupabaseConfigured } from "./server";
 
 export interface ImageVariants {
@@ -165,7 +166,9 @@ export async function uploadLogoImage(
     );
   }
 
-  const pngBuffer = await sharp(Buffer.from(bytes), { density: 144 })
+  // every logo that comes in loses its plain surround and is saved on a transparent background
+  const cleaned = await removeLogoBackground(bytes);
+  const pngBuffer = await sharp(cleaned, { density: 144 })
     .resize({ width: 800, height: 800, fit: "inside", withoutEnlargement: true })
     .png({ compressionLevel: 9 })
     .toBuffer();

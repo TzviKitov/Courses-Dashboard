@@ -119,3 +119,24 @@ export async function sendPasswordResetEmail(opts: {
   const text = `איפוס סיסמה: ${opts.setPasswordUrl}`;
   return sendEmail({ to: opts.to, subject, html, text });
 }
+
+/** The person's permanent personal link, mailed again (it never expires and opening it twice is harmless). */
+export async function sendWelcomeLinkEmail(opts: {
+  to: string;
+  displayName?: string | null;
+  welcomeUrl: string;
+}): Promise<SendEmailResult> {
+  const subject = `הקישור האישי שלך — ${SITE_NAME}`;
+  const hello = opts.displayName ? `שלום ${escapeHtml(opts.displayName)},` : "שלום,";
+  const html = `
+    <div dir="rtl" style="font-family: Arial, sans-serif; line-height: 1.6;">
+      <h1>${hello}</h1>
+      <p>הקישור הקודם כבר לא תקף, אז הנה קישור חדש. הקישור הזה לא פג ואפשר לפתוח אותו כמה פעמים שצריך:</p>
+      <p><a href="${escapeHtml(opts.welcomeUrl)}">כניסה ל${escapeHtml(SITE_NAME)}</a></p>
+      <p>אפשר לקבוע בו סיסמה, או להיכנס בלי סיסמה עם Google.</p>
+      <p style="font-size:12px;color:#666;">אם לא ביקשת קישור, אפשר להתעלם מהמייל.</p>
+    </div>
+  `;
+  const text = `הקישור האישי שלך (לא פג): ${opts.welcomeUrl}`;
+  return sendEmail({ to: opts.to, subject, html, text });
+}

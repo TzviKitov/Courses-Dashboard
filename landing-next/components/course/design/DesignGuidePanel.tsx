@@ -8,7 +8,6 @@ import {
   VISUAL_STYLES,
   selectComposition,
   toggleVisualStyle,
-  type CompositionId,
   type VisualStyleId,
 } from "@/constants/design-guide";
 import {
@@ -31,7 +30,6 @@ interface DesignGuidePanelProps {
 }
 
 /** A title and subtitle longer than this is a lot of text for a flyer. */
-const LONG_TEXT_CHARS = 55;
 
 async function uploadDesignImage(
   file: File,
@@ -110,7 +108,6 @@ export function DesignGuidePanel({
   onChange,
   onSessionId,
   showSourceBranch = true,
-  textLength = 0,
 }: DesignGuidePanelProps) {
   const [uploading, setUploading] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState("");
@@ -472,28 +469,11 @@ export function DesignGuidePanel({
               <p className="text-xs text-gray-500 mt-1">
                 בחרו קומפוזיציה אחת (האפשרויות סותרות זו את זו)
               </p>
-              {textLength > LONG_TEXT_CHARS && prefs.compositions?.[0] !== "modular_grid" && (
-                <p className="mt-2 text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2">
-                  הכותרת וכותרת המשנה ארוכות. מומלץ גריד מודולרי, אחרת הטקסט יוקטן או יקוצר.{" "}
-                  <button
-                    type="button"
-                    className="underline font-semibold"
-                    onClick={() =>
-                      patch({
-                        compositions: selectComposition(
-                          prefs.compositions || [],
-                          "modular_grid" as CompositionId
-                        ),
-                      })
-                    }
-                  >
-                    מעבר לגריד מודולרי
-                  </button>
-                </p>
-              )}
             </div>
             <CompositionPicker
               value={prefs.compositions?.[0]}
+              brief={prefs.free_brief}
+              onBriefChange={(text) => patch({ free_brief: text })}
               onSelect={(id) =>
                 patch({
                   compositions: selectComposition(prefs.compositions || [], id),

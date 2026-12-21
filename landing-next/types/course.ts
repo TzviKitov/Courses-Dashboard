@@ -93,6 +93,8 @@ export interface DesignPreferences {
   /** Composition ids (currently single due to conflicts) */
   compositions: string[];
   color_mode: ColorMode;
+  /** Free creation (composition "free"): what the person wants, in their own words. */
+  free_brief?: string;
   manual_colors?: [string, string, string, string];
   palette_ids?: string[];
 }
@@ -134,6 +136,8 @@ export interface GeneratedAssets {
   session_id?: string;
   /** The single AI correction round was used on the current banner. */
   revision_used?: boolean;
+  /** Which design choices the saved scene (background image) was made with; see sceneSignature. */
+  scene_sig?: string;
 }
 
 export interface LandingConfig {

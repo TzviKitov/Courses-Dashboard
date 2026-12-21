@@ -33,6 +33,7 @@ export interface ArtDirection {
 }
 
 const COMPOSITION: Record<string, string> = {
+  free: "a calm, atmospheric, uncluttered scene with generous quiet space; any subject stays toward the edges",
   pyramid: "one continuous photograph: the main subject and every face in the lower two thirds of the frame, with the natural background (sky, trees or wall) continuing above them to the top edge in the same focus and lighting, with nothing important up there",
   hero_center: "a gently soft, atmospheric scene with shallow depth of field; the middle of the frame is calm and uncluttered, with no people and no sharp objects, because a large headline is placed there; any subject or detail stays toward the edges",
   modular_grid: "two rows of three equal photo tiles, each a simple shot with one or two people, that all sit in the lower half of the frame, with generous plain empty background wall around them; the whole upper part of the frame down to the middle is bare wall only (no tiles, no pictures, no people) in the same focus and lighting, and the tiles never reach the top edge",
@@ -42,7 +43,9 @@ export function buildArtDirection(design?: GuideDesignPreferences): ArtDirection
   const compositionId = design?.compositions?.[0] || "pyramid";
   const bg = design?.background_prompt;
   let backgroundSubject = "Surprise me with a distinctive, on-theme visual concept for the course.";
-  if (bg?.mode === "free_text" && bg.text?.trim()) {
+  if (compositionId === "free" && design?.free_brief?.trim()) {
+    backgroundSubject = design.free_brief.trim();
+  } else if (bg?.mode === "free_text" && bg.text?.trim()) {
     backgroundSubject = bg.text.trim();
   } else if (bg?.mode === "inspiration") {
     backgroundSubject =
@@ -145,4 +148,41 @@ Rules:
 ${zonesLine ? `- ${zonesLine}
 ` : ""}
 Output: one high-quality 16:9 image.`;
+}
+
+
+/**
+ * "Free creation": the image model designs the WHOLE flyer, Hebrew text included, the way a
+ * strong professional flyer designer would. Only the partner logos are added afterwards in
+ * code, so one corner is kept quiet for them.
+ */
+export function buildFreeFlyerPrompt(opts: {
+  course: BannerCourse;
+  detailsText: string;
+  art: ArtDirection;
+  brief: string;
+  brandColorDesc: string;
+  revisionNote?: string;
+}): string {
+  const { course, detailsText, art, brief, brandColorDesc, revisionNote } = opts;
+  const subtitle = course.subtitle_he?.trim();
+  return `You are a top professional flyer and poster designer who works in Hebrew. Design one finished, striking 16:9 flyer for a course or group for youth and young adults. Go bold and original: strong concept, confident typography, real hierarchy, a look worth stopping for. Do not play it safe and do not make a template.
+${revisionLine(revisionNote)}
+THE FLYER MUST CONTAIN THIS HEBREW TEXT, spelled exactly as given, correct right-to-left, large and perfectly legible:
+- Main headline: "${course.title_he}"
+${subtitle ? `- Subtitle: "${subtitle}"\n` : ""}${detailsText ? `- Details line (dates, days, time, place): "${detailsText}"\n` : ""}Write each of these once only, and add no other text, no invented words, no English filler.
+
+CREATIVE DIRECTION FROM THE PERSON: ${brief || "None. Choose your own strong concept that fits the course theme."}
+Style: ${art.visualStyles}
+Color mood: ${art.colors}
+${brandColorDesc ? `Brand overrides: ${brandColorDesc}` : ""}
+
+Rules:
+- Hebrew text is spelled exactly as written above, with correct letter shapes and direction
+- Every face stays fully visible and inside the frame; at most three people
+- Keep the top-left corner (about the top 14 percent of the height and the left 30 percent of the width) quiet and plain, because partner logos are added there afterwards
+- No logos, watermarks or website addresses
+- Edge to edge, no border or frame
+
+Output: one high-quality 16:9 finished flyer.`;
 }
