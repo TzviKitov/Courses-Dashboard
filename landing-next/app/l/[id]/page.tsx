@@ -177,6 +177,7 @@ export default async function LandingPage({
             <LandingRegistration
               landingId={data.id}
               form={data.form}
+              courseType={data.course.courseType}
               state={getRegistrationState({
                 startDate: data.course.schedule?.startDate,
                 endDate: data.course.schedule?.endDate,

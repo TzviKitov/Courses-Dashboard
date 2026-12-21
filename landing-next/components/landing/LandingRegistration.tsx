@@ -1,18 +1,21 @@
 "use client";
 
+import { byCourseType } from "@/lib/i18n/by-course-type";
+import type { CourseType } from "@/types/course";
 import { useEffect, useId, useState } from "react";
 import { RegistrationForm } from "./RegistrationForm";
 import { useT } from "@/lib/i18n/provider";
 import type { LandingPageData } from "@/types/landing";
 
 interface LandingRegistrationProps {
+  courseType?: CourseType | null;
   landingId: string;
   form: LandingPageData["form"];
   /** Closed (started) or ended: show that instead of the form. */
   state?: "open" | "closed" | "ended";
 }
 
-export function LandingRegistration({ landingId, form, state = "open" }: LandingRegistrationProps) {
+export function LandingRegistration({ landingId, form, state = "open", courseType }: LandingRegistrationProps) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const titleId = useId();
@@ -87,7 +90,7 @@ export function LandingRegistration({ landingId, form, state = "open" }: Landing
             className="mb-3 block h-1 w-10 rounded-full"
             style={{ background: "var(--primary)" }}
           />
-          <h2 className="mb-2 text-2xl font-extrabold text-[var(--color-text)]">{t("reg.title")}</h2>
+          <h2 className="mb-2 text-2xl font-extrabold text-[var(--color-text)]">{t(byCourseType("reg.title", courseType))}</h2>
           <p className="mb-6 text-sm leading-relaxed text-[var(--color-text-muted)]">
             {t("reg.intro")}
           </p>
@@ -136,7 +139,7 @@ export function LandingRegistration({ landingId, form, state = "open" }: Landing
             }}
           >
             <h2 id={titleId} className="text-xl font-extrabold text-[var(--color-text)]">
-              {t("reg.title")}
+              {t(byCourseType("reg.title", courseType))}
             </h2>
             <button
               type="button"
