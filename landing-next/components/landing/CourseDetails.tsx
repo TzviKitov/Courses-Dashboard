@@ -1,3 +1,4 @@
+import { byCourseType } from "@/lib/i18n/by-course-type";
 import type { ReactNode } from "react";
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
 import { AboutBlocks } from "./AboutBlocks";
@@ -46,7 +47,7 @@ export function CourseDetails({ course, partnerLogos, lang = "he", viewerIsStaff
     { icon: "schedule", label: tr(lang, "detail.hours"), value: course.schedule.time },
     { icon: "event_repeat", label: tr(lang, "detail.days"), value: course.schedule.days },
     { icon: "location_on", label: tr(lang, "detail.location"), value: course.location },
-    { icon: "hourglass_top", label: tr(lang, "detail.duration"), value: course.duration },
+    { icon: "hourglass_top", label: tr(lang, byCourseType("detail.duration", course.courseType)), value: course.duration },
     {
       icon: "group",
       label: tr(lang, "detail.audience"),
@@ -70,7 +71,7 @@ export function CourseDetails({ course, partnerLogos, lang = "he", viewerIsStaff
   return (
     <div className="lg:col-span-2 space-y-8">
       {course.extendedDescription && (
-        <SectionFrame title={tr(lang, "landing.sectionAbout")}>
+        <SectionFrame title={tr(lang, byCourseType("landing.sectionAbout", course.courseType))}>
           <AboutBlocks text={course.extendedDescription} />
         </SectionFrame>
       )}
@@ -88,7 +89,7 @@ export function CourseDetails({ course, partnerLogos, lang = "he", viewerIsStaff
       )}
 
       {details.length > 0 && (
-        <SectionFrame title={tr(lang, "landing.sectionDetails")}>
+        <SectionFrame title={tr(lang, byCourseType("landing.sectionDetails", course.courseType))}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {details.map((detail) => (
               <DetailItem
