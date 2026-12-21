@@ -30,6 +30,7 @@ import { ProgramAreaPicker } from "./ProgramAreaPicker";
 import { BannerRevision } from "./BannerRevision";
 import { DesignGuidePanel } from "./design/DesignGuidePanel";
 import { CreateWizardProgress } from "./CreateWizardProgress";
+import { canReuseScene, sceneSignature } from "@/lib/course/scene-signature";
 import { useToast } from "@/components/ui/Toast";
 import {
   COURSE_CREATE_STEP_KEY,
@@ -322,11 +323,12 @@ export function CourseForm() {
           logos,
           logo: logos[0] || null, // Keep backward compatibility
         },
-        // Clear cached banner when logos change
+        // Logos changed: only the finished banner is cleared. The saved scene stays, so the next
+        // "create" puts the logos on it again without making a new picture.
         generated_assets: {
           ...prev.generated_assets,
           banner_url: "",
-          background_url: "",
+          banner_thumb_url: "",
         },
       };
       saveToStorage(updated);
@@ -443,6 +445,12 @@ export function CourseForm() {
       return;
     }
 
+    // Only the logos or the course details changed: reuse the saved scene (no new AI picture).
+    const reuseSceneUrl =
+      !revisionNote && canReuseScene(prefs, courseData.generated_assets)
+        ? courseData.generated_assets.background_url
+        : undefined;
+
     // Cancel any previous in-flight generation before starting a new one.
     bannerAbortRef.current?.abort();
     const abortController = new AbortController();
@@ -470,14 +478,15 @@ export function CourseForm() {
             prefs.source === "upload"
               ? prefs.uploaded_flyer_thumb_url || ""
               : "",
-          background_url: "",
-          background_thumb_url: "",
+          background_url: reuseSceneUrl ? prev.generated_assets.background_url : "",
+          background_thumb_url: reuseSceneUrl ? prev.generated_assets.background_thumb_url : "",
           session_id:
             prefs.source === "upload"
               ? prev.generated_assets.session_id
               : undefined,
           // A plain generation gives a fresh correction round; a correction spends it.
-          revision_used: false,
+          // Putting the logos or details on the same scene again keeps the state as it was.
+          revision_used: reuseSceneUrl ? prev.generated_assets.revision_used : false,
         },
       };
       saveToStorage(updated);
@@ -505,6 +514,7 @@ export function CourseForm() {
           },
           design: prefs,
           revision: revisionNote ? { note: revisionNote } : undefined,
+          recompose: reuseSceneUrl ? { sceneUrl: reuseSceneUrl } : undefined,
           branding: {
             logos: courseData.branding.logos || [],
             colors: {
@@ -573,7 +583,10 @@ export function CourseForm() {
                     background_url: background,
                     background_thumb_url: backgroundThumb,
                     session_id: sessionId,
-                    revision_used: Boolean(revisionNote),
+                    revision_used: reuseSceneUrl
+                      ? Boolean(prev.generated_assets.revision_used)
+                      : Boolean(revisionNote),
+                    scene_sig: sceneSignature(prefs),
                   },
                   branding: {
                     ...prev.branding,

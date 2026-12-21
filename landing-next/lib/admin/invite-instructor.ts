@@ -7,7 +7,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { logAuditEvent } from "@/lib/security/audit";
 
 /** The auth user id of an email, or null. Reads the accounts page by page (there are only a few hundred). */
-async function findUserIdByEmail(email: string): Promise<string | null> {
+export async function findUserIdByEmail(email: string): Promise<string | null> {
   const admin = getSupabaseAdmin();
   const wanted = email.trim().toLowerCase();
   for (let page = 1; page <= 50; page++) {

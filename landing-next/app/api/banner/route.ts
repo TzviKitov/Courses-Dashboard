@@ -8,7 +8,7 @@ export const maxDuration = 60;
 import { GoogleGenAI } from "@google/genai";
 import { Vibrant } from "node-vibrant/node";
 import { logUsageEvent } from "@/lib/admin/log-usage";
-import { uploadImageVariants } from "@/lib/supabase/storage";
+import { getStoragePublicUrl, uploadImageVariants } from "@/lib/supabase/storage";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { canCreateCourses } from "@/lib/auth/admin";
@@ -23,6 +23,7 @@ import {
   buildArtDirection,
   buildBackgroundPrompt,
   buildBannerScenePrompt,
+  buildFreeFlyerPrompt,
   cleanRevisionNote,
 } from "@/lib/banner/prompts";
 import { drawHeadlineReport } from "@/lib/banner/headline";
@@ -67,6 +68,11 @@ interface BannerRequest {
   sessionId?: string;
   /** The one-time AI correction round: free text, applied on top of the same design. */
   revision?: { note?: string };
+  /**
+   * Put the text and logos on an already generated scene again, without making a new picture:
+   * used when only the logos or the course details changed. `sceneUrl` is the saved text-free scene.
+   */
+  recompose?: { sceneUrl?: string };
 }
 
 type ContentPart =
@@ -355,6 +361,11 @@ async function generateHeroBackground(
   return imageBytes;
 }
 
+/** Composition "free": the image model designs the complete flyer. */
+function isFreeCreation(design?: GuideDesignPreferences): boolean {
+  return design?.compositions?.[0] === "free";
+}
+
 async function generateBannerImage(
   client: GoogleGenAI,
   course: CourseData,
@@ -371,18 +382,31 @@ async function generateBannerImage(
     ? `Also emphasize ${branding.colors.primary} as primary${branding.colors.accent ? ` and ${branding.colors.accent} as accent` : ""}`
     : "";
 
-  // The headline, details line and logos are drawn in code, so the scene has no text.
-  if (!(await detailsLineAvailable())) {
-    throw new Error("Text renderer unavailable (@napi-rs/canvas could not load)");
+  let promptText: string;
+  if (isFreeCreation(design)) {
+    // Free creation: the model designs the whole flyer, text included. Only logos are added in code.
+    promptText = buildFreeFlyerPrompt({
+      course,
+      detailsText: buildDetailsText(course),
+      art,
+      brief: design?.free_brief?.trim() ?? "",
+      brandColorDesc,
+      revisionNote,
+    });
+  } else {
+    // The headline, details line and logos are drawn in code, so the scene has no text.
+    if (!(await detailsLineAvailable())) {
+      throw new Error("Text renderer unavailable (@napi-rs/canvas could not load)");
+    }
+    promptText = buildBannerScenePrompt({
+      course,
+      art,
+      brandColorDesc,
+      logoCount: Math.min(branding?.logos?.length ?? 0, MAX_LOGOS),
+      hasDetailsLine: Boolean(buildDetailsText(course)),
+      revisionNote,
+    });
   }
-  const promptText = buildBannerScenePrompt({
-    course,
-    art,
-    brandColorDesc,
-    logoCount: Math.min(branding?.logos?.length ?? 0, MAX_LOGOS),
-    hasDetailsLine: Boolean(buildDetailsText(course)),
-    revisionNote,
-  });
 
   console.log("Generating banner with prompt:", promptText);
 
@@ -670,8 +694,17 @@ export async function POST(req: Request) {
           // the whole frame), ask for one new scene before settling for the best placement.
           let bannerBytes: Uint8Array = new Uint8Array();
           let people: Awaited<ReturnType<typeof detectPeople>> = [];
-          for (let sceneTry = 1; sceneTry <= 2; sceneTry++) {
-            const scene = await generateBannerImage(
+          const freeCreation = isFreeCreation(design);
+          // Only the logos or the details changed: reuse the saved scene instead of a new AI picture.
+          let recomposedScene: Uint8Array | null = null;
+          const sceneUrl = body.recompose?.sceneUrl?.trim();
+          if (sceneUrl && !freeCreation && !revisionNote && sceneUrl.startsWith(`${getStoragePublicUrl("tmp")}/`)) {
+            const img = await fetchImageAsBase64(sceneUrl, req);
+            if (img) recomposedScene = new Uint8Array(Buffer.from(img.data, "base64"));
+          }
+          if (freeCreation) {
+            // The finished flyer comes from the model as it is (no code headline, no details line).
+            bannerBytes = await generateBannerImage(
               client,
               course,
               design,
@@ -682,6 +715,21 @@ export async function POST(req: Request) {
               revisionText
             );
             throwIfAborted(signal);
+          }
+          for (let sceneTry = 1; !freeCreation && sceneTry <= 2; sceneTry++) {
+            const scene =
+              recomposedScene ??
+              (await generateBannerImage(
+                client,
+                course,
+                design,
+                branding,
+                inspirationBase64,
+                onRetry,
+                signal,
+                revisionText
+              ));
+            throwIfAborted(signal);
             // A vision model finds the people; the text is placed where it covers none of them.
             let found = await detectPeople(client, scene);
             // The detector sometimes returns nothing for a picture with people: ask once more (a cheap text call).
@@ -690,7 +738,7 @@ export async function POST(req: Request) {
             bannerBytes = drawn.bytes;
             sharedScene = scene;
             people = found;
-            if (drawn.clean || sceneTry === 2) break;
+            if (drawn.clean || sceneTry === 2 || recomposedScene) break;
             send({
               type: "progress",
               step: "banner",
@@ -700,7 +748,7 @@ export async function POST(req: Request) {
           }
 
           // Exact dates/place/sessions drawn by us (the model garbles small Hebrew + numbers).
-          bannerBytes = await drawDetailsLineSafe(bannerBytes, detailsText);
+          if (!freeCreation) bannerBytes = await drawDetailsLineSafe(bannerBytes, detailsText);
 
           if (logoBuffers.length > 0) {
             send({

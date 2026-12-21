@@ -51,24 +51,14 @@ function Sketch({ id }: { id: CompositionId }) {
           <rect x="54" y="48" width="52" height="3" rx="1.5" fill={LINE} />
         </>
       )}
-      {id === "modular_grid" && (
+      {id === "free" && (
         <>
           <rect x="1" y="1" width="158" height="88" rx="4" fill="#F1F4F5" stroke={LINE} strokeWidth="1.2" />
-          <rect x="6" y="5" width="22" height="8" rx="2" fill="none" stroke={LINE} strokeWidth="1" strokeDasharray="2 1.5" />
-          <rect x="40" y="6" width="80" height="24" rx="5" fill={INK} opacity="0.18" stroke={INK} strokeWidth="1.2" />
-          <rect x="52" y="11" width="56" height="6" rx="2" fill={INK} />
-          <rect x="60" y="21" width="40" height="3" rx="1.5" fill="#6C7A82" />
-          {[0, 1].map((r) =>
-            [0, 1, 2].map((c) => (
-              <g key={`${r}${c}`}>
-                <rect x={26 + c * 38} y={35 + r * 20} width="34" height="17" rx="1.5" fill="#E1E7E9" stroke={LINE} strokeWidth="1" />
-                <circle cx={43 + c * 38} cy={41 + r * 20} r="3" fill="#C9D2D6" />
-                <path d={`M${37 + c * 38} ${51 + r * 20} C${37 + c * 38} ${44 + r * 20} ${49 + c * 38} ${44 + r * 20} ${49 + c * 38} ${51 + r * 20} Z`} fill="#C9D2D6" />
-              </g>
-            ))
-          )}
-          <rect x="44" y="76" width="72" height="9" rx="4.5" fill={INK} opacity="0.18" stroke={INK} strokeWidth="1.2" />
-          <rect x="58" y="79.5" width="44" height="2.5" rx="1.2" fill={INK} />
+          <path d="M20 70 L52 28 L84 62 L104 40 L140 74 Z" fill="none" stroke={LINE} strokeWidth="1.4" strokeDasharray="3 2" />
+          <path d="M118 14 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 z" fill="#C9D2D6" />
+          <rect x="26" y="10" width="64" height="9" rx="2" fill={INK} opacity="0.55" />
+          <rect x="34" y="23" width="48" height="4" rx="2" fill={LINE} />
+          <rect x="44" y="78" width="72" height="7" rx="3.5" fill="none" stroke={INK} strokeWidth="1" strokeDasharray="2 1.5" />
         </>
       )}
     </svg>
@@ -127,24 +117,22 @@ function Example({ id }: { id: CompositionId }) {
         </>
       )}
 
-      {id === "modular_grid" && (
+      {id === "free" && (
         <>
-          <rect width="160" height="90" fill="#A9B3A0" />
-          <rect x="6" y="5" width="26" height="9" rx="3" fill="#FFF8E6" opacity="0.9" />
-          <rect x="38" y="7" width="84" height="26" rx="6" fill="#08121E" opacity="0.5" />
-          <text x="80" y="20" textAnchor="middle" fontSize="10" fontWeight="800" fill="#FFF" direction="rtl">שם הקורס</text>
-          <text x="80" y="29" textAnchor="middle" fontSize="6" fill="#FFF" opacity="0.92" direction="rtl">כותרת משנה ארוכה יותר</text>
-          {[0, 1].map((r) =>
-            [0, 1, 2].map((c) => (
-              <g key={`${r}${c}`}>
-                <rect x={26 + c * 38} y={37 + r * 21} width="34" height="19" rx="1.5" fill={["#C98F6B", "#6A8C6E", "#8AA0B8", "#D8B07A", "#7A8FA6", "#B8856A"][r * 3 + c]} />
-                <circle cx={43 + c * 38} cy={43 + r * 21} r="3.2" fill="#F1D2B8" />
-                <path d={`M${36 + c * 38} ${56 + r * 21} C${36 + c * 38} ${47 + r * 21} ${50 + c * 38} ${47 + r * 21} ${50 + c * 38} ${56 + r * 21} Z`} fill="#33485F" opacity="0.85" />
-              </g>
-            ))
-          )}
-          <rect x="44" y="79" width="72" height="8" rx="4" fill="#08121E" opacity="0.8" />
-          <text x="80" y="85" textAnchor="middle" fontSize="5.5" fontWeight="700" fill="#FFF" direction="rtl">02.01.2027 • 4 מפגשים</text>
+          <defs>
+            <linearGradient id="free-sky" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#1F2A5A" />
+              <stop offset="0.6" stopColor="#E0603A" />
+              <stop offset="1" stopColor="#F4B860" />
+            </linearGradient>
+          </defs>
+          <rect width="160" height="90" fill="url(#free-sky)" />
+          <circle cx="118" cy="30" r="20" fill="#FFF3D6" opacity="0.35" />
+          <path d="M0 72 L40 44 L72 66 L108 40 L160 70 L160 90 L0 90 Z" fill="#14183A" opacity="0.85" />
+          <text x="80" y="30" textAnchor="middle" fontSize="15" fontWeight="800" fill="#FFF" direction="rtl">שם הקורס</text>
+          <text x="80" y="41" textAnchor="middle" fontSize="6.5" fill="#FFF" opacity="0.92" direction="rtl">עיצוב חופשי של פלאייר שלם</text>
+          <rect x="46" y="76" width="68" height="8" rx="4" fill="#FFF" opacity="0.92" />
+          <text x="80" y="82" textAnchor="middle" fontSize="5.5" fontWeight="700" fill="#14183A" direction="rtl">תאריכים • שעות • מקום</text>
         </>
       )}
     </svg>
@@ -154,24 +142,29 @@ function Example({ id }: { id: CompositionId }) {
 const TITLES: Record<string, string> = {
   pyramid: "1. פירמידה",
   hero_center: "2. גיבור (Hero)",
-  modular_grid: "3. גריד מודולרי",
+  free: "3. יצירה חופשית",
 };
 
 /** One-line fit: what the composition is best for. */
 const BEST_FOR: Record<string, string> = {
   pyramid: "ברירת מחדל, מומלץ לרוב הפלאיירים",
   hero_center: "מומלץ לפרסומים ברשתות חברתיות",
-  modular_grid: "מומלץ כשיש הרבה טקסט",
+  free: "כתבו מה שבא לכם והמודל מעצב",
 };
 
 export function CompositionPicker({
   value,
   onSelect,
+  brief,
+  onBriefChange,
 }: {
   value?: string;
   onSelect: (id: CompositionId) => void;
+  brief?: string;
+  onBriefChange?: (text: string) => void;
 }) {
   return (
+    <div className="space-y-3">
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="קומפוזיציה">
       {COMPOSITIONS.map((comp) => {
         const selected = value === comp.id;
@@ -205,6 +198,26 @@ export function CompositionPicker({
           </div>
         );
       })}
+    </div>
+    {value === "free" && onBriefChange && (
+      <div className="rounded-xl border border-course/40 bg-course/5 p-3 space-y-1">
+        <label htmlFor="free-brief" className="block text-sm font-bold text-gray-900">
+          מה לעצב? (חופשי, אפשר להשאיר ריק)
+        </label>
+        <textarea
+          id="free-brief"
+          value={brief ?? ""}
+          maxLength={600}
+          rows={3}
+          onChange={(e) => onBriefChange(e.target.value)}
+          placeholder="למשל: פוסטר נועז בסגנון הופעה, צבעים חמים, תחושת אנרגיה ותנועה"
+          className="av-input w-full"
+        />
+        <p className="text-xs text-gray-600">
+          המודל מעצב פלאייר שלם בעברית, כמו מעצב מקצועי: הכותרת, הפרטים והתמונה. הלוגואים נוספים אחר כך.
+        </p>
+      </div>
+    )}
     </div>
   );
 }

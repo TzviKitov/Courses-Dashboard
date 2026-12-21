@@ -9,7 +9,8 @@ export type VisualStyleId =
   | "futuristic"
   | "corporate_formal";
 
-export type CompositionId = "pyramid" | "hero_center" | "modular_grid";
+/** "modular_grid" is kept only so older saved courses still open; it is no longer offered. */
+export type CompositionId = "pyramid" | "hero_center" | "modular_grid" | "free";
 
 export type PaletteId =
   | "tech_innovation"
@@ -58,9 +59,10 @@ export interface PaletteOption {
 
 /** All three compositions contradict each other — UI enforces single select. */
 export const COMPOSITION_CONFLICTS: Record<CompositionId, CompositionId[]> = {
-  pyramid: ["hero_center", "modular_grid"],
-  hero_center: ["pyramid", "modular_grid"],
-  modular_grid: ["pyramid", "hero_center"],
+  pyramid: ["hero_center", "modular_grid", "free"],
+  hero_center: ["pyramid", "modular_grid", "free"],
+  modular_grid: ["pyramid", "hero_center", "free"],
+  free: ["pyramid", "hero_center", "modular_grid"],
 };
 
 export const VISUAL_STYLES: VisualStyleOption[] = [
@@ -124,11 +126,11 @@ export const COMPOSITIONS: CompositionOption[] = [
     aiDescription: "רגש ראשון, פרטים אחר כך",
   },
   {
-    id: "modular_grid",
-    label: "גריד מודולרי",
-    whenToChoose: "מומלץ כשיש הרבה טקסט: אזור כיתוב גבוה יותר, עד שלוש שורות",
-    accessibility: "בלוקים נפרדים ל-screen reader",
-    aiDescription: "מידע מאורגן בקוביות",
+    id: "free",
+    label: "יצירה חופשית",
+    whenToChoose: "כתבו במילים שלכם מה אתם רוצים, והמודל מעצב פלאייר שלם בעברית",
+    accessibility: "ניגודיות גבוהה וטקסט קריא",
+    aiDescription: "עיצוב חופשי של פלאייר שלם",
   },
 ];
 
