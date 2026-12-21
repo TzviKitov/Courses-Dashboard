@@ -59,11 +59,6 @@ export function CourseDetails({ course, partnerLogos, lang = "he", viewerIsStaff
     { icon: "wc", label: tr(lang, "detail.gender"), value: genderLabel },
     { icon: "category", label: tr(lang, "detail.courseType"), value: courseTypeLabel },
     {
-      icon: "account_tree",
-      label: tr(lang, "detail.programAreas"),
-      value: course.programAreas?.length ? course.programAreas.join(", ") : undefined,
-    },
-    {
       icon: "call",
       label: contact?.staffOnly ? tr(lang, "detail.contactStaff") : tr(lang, "detail.contact"),
       value: contact?.text,
