@@ -19,6 +19,8 @@ type Body = {
   fontFamily?: string;
   /** Images to remove (the page falls back to its plain background / no banner). */
   remove?: unknown;
+  /** The logos that are now on the banner. */
+  logos?: { id?: unknown; name?: unknown; url?: unknown }[];
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -61,7 +63,7 @@ export async function PATCH(
     (r): r is "banner" | "background" => r === "banner" || r === "background"
   );
   const hasImages = Boolean(body.banner || body.background);
-  if (!hasImages && remove.length === 0 && !body.colors && !body.fontFamily) {
+  if (!hasImages && remove.length === 0 && !body.colors && !body.fontFamily && !Array.isArray(body.logos)) {
     return Response.json({ success: false, error: "אין שינויים לשמירה" }, { status: 400 });
   }
 
@@ -118,6 +120,15 @@ export async function PATCH(
   if (body.colors?.accent && HEX.test(body.colors.accent)) theme.accent = body.colors.accent;
   if (typeof body.fontFamily === "string" && /^[\p{L}\p{N} _-]{1,60}$/u.test(body.fontFamily)) {
     theme.fontFamily = body.fontFamily;
+  }
+
+  if (Array.isArray(body.logos)) {
+    const logos = body.logos
+      .filter((l) => typeof l?.id === "string" && typeof l?.name === "string" && typeof l?.url === "string")
+      .slice(0, 15)
+      .map((l) => ({ id: String(l.id), name: String(l.name), url: String(l.url) }));
+    if (logos.length > 0) assets.bannerLogos = logos;
+    else delete assets.bannerLogos;
   }
 
   const { error } = await admin.from("landings").update({ assets, theme }).eq("id", id);

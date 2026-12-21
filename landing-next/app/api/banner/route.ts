@@ -702,7 +702,8 @@ export async function POST(req: Request) {
           // Only the logos or the details changed: reuse the saved scene instead of a new AI picture.
           let recomposedScene: Uint8Array | null = null;
           const sceneUrl = body.recompose?.sceneUrl?.trim();
-          if (sceneUrl && !freeCreation && !revisionNote && sceneUrl.startsWith(`${getStoragePublicUrl("tmp")}/`)) {
+          if (sceneUrl && !freeCreation && !revisionNote && (sceneUrl.startsWith(`${getStoragePublicUrl("tmp")}/`) ||
+              sceneUrl.startsWith(`${getStoragePublicUrl("courses")}/`))) {
             const img = await fetchImageAsBase64(sceneUrl, req);
             if (img) recomposedScene = new Uint8Array(Buffer.from(img.data, "base64"));
           }

@@ -268,6 +268,18 @@ export async function POST(req: Request) {
       }
     }
 
+    // Remember which logos are on the banner (whether or not they also show on the page), so
+    // editing the banner later can start from them.
+    const bannerLogos = (branding.logos || [])
+      .filter(
+        (logo): logo is { id: string; name: string; url: string } =>
+          Boolean(logo?.id && logo?.name && logo?.url && isPersistableUrl(logo.url))
+      )
+      .map((logo) => ({ id: logo.id, name: logo.name, url: logo.url }));
+    if (bannerLogos.length > 0) {
+      finalAssets = { ...finalAssets, bannerLogos };
+    }
+
     const isPublic = resolveIsPublic({
       hidden: landingConfig.hidden,
       audienceCategory: details.audience_category,

@@ -7,7 +7,8 @@ import { BannerRevision } from "@/components/course/BannerRevision";
 import { DesignGuidePanel } from "@/components/course/design/DesignGuidePanel";
 import { LogoPicker } from "@/components/course/LogoPicker";
 import { useToast } from "@/components/ui/Toast";
-import { buildAllGoogleFontUrls, getFontById } from "@/constants/fonts";
+import { buildAllGoogleFontUrls, getFontById, getFontByName } from "@/constants/fonts";
+import { sceneSignature } from "@/lib/course/scene-signature";
 import { requestBanner, type BannerResult } from "@/lib/course/banner-stream";
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
 import {
@@ -34,16 +35,32 @@ export interface DesignEditorCourse {
 export function DesignEditor({
   landingId,
   initial,
+  canRecompose = false,
+  savedLogos = [],
+  savedFontName = "",
 }: {
   landingId: string;
   initial: DesignEditorCourse;
+  /** The saved background is the text-free scene of the banner: logos and details can be redrawn on it. */
+  canRecompose?: boolean;
+  /** The logos that are on the saved banner. */
+  savedLogos?: Logo[];
+  savedFontName?: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [prefs, setPrefs] = useState<DesignPreferences>(() =>
-    normalizeDesignPreferences(defaultCourseData.design_preferences)
+  const [prefs, setPrefs] = useState<DesignPreferences>(() => {
+    const base = normalizeDesignPreferences(defaultCourseData.design_preferences);
+    // Start from the font the course already uses, so a redrawn banner keeps its look.
+    const font = savedFontName ? getFontByName(savedFontName) : undefined;
+    return font ? { ...base, fonts: { ...base.fonts, banner_font_id: font.id } } : base;
+  });
+  const [logos, setLogos] = useState<Logo[]>(savedLogos);
+  const [logosTouched, setLogosTouched] = useState(false);
+  /** The design choices the current scene (saved or new) was made with; logos/details redraw only on a matching scene. */
+  const [sceneSig, setSceneSig] = useState<string | null>(() =>
+    canRecompose ? sceneSignature(normalizeDesignPreferences(defaultCourseData.design_preferences)) : null
   );
-  const [logos, setLogos] = useState<Logo[]>([]);
   const [uploadSession, setUploadSession] = useState<string | undefined>();
   /** The newly generated images (not saved yet). */
   const [draft, setDraft] = useState<BannerResult | null>(null);
@@ -117,7 +134,14 @@ export function DesignEditor({
   const sameAsFlyer =
     prefs.source === "upload" && prefs.background_mode === "same_as_flyer";
 
-  const generate = async (note?: string) => {
+  /** A scene exists that the logos and details can be redrawn on (no new AI picture). */
+  const canRedraw =
+    prefs.source === "generate" &&
+    prefs.compositions?.[0] !== "free" &&
+    sceneSig !== null &&
+    sceneSig === sceneSignature(prefs);
+
+  const generate = async (note?: string, redraw = false) => {
     setError("");
     if (sameAsFlyer) {
       const flyer = prefs.uploaded_flyer_url;
@@ -158,6 +182,10 @@ export function DesignEditor({
           },
           design: prefs,
           revision: note ? { note } : undefined,
+          recompose:
+            redraw && !note
+              ? { sceneUrl: draft?.background || initial.backgroundUrl }
+              : undefined,
           branding: { logos, colors: { primary: null, accent: null } },
           sessionId: prefs.source === "upload" ? uploadSession : undefined,
         },
@@ -170,7 +198,8 @@ export function DesignEditor({
         }
       );
       setDraft(result);
-      setRevisionUsed(Boolean(note));
+      if (!redraw) setSceneSig(prefs.source === "generate" ? sceneSignature(prefs) : null);
+      setRevisionUsed(redraw ? revisionUsed : Boolean(note));
       setProgress(100);
     } catch (e) {
       if (controller.signal.aborted) return;
@@ -182,6 +211,20 @@ export function DesignEditor({
       setStatus("");
     }
   };
+
+  // Adding or removing a logo redraws the banner on its picture by itself.
+  const logoKey = logos.map((l) => l.id).join(",");
+  const firstLogoRun = useRef(true);
+  useEffect(() => {
+    if (firstLogoRun.current) {
+      firstLogoRun.current = false;
+      return;
+    }
+    if (!canRedraw || busy) return;
+    const t = setTimeout(() => void generate(undefined, true), 700);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logoKey]);
 
   const save = async () => {
     if (!hasChanges) return;
@@ -217,6 +260,7 @@ export function DesignEditor({
           remove,
           colors: draft?.colors,
           fontFamily: draft ? landingFont?.name : undefined,
+          logos: draft || logosTouched ? logos : undefined,
         }),
       });
       const data = await r.json().catch(() => ({}));
@@ -292,7 +336,32 @@ export function DesignEditor({
           <p className="text-sm text-gray-500">
             או בחרו עיצוב חדש וצרו באנר ורקע מחדש. התמונות הנוכחיות נשארות עד שתשמרו.
           </p>
-          <LogoPicker selectedLogos={logos} onSelect={setLogos} />
+          <LogoPicker
+            selectedLogos={logos}
+            onSelect={(next) => {
+              setLogosTouched(true);
+              setLogos(next);
+            }}
+          />
+          {canRedraw ? (
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 flex items-center justify-between gap-3">
+              <p className="text-sm text-gray-700">
+                הוספת לוגו מעדכנת את הבאנר מיד. שינית תאריך או פרטים אחרים בעריכת המענה? לחצו לעדכון, בלי ליצור תמונה חדשה.
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void generate(undefined, true)}
+                className="av-btn av-btn-secondary shrink-0 disabled:opacity-50"
+              >
+                עדכון הבאנר
+              </button>
+            </div>
+          ) : (
+            <p className="text-xs text-gray-500">
+              בקורס הזה אי אפשר לצייר מחדש רק את הלוגואים. אחרי בחירת לוגואים לחצו &quot;צור&quot; כדי ליצור באנר חדש.
+            </p>
+          )}
           <DesignGuidePanel
             textLength={initial.title.length + initial.subtitle.length}
             prefs={prefs}
