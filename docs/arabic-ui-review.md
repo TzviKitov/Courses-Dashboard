@@ -176,22 +176,6 @@ Values with `{name}` keep the placeholder as is. Some values start or end with a
 | `reg.fullName` | שם מלא | الاسم الكامل |
 | `reg.fullNamePlaceholder` | ישראל ישראלי | الاسم الأول واسم العائلة |
 | `reg.phone` | טלפון | الهاتف |
-| `reg.authTitle` | אימות חשבון | تأكيد الحساب |
-| `reg.authConnected` | ✓ מחובר | ✓ تم تسجيل الدخول |
-| `reg.authRequired` | (חובה להרשמה) | (مطلوب للتسجيل) |
-| `reg.modeEmail` | מייל וסיסמה | بريد إلكتروني وكلمة سر |
-| `reg.sendSms` | שלח קוד ב-SMS | إرسال رمز برسالة SMS |
-| `reg.otpPlaceholder` | קוד בן 6 ספרות | رمز من 6 أرقام |
-| `reg.verifyCode` | אמת קוד | تأكيد الرمز |
-| `reg.continueGoogle` | המשך עם Google | المتابعة مع Google |
-| `reg.passwordPlaceholder` | סיסמה | كلمة السر |
-| `reg.emailSignIn` | התחבר / הירשם | تسجيل الدخول / فتح حساب |
-| `reg.errPhone` | יש להזין מספר נייד ישראלי תקין (05X) | يرجى إدخال رقم هاتف محمول إسرائيلي صحيح (05X) |
-| `reg.errSendCode` | שליחת קוד נכשלה | فشل إرسال الرمز |
-| `reg.errMissingCode` | חסר קוד או מספר | الرمز أو الرقم غير مكتمل |
-| `reg.errEmail` | נדרש אימייל | يرجى إدخال البريد الإلكتروني |
-| `reg.errPassword` | הסיסמה לא עומדת בדרישות | كلمة السر لا تستوفي الشروط |
-| `reg.errVerify` | אימות נכשל | فشل التأكيد |
 | `reg.email` | אימייל | البريد الإلكتروني |
 | `reg.optional` | (אופציונלי) | (اختياري) |
 | `reg.referral` | דרך מי הגעת אלינו? | كيف وصلتم إلينا؟ |
@@ -228,10 +212,5 @@ Values with `{name}` keep the placeholder as is. Some values start or end with a
 | `reg.successText` | נחזור אליך בהקדם עם פרטים נוספים. | سنتواصل معكم قريبًا بتفاصيل أكثر. |
 | `reg.toastMissing` | חסרים שדות חובה (מוקפים באדום) | هناك حقول إلزامية ناقصة (محاطة بالأحمر) |
 | `reg.toastMinor` | לקטינים נדרשים פרטי הורה והסכמה מפורשת | للقاصرين يجب إدخال بيانات ولي الأمر وموافقته الصريحة |
-| `reg.toastAuth` | יש להשלים אימות (SMS / Google / מייל) לפני השליחה | يرجى إكمال التأكيد (SMS / Google / بريد إلكتروني) قبل الإرسال |
 | `reg.toastFailed` | שגיאה בשליחת ההרשמה. נסה שוב. | حدث خطأ أثناء إرسال التسجيل. جرّبوا مرة أخرى. |
-| `password.length` | לפחות 10 תווים | 10 رموز على الأقل |
-| `password.upper` | אות גדולה באנגלית (A-Z) | حرف كبير بالإنجليزية (A-Z) |
-| `password.lower` | אות קטנה באנגלית (a-z) | حرف صغير بالإنجليزية (a-z) |
-| `password.digit` | ספרה (0-9) | رقم (0-9) |
-| `password.special` | תו מיוחד (!@#$%^&* וכו') | رمز خاص (!@#$%^&* إلخ) |
+| `password.length` | לפחות 6 תווים | 6 رموز على الأقل |

@@ -250,25 +250,6 @@ export const DICTIONARY = {
   "reg.fullName": { he: "שם מלא", ar: "الاسم الكامل" },
   "reg.fullNamePlaceholder": { he: "ישראל ישראלי", ar: "الاسم الأول واسم العائلة" },
   "reg.phone": { he: "טלפון", ar: "الهاتف" },
-  "reg.authTitle": { he: "אימות חשבון", ar: "تأكيد الحساب" },
-  "reg.authConnected": { he: "✓ מחובר", ar: "✓ تم تسجيل الدخول" },
-  "reg.authRequired": { he: "(חובה להרשמה)", ar: "(مطلوب للتسجيل)" },
-  "reg.modeEmail": { he: "מייל וסיסמה", ar: "بريد إلكتروني وكلمة سر" },
-  "reg.sendSms": { he: "שלח קוד ב-SMS", ar: "إرسال رمز برسالة SMS" },
-  "reg.otpPlaceholder": { he: "קוד בן 6 ספרות", ar: "رمز من 6 أرقام" },
-  "reg.verifyCode": { he: "אמת קוד", ar: "تأكيد الرمز" },
-  "reg.continueGoogle": { he: "המשך עם Google", ar: "المتابعة مع Google" },
-  "reg.passwordPlaceholder": { he: "סיסמה", ar: "كلمة السر" },
-  "reg.emailSignIn": { he: "התחבר / הירשם", ar: "تسجيل الدخول / فتح حساب" },
-  "reg.errPhone": {
-    he: "יש להזין מספר נייד ישראלי תקין (05X)",
-    ar: "يرجى إدخال رقم هاتف محمول إسرائيلي صحيح (05X)",
-  },
-  "reg.errSendCode": { he: "שליחת קוד נכשלה", ar: "فشل إرسال الرمز" },
-  "reg.errMissingCode": { he: "חסר קוד או מספר", ar: "الرمز أو الرقم غير مكتمل" },
-  "reg.errEmail": { he: "נדרש אימייל", ar: "يرجى إدخال البريد الإلكتروني" },
-  "reg.errPassword": { he: "הסיסמה לא עומדת בדרישות", ar: "كلمة السر لا تستوفي الشروط" },
-  "reg.errVerify": { he: "אימות נכשל", ar: "فشل التأكيد" },
   "reg.email": { he: "אימייל", ar: "البريد الإلكتروني" },
   "reg.optional": { he: "(אופציונלי)", ar: "(اختياري)" },
   "reg.referral": { he: "דרך מי הגעת אלינו?", ar: "كيف وصلتم إلينا؟" },
@@ -342,20 +323,12 @@ export const DICTIONARY = {
     he: "לקטינים נדרשים פרטי הורה והסכמה מפורשת",
     ar: "للقاصرين يجب إدخال بيانات ولي الأمر وموافقته الصريحة",
   },
-  "reg.toastAuth": {
-    he: "יש להשלים אימות (SMS / Google / מייל) לפני השליחה",
-    ar: "يرجى إكمال التأكيد (SMS / Google / بريد إلكتروني) قبل الإرسال",
-  },
   "reg.toastFailed": {
     he: "שגיאה בשליחת ההרשמה. נסה שוב.",
     ar: "حدث خطأ أثناء إرسال التسجيل. جرّبوا مرة أخرى.",
   },
 
-  "password.length": { he: "לפחות 10 תווים", ar: "10 رموز على الأقل" },
-  "password.upper": { he: "אות גדולה באנגלית (A-Z)", ar: "حرف كبير بالإنجليزية (A-Z)" },
-  "password.lower": { he: "אות קטנה באנגלית (a-z)", ar: "حرف صغير بالإنجليزية (a-z)" },
-  "password.digit": { he: "ספרה (0-9)", ar: "رقم (0-9)" },
-  "password.special": { he: "תו מיוחד (!@#$%^&* וכו')", ar: "رمز خاص (!@#$%^&* إلخ)" },
+  "password.length": { he: "לפחות 6 תווים", ar: "6 رموز على الأقل" },
 } as const satisfies Record<string, { he: string; ar: string }>;
 
 export type TKey = keyof typeof DICTIONARY;

@@ -1,14 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useToast } from "@/components/ui/Toast";
-import {
-  PasswordRequirements,
-  usePasswordField,
-} from "@/components/auth/PasswordRequirements";
-import { normalizeIsraeliPhone } from "@/lib/auth/phone";
 import { normalizeReferral } from "@/lib/landing/referral";
-import { getSupabaseBrowser } from "@/lib/supabase/browser";
 import { useT } from "@/lib/i18n/provider";
 import { InterviewPicker } from "./InterviewPicker";
 import type { LandingPageData } from "@/types/landing";
@@ -18,7 +12,6 @@ interface RegistrationFormProps {
   form: LandingPageData["form"];
 }
 
-type AuthMode = "sms" | "email" | "oauth";
 
 export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const { t } = useT();
@@ -42,26 +35,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [showValidation, setShowValidation] = useState(false);
 
-  const [authed, setAuthed] = useState(false);
-  const [authMode, setAuthMode] = useState<AuthMode>("sms");
-  const [otpSent, setOtpSent] = useState(false);
-  const [otp, setOtp] = useState("");
-  const { password, setPassword, validation } = usePasswordField();
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [authBusy, setAuthBusy] = useState(false);
-
-  useEffect(() => {
-    void (async () => {
-      try {
-        const supabase = getSupabaseBrowser();
-        const { data } = await supabase.auth.getUser();
-        setAuthed(Boolean(data.user));
-      } catch {
-        setAuthed(false);
-      }
-    })();
-  }, []);
-
   // options a guide wrote are shown as written; only the built-in suggestions are translated
   const referralOptions =
     form.referralOptions?.length > 0
@@ -74,115 +47,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           t("reg.referralLinkedin"),
           t("reg.referralOther"),
         ];
-  const passwordLabels = {
-    length: t("password.length"),
-    upper: t("password.upper"),
-    lower: t("password.lower"),
-    digit: t("password.digit"),
-    special: t("password.special"),
-  };
-
-
   const isMissing = (value: string) => showValidation && !value.trim();
-
-  const sendSmsOtp = async () => {
-    setAuthError(null);
-    const normalized = normalizeIsraeliPhone(phone);
-    if (!normalized) {
-      setAuthError(t("reg.errPhone"));
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      const supabase = getSupabaseBrowser();
-      const { error } = await supabase.auth.signInWithOtp({ phone: normalized });
-      if (error) throw error;
-      setOtpSent(true);
-    } catch (e) {
-      setAuthError(e instanceof Error ? e.message : t("reg.errSendCode"));
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const verifySmsOtp = async () => {
-    setAuthError(null);
-    const normalized = normalizeIsraeliPhone(phone);
-    if (!normalized || !otp.trim()) {
-      setAuthError(t("reg.errMissingCode"));
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      const supabase = getSupabaseBrowser();
-      const { error } = await supabase.auth.verifyOtp({
-        phone: normalized,
-        token: otp.trim(),
-        type: "sms",
-      });
-      if (error) throw error;
-      await fetch("/api/auth/session-bootstrap", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          intent: "student",
-          displayName: fullName.trim(),
-          phone: normalized,
-        }),
-      });
-      setAuthed(true);
-    } catch (e) {
-      setAuthError(e instanceof Error ? e.message : "אימות נכשל");
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const emailSignUpOrIn = async () => {
-    setAuthError(null);
-    if (!email.trim()) {
-      setAuthError(t("reg.errEmail"));
-      return;
-    }
-    if (!validation.ok) {
-      setAuthError(t("reg.errPassword"));
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      const supabase = getSupabaseBrowser();
-      const { error: upErr } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: { data: { full_name: fullName.trim() } },
-      });
-      if (upErr) {
-        const { error: inErr } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-        if (inErr) throw inErr;
-      }
-      await fetch("/api/auth/session-bootstrap", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          intent: "student",
-          displayName: fullName.trim(),
-        }),
-      });
-      setAuthed(true);
-    } catch (e) {
-      setAuthError(e instanceof Error ? e.message : "אימות נכשל");
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const startOAuth = (provider: "google" | "azure") => {
-    const redirect = `/l/${landingId}#register`;
-    window.location.href = `/auth/oauth?provider=${provider}&intent=student&redirect=${encodeURIComponent(redirect)}`;
-  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -208,7 +73,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       answerMissing ||
       !fullName.trim() ||
       !phone.trim() ||
-      !referral.trim() ||
       interviewRequired ||
       !ageOk
     ) {
@@ -218,11 +82,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
 
     if (minor && (!parentName.trim() || !parentPhone.trim() || !parentConsent)) {
       toast(t("reg.toastMinor"), "error");
-      return;
-    }
-
-    if (!authed) {
-      toast(t("reg.toastAuth"), "error");
       return;
     }
 
@@ -332,126 +191,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           placeholder="050-1234567"
           dir="ltr"
         />
-      </div>
-
-      {/* Auth block */}
-      <div
-        className="space-y-3 rounded-xl p-4"
-        style={{
-          background: "var(--color-bg)",
-          border: "1px solid var(--color-border)",
-        }}
-      >
-        <p className="text-sm font-semibold text-[var(--color-text)]">
-          {t("reg.authTitle")} {authed ? t("reg.authConnected") : t("reg.authRequired")}
-        </p>
-        {!authed && (
-          <>
-            <div className="flex flex-wrap gap-2 text-xs">
-              {(
-                [
-                  ["sms", "SMS"],
-                  ["oauth", "Google"],
-                  ["email", t("reg.modeEmail")],
-                ] as const
-              ).map(([mode, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setAuthMode(mode)}
-                  className={`rounded-full border px-3 py-1.5 ${
-                    authMode === mode
-                      ? "border-course bg-[color-mix(in_srgb,var(--primary)_14%,var(--color-surface))] font-semibold"
-                      : "border-gray-300 bg-[var(--color-surface)]"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {authMode === "sms" && (
-              <div className="space-y-2">
-                {!otpSent ? (
-                  <button
-                    type="button"
-                    disabled={authBusy}
-                    onClick={() => void sendSmsOtp()}
-                    className="h-11 w-full rounded-xl border border-gray-300 bg-[var(--color-surface)] text-sm font-semibold"
-                  >
-                    {t("reg.sendSms")}
-                  </button>
-                ) : (
-                  <>
-                    <input
-                      value={otp}
-                      onChange={(e) => setOtp(e.target.value)}
-                      placeholder={t("reg.otpPlaceholder")}
-                      className={inputClass(false, "h-11")}
-                      dir="ltr"
-                    />
-                    <button
-                      type="button"
-                      disabled={authBusy}
-                      onClick={() => void verifySmsOtp()}
-                      className="w-full min-h-12 rounded-lg bg-course text-[var(--primary-contrast)] text-base font-bold"
-                    >
-                      {t("reg.verifyCode")}
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-
-            {authMode === "oauth" && (
-              <div className="grid gap-2">
-                <button
-                  type="button"
-                  onClick={() => startOAuth("google")}
-                  className="h-11 rounded-xl border border-gray-300 bg-[var(--color-surface)] text-sm font-semibold"
-                >
-                  {t("reg.continueGoogle")}
-                </button>
-              </div>
-            )}
-
-            {authMode === "email" && (
-              <div className="space-y-2">
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="email@example.com"
-                  className={inputClass(false, "h-11")}
-                  dir="ltr"
-                />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={t("reg.passwordPlaceholder")}
-                  className={inputClass(false, "h-11")}
-                  dir="ltr"
-                />
-                <PasswordRequirements password={password} labels={passwordLabels} />
-                <button
-                  type="button"
-                  disabled={authBusy || !validation.ok}
-                  onClick={() => void emailSignUpOrIn()}
-                  className="w-full min-h-12 rounded-lg bg-course text-[var(--primary-contrast)] text-base font-bold disabled:opacity-60"
-                >
-                  {t("reg.emailSignIn")}
-                </button>
-              </div>
-            )}
-
-            {authError && (
-              <p className="text-xs text-red-600" role="alert">
-                {authError}
-              </p>
-            )}
-          </>
-        )}
       </div>
 
       <div>
@@ -645,7 +384,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
 
       <button
         type="submit"
-        disabled={formState === "submitting" || !authed}
+        disabled={formState === "submitting"}
         className="av-submit mt-2 w-full min-h-14 rounded-xl bg-course text-lg font-extrabold text-[var(--primary-contrast)] hover-nudge disabled:cursor-not-allowed disabled:opacity-70"
         aria-busy={formState === "submitting"}
       >
