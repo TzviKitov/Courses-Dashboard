@@ -49,8 +49,6 @@ export function buildInstructorInviteEmail(opts: {
   joinUrl: string;
   /** "admin": an invitation to the management team instead of the guides team. */
   role?: "instructor" | "admin";
-  /** For people who tried to register and could not: thank them and apologise. */
-  thanks?: boolean;
 }): { subject: string; html: string; text: string } {
   const name = opts.displayName?.trim() || "";
   const inviter = opts.inviterName?.trim() || "";
@@ -65,25 +63,6 @@ export function buildInstructorInviteEmail(opts: {
   const about = `${SITE_NAME} היא מערכת ל${SITE_DESCRIPTION}.`;
   const how = "כדי להצטרף, פותחים את הקישור ובוחרים איך להיכנס:";
   const ignore = "אם לא ציפית להזמנה הזאת, אפשר פשוט להתעלם ממנה.";
-
-  if (opts.thanks) {
-    const lines = [
-      `תודה שנרשמת ל${SITE_NAME}! הייתה אצלנו תקלה בהרשמה, ואנחנו מתנצלים עליה.`,
-      "פתחנו לך חשבון, ובקישור הזה קובעים סיסמה (או נכנסים עם Google):",
-    ];
-    return {
-      subject: "תודה על ההרשמה",
-      html: `
-    <div dir="rtl" lang="he" style="font-family: Arial, sans-serif; line-height: 1.7; color: #1a1a1a; text-align: right;">
-      <p>${escapeHtml(greeting)}</p>
-      <p>${escapeHtml(lines[0])}</p>
-      <p>${escapeHtml(lines[1])}</p>
-      <p dir="ltr" style="text-align: right;"><a href="${escapeHtml(opts.joinUrl)}">${escapeHtml(opts.joinUrl)}</a></p>
-    </div>
-  `,
-      text: [greeting, ...lines, opts.joinUrl].join("\n\n"),
-    };
-  }
 
   const html = `
     <div dir="rtl" lang="he" style="font-family: Arial, sans-serif; line-height: 1.7; color: #1a1a1a; text-align: right;">
@@ -104,10 +83,8 @@ export async function sendInstructorInviteEmail(opts: {
   inviterName?: string | null;
   setPasswordUrl: string;
   role?: "instructor" | "admin";
-  thanks?: boolean;
 }): Promise<SendEmailResult> {
   const { subject, html, text } = buildInstructorInviteEmail({
-    thanks: opts.thanks,
     role: opts.role,
     displayName: opts.displayName,
     inviterName: opts.inviterName,

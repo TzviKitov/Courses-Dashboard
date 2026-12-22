@@ -42,7 +42,6 @@ export async function elevateExisting(opts: {
   origin: string;
   actorId: string;
   sendEmail: boolean;
-  thanks?: boolean;
   req?: Request;
 }): Promise<ElevateResult> {
   const profile = await getProfile(opts.userId);
@@ -87,7 +86,6 @@ export async function elevateExisting(opts: {
     inviterName: null,
     setPasswordUrl: link,
     role: opts.role,
-    thanks: opts.thanks,
   });
   if (!sent.ok || sent.skipped) {
     return {

@@ -38,7 +38,6 @@ export async function inviteInstructor(opts: {
   req?: Request;
   /** false: create the account and the link but do not send the email (default true). */
   sendEmail?: boolean;
-  thanks?: boolean;
 }): Promise<InviteResult> {
   const role = opts.role ?? "instructor";
   const admin = getSupabaseAdmin();
@@ -72,7 +71,6 @@ export async function inviteInstructor(opts: {
           origin: opts.origin,
           actorId: opts.actorId,
           sendEmail: opts.sendEmail !== false,
-          thanks: opts.thanks,
           req: opts.req,
         });
         if (!lifted.ok) return { ok: false, error: lifted.error };
@@ -120,8 +118,6 @@ export async function inviteInstructor(opts: {
     displayName: opts.displayName,
     inviterName: inviter?.display_name ?? null,
     setPasswordUrl: actionLink,
-    role,
-    thanks: opts.thanks,
   });
   if (!sent.ok || sent.skipped) {
     return {
@@ -157,7 +153,6 @@ export async function resendInvite(opts: {
   origin: string;
   actorId: string;
   sendEmail: boolean;
-  thanks?: boolean;
 }): Promise<ResendResult> {
   const issued = issueInviteLink({ userId: opts.userId, origin: opts.origin });
   if (!opts.sendEmail) return { ok: true, inviteLink: issued.link };
@@ -168,7 +163,6 @@ export async function resendInvite(opts: {
     displayName: opts.displayName,
     inviterName: inviter?.display_name ?? null,
     setPasswordUrl: issued.link,
-    thanks: opts.thanks,
   });
   if (!sent.ok || sent.skipped) {
     return {
