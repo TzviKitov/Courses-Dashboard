@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BecomeGuideButton } from "@/components/auth/BecomeGuideButton";
 import { RequestLearnersAccessButton } from "@/components/auth/RequestLearnersAccessButton";
 import {
   canCreateCourses,
@@ -46,16 +47,17 @@ export default async function PendingPage() {
             <h1 className="av-h2 mb-2">מדריך/ה — ממתין/ה לאישור מנהל</h1>
             <p className="text-sm mb-6" style={{ color: "var(--brand-text-muted)" }}>
               החשבון שלך אומת, אך עדיין אינו מדריך פעיל. מנהל המערכת יאשר את
-              ההרשמה; עד אז לא ניתן ליצור קורסים. אחרי האישור התחבר/י שוב עם
-              המייל והסיסמה.
+              ההרשמה; עד אז לא ניתן ליצור מענים. אחרי האישור נכנסים שוב כרגיל.
             </p>
           </>
         ) : (
           <>
-            <h1 className="av-h2 mb-2">אין הרשאת מדריך פעילה</h1>
-            <p className="text-sm mb-6" style={{ color: "var(--brand-text-muted)" }}>
-              החשבון מחובר אך אינו מורשה ליצור קורסים. פנה/י למנהל או הירשם כמדריך.
+            <h1 className="av-h2 mb-2">עוד צעד אחד</h1>
+            <p className="text-sm mb-4" style={{ color: "var(--brand-text-muted)" }}>
+              נכנסתם בהצלחה{user.email ? ` עם ${user.email}` : ""}, אבל החשבון עדיין לא רשום כמדריך. לוחצים כאן,
+              ומנהל המערכת מאשר.
             </p>
+            {!isInstructorActive && <BecomeGuideButton />}
           </>
         )}
 

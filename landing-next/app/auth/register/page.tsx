@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { redirect as goTo } from "next/navigation";
 import { RegisterForm } from "@/components/auth/RegisterForm";
 import { sanitizeRedirectPath } from "@/lib/auth/guards";
+import { getCurrentUser } from "@/lib/supabase/ssr";
 
 export const metadata = {
   title: "הרשמת מדריך",
@@ -13,6 +15,8 @@ export default async function RegisterPage({
 }) {
   const params = await searchParams;
   const redirect = sanitizeRedirectPath(params.redirect || "/dashboard/my");
+  // Already signed in: registering again only confuses. That page shows where they stand.
+  if (await getCurrentUser()) goTo("/auth/pending");
 
   return (
     <main

@@ -9,6 +9,7 @@ import {
 } from "@/components/dashboard/ResponsiveRecords";
 import { RequestLearnersAccessButton } from "@/components/auth/RequestLearnersAccessButton";
 import { assertPageAccess } from "@/lib/auth/guards";
+import { isLastRegistrationDay } from "@/lib/landings/availability";
 import { getProfile } from "@/lib/auth/profiles";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
@@ -25,9 +26,10 @@ export const metadata = {
 
 interface MyCourseRow {
   id: string;
-  course: { title?: string; description?: string };
+  course: { title?: string; description?: string; courseType?: string };
   assets: { bannerThumbUrl?: string };
   start_date: string | null;
+  end_date: string | null;
   is_public: boolean;
   created_at: string;
   likes_count?: number;
@@ -60,7 +62,7 @@ export default async function MyDashboardPage() {
   // Avoid landings_with_like_count (correlated subquery per row); count likes in one query.
   let query = admin
     .from("landings")
-    .select("id, course, assets, start_date, is_public, created_at")
+    .select("id, course, assets, start_date, end_date, is_public, created_at")
     .order("created_at", { ascending: false });
 
   if (coIds.length > 0) {
@@ -104,6 +106,14 @@ export default async function MyDashboardPage() {
     likes_count: likesCount.get(row.id as string) ?? 0,
   })) as MyCourseRow[];
 
+  const closingToday = items.filter((item) =>
+    isLastRegistrationDay({
+      startDate: item.start_date,
+      endDate: item.end_date,
+      courseType: item.course?.courseType,
+    })
+  );
+
   return (
     <DashboardShell
       title="המענים שלי"
@@ -132,6 +142,27 @@ export default async function MyDashboardPage() {
         </div>
       }
     >
+      {closingToday.map((item) => (
+        <div
+          key={item.id}
+          role="alert"
+          className="mb-4 rounded-xl border-2 p-4"
+          style={{ borderColor: "var(--brand-accent)", background: "var(--brand-accent-soft)" }}
+        >
+          <p className="text-sm font-bold mb-3" style={{ color: "var(--brand-text)" }}>
+            ההרשמה ל&quot;{item.course?.title || "מענה"}&quot; נסגרת מחר. רוצים להאריך או לשנות?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/dashboard/my/${item.id}/edit`} className="av-btn av-btn-primary">
+              להאריך או לשנות תאריך
+            </Link>
+          </div>
+          <p className="mt-2 text-xs" style={{ color: "var(--brand-text-muted)" }}>
+            כדי להאריך משנים את תאריך ההתחלה. אם לא עושים כלום, ההרשמה נסגרת.
+          </p>
+        </div>
+      ))}
+
       <MyDetailsCard />
 
       {profile?.role === "instructor" &&

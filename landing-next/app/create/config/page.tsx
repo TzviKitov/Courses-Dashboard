@@ -1,5 +1,6 @@
 "use client";
 
+import { hebrewError } from "@/lib/client/hebrew-error";
 import { useState, useEffect } from "react";
 import { StaffSuggestionList, useStaffSuggestions } from "@/components/dashboard/StaffSuggestions";
 import { useRouter } from "next/navigation";
@@ -21,7 +22,7 @@ import { COURSE_CREATE_STEP_KEY } from "@/lib/course/create-wizard";
 import { useToast } from "@/components/ui/Toast";
 import { Switch } from "@/components/ui/Switch";
 import { CustomQuestionsEditor } from "@/components/course/CustomQuestionsEditor";
-import { cleanQuestions, type CustomQuestion } from "@/lib/landings/custom-questions";
+import { unusableQuestionMessage, type CustomQuestion } from "@/lib/landings/custom-questions";
 import {
   HEBREW_FONTS,
   getFontById,
@@ -124,7 +125,8 @@ export default function LandingConfigPage() {
         setHidden(Boolean(data.landing_config.hidden));
         setCoGuideEmail(data.landing_config.co_guide_email || "");
         setNotifyRegistrants(Boolean(data.landing_config.notify_registrants));
-        setCustomQuestions(cleanQuestions(data.landing_config.custom_questions));
+        // The draft as typed: a half-written question stays visible and is checked before saving.
+        setCustomQuestions(data.landing_config.custom_questions ?? []);
       }
 
       const mode = design_preferences.fonts.landing_font_mode || "same";
@@ -245,6 +247,18 @@ export default function LandingConfigPage() {
   const createLandingPage = async () => {
     if (!courseData) return;
 
+    const questionProblem = unusableQuestionMessage(customQuestions);
+    if (questionProblem) {
+      toast(questionProblem, "error");
+      return;
+    }
+    if (
+      !courseData.generated_assets.banner_url &&
+      !confirm("אין עדיין תמונה לבאנר.\nבטוחים שרוצים לשמור את הדף בלי תמונה?")
+    ) {
+      return;
+    }
+
     persistFontAndConfig();
     setIsCreating(true);
 
@@ -298,7 +312,7 @@ export default function LandingConfigPage() {
         }),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => ({ success: false }));
 
       if (!result.success) {
         throw new Error(result.error || "Failed to create landing page");
@@ -318,7 +332,7 @@ export default function LandingConfigPage() {
     } catch (error) {
       console.error("Error creating landing page:", error);
       toast(
-        `שגיאה ביצירת דף נחיתה: ${error instanceof Error ? error.message : "שגיאה לא ידועה"}`,
+        hebrewError(error, "לא הצלחנו ליצור את הדף. הפרטים שמורים, נסו שוב."),
         "error"
       );
       setIsCreating(false);

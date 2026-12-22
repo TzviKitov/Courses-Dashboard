@@ -29,7 +29,7 @@ export async function GET(req: Request) {
       const code2 = url.searchParams.get("error_code") || url.searchParams.get("error") || "provider_error";
       console.error("OAuth provider returned an error:", providerError);
       const res = NextResponse.redirect(
-        `${origin}/auth/login?error=${encodeURIComponent("הכניסה לא הושלמה: " + providerError.slice(0, 200))}&why=${encodeURIComponent(code2.slice(0, 60))}`
+        `${origin}/auth/login?error=${encodeURIComponent("הכניסה לא הושלמה. נסו שוב, או היכנסו עם מייל וסיסמה.")}&why=${encodeURIComponent(code2.slice(0, 60))}`
       );
       res.headers.set("Cache-Control", "private, no-store");
       return res;

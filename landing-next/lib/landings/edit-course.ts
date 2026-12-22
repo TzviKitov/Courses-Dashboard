@@ -1,3 +1,4 @@
+import { withHttps } from "@/lib/landing/with-https";
 import {
   AUDIENCE_CATEGORY_OPTIONS,
   COURSE_AUDIENCE_OPTIONS,
@@ -115,7 +116,7 @@ export function applyCourseEdits(
     course.title = title;
   }
   setOptional(course, "subtitle", text(edits.subtitle, 80));
-  const description = text(edits.description, 600);
+  const description = text(edits.description, LONG);
   if (description !== undefined) course.description = description;
 
   setOptional(course, "extendedDescription", text(edits.extendedDescription, LONG));
@@ -181,7 +182,7 @@ export function applyCourseEdits(
   }
 
   if (edits.paymentLink !== undefined) {
-    const link = text(edits.paymentLink, 500) ?? "";
+    const link = withHttps(text(edits.paymentLink, 500) ?? "");
     if (link && !/^https?:\/\/[^\s]+$/i.test(link)) {
       return { ok: false, error: "לינק התשלום חייב להתחיל ב-https://" };
     }

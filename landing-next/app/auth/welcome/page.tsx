@@ -19,7 +19,11 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   if (userId && isSupabaseDbEnabled()) {
     try {
       const { data } = await getSupabaseAdmin().auth.admin.getUserById(userId);
-      mode = data.user && !data.user.last_sign_in_at ? "new" : "returning";
+      // "new" until a password was actually saved (same rule as /api/auth/welcome).
+      mode =
+        data.user && (!data.user.last_sign_in_at || data.user.user_metadata?.needs_password === true)
+          ? "new"
+          : "returning";
       const profile = await getProfile(userId);
       firstName = (profile?.display_name || "").trim().split(/\s+/)[0] || "";
     } catch {

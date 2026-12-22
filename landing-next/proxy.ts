@@ -8,6 +8,7 @@ import {
 import { getPageAuthRequirement, signInRedirectUrl } from "@/lib/auth/guards";
 import {
   IDLE_COOKIE,
+  IDLE_COOKIE_MAX_AGE_SEC,
   INSTRUCTOR_IDLE_MS,
   idleCookieOptions,
   isDisabledUser,
@@ -144,7 +145,8 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL("/auth/pending", request.url));
     }
     if (!canCreateCourses(user)) {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+      // Signed in but not a guide yet (for example "Google" before registering): offer to ask for approval.
+      return NextResponse.redirect(new URL("/auth/pending", request.url));
     }
   }
 
@@ -153,17 +155,21 @@ export async function proxy(request: NextRequest) {
 
   if (isStaff && user && (authRequired === "admin" || authRequired === "instructor")) {
     const lastRaw = request.cookies.get(IDLE_COOKIE)?.value;
-    const last = lastRaw ? Number(lastRaw) : 0;
+    const seen = lastRaw ? Number(lastRaw) : 0;
     const now = Date.now();
+    // A fresh sign-in counts as activity, so an old cookie cannot throw out someone who just came in.
+    const signedIn = Date.parse(user.last_sign_in_at ?? "") || 0;
+    const last = seen ? Math.max(seen, signedIn) : 0;
     if (last && Number.isFinite(last) && now - last > INSTRUCTOR_IDLE_MS) {
-      await supabase.auth.signOut();
+      // This device only: the phone or the other computer stays signed in.
+      await supabase.auth.signOut({ scope: "local" });
       const signIn = new URL(signInRedirectUrl(returnPath), request.url);
       signIn.searchParams.set("idle", "1");
       return redirectPreservingCookies(signIn, response, (res) => {
         res.cookies.set(IDLE_COOKIE, "", idleCookieOptions(0));
       });
     }
-    response.cookies.set(IDLE_COOKIE, String(now), idleCookieOptions(60 * 60));
+    response.cookies.set(IDLE_COOKIE, String(now), idleCookieOptions(IDLE_COOKIE_MAX_AGE_SEC));
   }
 
   return response;

@@ -52,9 +52,13 @@ export async function POST(req: Request) {
   }
 
   if (body.action === "start") {
-    if (user.last_sign_in_at) {
+    // Someone who opened the link and left before saving a password may come back to it.
+    if (user.last_sign_in_at && user.user_metadata?.needs_password !== true) {
       return Response.json({ success: false, state: "signed_in" }, { status: 409 });
     }
+    await admin.auth.admin.updateUserById(userId, {
+      user_metadata: { ...user.user_metadata, needs_password: true },
+    });
     return Response.json({ success: true, tokenHash: linkData.properties?.hashed_token ?? null });
   }
 

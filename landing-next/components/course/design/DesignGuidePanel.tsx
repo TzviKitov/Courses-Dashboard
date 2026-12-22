@@ -1,5 +1,7 @@
 "use client";
 
+import { hebrewError } from "@/lib/client/hebrew-error";
+import { shrinkForUpload } from "@/lib/images/shrink";
 import { useEffect, useRef, useState } from "react";
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
 import type { DesignPreferences } from "@/types/course";
@@ -37,7 +39,7 @@ async function uploadDesignImage(
   sessionId?: string
 ): Promise<{ url: string; thumbUrl: string; sessionId: string }> {
   const form = new FormData();
-  form.append("file", file);
+  form.append("file", await shrinkForUpload(file));
   form.append("kind", kind);
   if (sessionId) form.append("sessionId", sessionId);
 
@@ -45,8 +47,8 @@ async function uploadDesignImage(
     method: "POST",
     body: form,
   });
-  const data = await res.json();
-  if (!data.ok) throw new Error(data.error || "Upload failed");
+  const data = await res.json().catch(() => ({}));
+  if (!data.ok) throw new Error(hebrewError(data.error, "ההעלאה נכשלה. נסו תמונה אחרת."));
   return {
     url: data.url,
     thumbUrl: data.thumbUrl,

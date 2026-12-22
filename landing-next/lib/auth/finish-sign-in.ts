@@ -108,9 +108,8 @@ export async function finishOAuthSignIn(opts: {
         ) {
           return `${origin}${redirect}`;
         }
-        return `${origin}/auth/register?error=${encodeURIComponent(
-          "Google אינו פותח הרשמת מדריך. הירשם במייל, או בקש הזמנה ממנהל."
-        )}`;
+        // Signed in, but not a guide: that page lets them ask for approval.
+        return `${origin}/auth/pending`;
       }
 
       // Azure but not on allowlist: open a pending request for admin approval

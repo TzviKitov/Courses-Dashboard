@@ -1,5 +1,6 @@
 "use client";
 
+import { shrinkForUpload } from "@/lib/images/shrink";
 import { useCallback, useEffect, useState } from "react";
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
 import { useToast } from "@/components/ui/Toast";
@@ -63,7 +64,7 @@ export function AdminLogosPanel() {
       const form = new FormData();
       form.set("name", name.trim());
       form.set("tags", tags.trim());
-      form.set("file", file);
+      form.set("file", await shrinkForUpload(file));
       const res = await fetch("/api/admin/logos", { method: "POST", body: form });
       const body = await res.json();
       if (!res.ok) {

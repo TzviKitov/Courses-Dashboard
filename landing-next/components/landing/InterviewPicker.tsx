@@ -44,7 +44,7 @@ export function InterviewPicker({ landingId, value, onChange, onSlotCount, inval
         if (!live) return;
         const list: Slot[] = Array.isArray(j.slots) ? j.slots : [];
         setSlots(list);
-        onSlotCount(list.length);
+        onSlotCount(list.filter((s) => s.free).length); // only free times make a choice required
         const firstFree = list.find((s) => s.free);
         if (firstFree) setDay(israelDay(firstFree.startsAt));
       })

@@ -18,6 +18,8 @@ interface LandingRegistrationProps {
 export function LandingRegistration({ landingId, form, state = "open", courseType }: LandingRegistrationProps) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
+  // once opened, the sheet stays mounted so closing it keeps what was typed
+  const [opened, setOpened] = useState(false);
   const titleId = useId();
 
   useEffect(() => {
@@ -111,7 +113,10 @@ export function LandingRegistration({ landingId, form, state = "open", courseTyp
         >
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              setOpened(true);
+              setOpen(true);
+            }}
             className="pointer-events-auto w-full min-h-12 rounded-xl text-base font-bold leading-none inline-flex items-center justify-center hover-nudge"
             style={{
               background: "var(--primary)",
@@ -123,9 +128,9 @@ export function LandingRegistration({ landingId, form, state = "open", courseTyp
         </div>
       )}
 
-      {open && (
+      {opened && (
         <div
-          className="lg:hidden fixed inset-0 z-50 flex flex-col"
+          className={`lg:hidden fixed inset-0 z-50 flex-col ${open ? "flex" : "hidden"}`}
           style={{ background: "var(--brand-page-bg, #fafafa)" }}
           role="dialog"
           aria-modal="true"
