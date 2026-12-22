@@ -84,8 +84,6 @@ export async function POST(req: Request) {
     confirmAdmin?: boolean;
     /** Also send a fresh link to people who already have an account but never signed in. */
     reinviteExisting?: boolean;
-    /** Use the "thank you for registering, sorry for the fault" wording. */
-    thanks?: boolean;
   };
   try {
     body = await req.json();
@@ -138,7 +136,6 @@ export async function POST(req: Request) {
     );
   }
   const sendEmail = body.sendEmail === true;
-  const thanks = body.thanks === true;
 
   try {
     await assertRateLimit({
@@ -185,7 +182,6 @@ export async function POST(req: Request) {
           origin,
           actorId: gate.user.id,
           sendEmail,
-          thanks,
           req,
         });
         if (!r.ok) {
@@ -216,7 +212,6 @@ export async function POST(req: Request) {
         origin,
         actorId: gate.user.id,
         sendEmail,
-        thanks,
       });
       if (!r.ok) {
         results.push({ ...base, status: "error", message: r.error });
@@ -250,7 +245,6 @@ export async function POST(req: Request) {
         actorId: gate.user.id,
         req,
         sendEmail,
-        thanks,
       });
       if (!r.ok) {
         results.push(

@@ -44,14 +44,6 @@ describe("email from sanitization", () => {
 });
 
 describe("instructor invite email", () => {
-  it("can thank someone whose sign-up failed", () => {
-    const m = buildInstructorInviteEmail({ displayName: "שירי", joinUrl: "https://x.test/w", thanks: true });
-    assert.equal(m.subject, "תודה על ההרשמה");
-    assert.match(m.text, /היי שירי,/);
-    assert.match(m.text, /מתנצלים/);
-    assert.equal(m.text.split("\n\n").at(-1), "https://x.test/w");
-  });
-
   const url = "https://example.com/auth/accept?token_hash=abc&type=recovery";
 
   it("names who invited and says what the system is", () => {
