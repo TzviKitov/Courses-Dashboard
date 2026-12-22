@@ -211,17 +211,16 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
 
       <div>
         <label className={labelClass}>
-          {t("reg.referral")} <span className="text-red-500">*</span>
+          {t("reg.referral")}
         </label>
         <input
           type="text"
           name="referral"
-          required
           maxLength={200}
           list="referral-suggestions"
           value={referral}
           onChange={(e) => setReferral(e.target.value)}
-          className={inputClass(isMissing(referral), "h-12 px-4 bg-white")}
+          className={inputClass(false, "h-12 px-4 bg-white")}
           placeholder={t("reg.referralPlaceholder")}
           autoComplete="off"
         />

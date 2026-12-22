@@ -28,7 +28,7 @@ export default async function RegisterPage({
       >
         <h1 className="av-h2 mb-1">הרשמת מדריך</h1>
         <p className="text-sm mb-6" style={{ color: "var(--brand-text-muted)" }}>
-          שם משתמש, אימייל, נייד וסיסמה חזקה — אימות מייל, אישור מנהל, ואז קוד SMS
+          ממלאים שם, אימייל, נייד וסיסמה (לפחות 6 תווים). אחרי אישור מנהל אפשר להתחיל.
         </p>
         {params.error && (
           <p className="mb-4 text-sm text-red-600" role="alert">
