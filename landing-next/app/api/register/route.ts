@@ -4,13 +4,7 @@ import { getCurrentUser } from "@/lib/supabase/ssr";
 import { ensureProfile } from "@/lib/auth/profiles";
 import { normalizeIsraeliPhone } from "@/lib/auth/phone";
 import { logAuditEvent } from "@/lib/security/audit";
-import {
-  assertRateLimit,
-  RateLimitError,
-  rateLimitResponse,
-} from "@/lib/security/rate-limit";
 import { normalizeReferral } from "@/lib/landing/referral";
-import { clientIpFromRequest } from "@/lib/security/request-meta";
 import { answersToText, cleanQuestions, composeNotes, validateAnswers } from "@/lib/landings/custom-questions";
 import { sendRegistrationConfirmation } from "@/lib/email/registrant-emails";
 import { getRegistrationState } from "@/lib/landings/availability";
@@ -40,8 +34,8 @@ function currentAgeFromBirthYear(year: number): number {
 /**
  * POST /api/register
  *
- * Requires authenticated student (or elevated) session.
- * Writes registration linked to user_id.
+ * Open to everyone, without an account and without a limit on the number of tries.
+ * A signed-in person is linked to the registration by user_id.
  */
 export async function POST(req: Request) {
   let body: RegisterPayload;
@@ -93,29 +87,8 @@ export async function POST(req: Request) {
     }
   }
 
+  // No account is needed to register. A signed-in person is still linked to the registration.
   const user = await getCurrentUser();
-  if (!user) {
-    return Response.json(
-      {
-        success: false,
-        error: "יש להתחבר או להירשם לפני שליחת ההרשמה",
-        code: "AUTH_REQUIRED",
-      },
-      { status: 401 }
-    );
-  }
-
-  try {
-    await assertRateLimit({
-      bucket: "register",
-      key: `${user.id}:${clientIpFromRequest(req)}`,
-      max: 8,
-      windowSec: 15 * 60,
-    });
-  } catch (err) {
-    if (err instanceof RateLimitError) return rateLimitResponse(err);
-    throw err;
-  }
 
   let landing: { start_date: string | null; end_date: string | null; course: unknown; form: unknown } | null = null;
   if (isSupabaseDbEnabled()) {
@@ -165,7 +138,7 @@ export async function POST(req: Request) {
     if (!slotId) {
       return Response.json({ success: false, error: "בחרו מועד לראיון", code: "INTERVIEW_REQUIRED" }, { status: 400 });
     }
-    claimedSlot = await claimSlot(slotId, body.landingId, user.id);
+    claimedSlot = await claimSlot(slotId, body.landingId, user?.id ?? crypto.randomUUID());
     if (!claimedSlot) {
       return Response.json(
         { success: false, error: "המועד כבר נתפס. בחרו מועד אחר", code: "SLOT_TAKEN" },
@@ -179,26 +152,28 @@ export async function POST(req: Request) {
   const email =
     typeof body.email === "string" && body.email.trim()
       ? body.email.trim()
-      : user.email || null;
+      : user?.email || null;
 
-  await ensureProfile({
-    userId: user.id,
-    displayName:
-      body.fullName.trim() ||
-      (user.user_metadata?.full_name as string | undefined) ||
-      null,
-    role: "student",
-    status: "active",
-    createdVia: user.phone
-      ? "phone"
-      : user.app_metadata?.provider === "azure"
-        ? "azure"
-        : user.app_metadata?.provider === "google"
-          ? "google"
-          : "email",
-    phone: phoneNorm,
-    preserveElevatedRole: true,
-  });
+  if (user) {
+    await ensureProfile({
+      userId: user.id,
+      displayName:
+        body.fullName.trim() ||
+        (user.user_metadata?.full_name as string | undefined) ||
+        null,
+      role: "student",
+      status: "active",
+      createdVia: user.phone
+        ? "phone"
+        : user.app_metadata?.provider === "azure"
+          ? "azure"
+          : user.app_metadata?.provider === "google"
+            ? "google"
+            : "email",
+      phone: phoneNorm,
+      preserveElevatedRole: true,
+    });
+  }
 
   let storedInDb = false;
 
@@ -215,7 +190,7 @@ export async function POST(req: Request) {
         email,
         referral: normalizeReferral(body.referral),
         notes: composeNotes(body.notes, [interviewText, answersText].filter(Boolean).join("\n")),
-        user_id: user.id,
+        user_id: user?.id ?? null,
         birth_year: birthYear,
         parent_name: isMinor ? String(body.parentName).trim() : null,
         parent_phone: parentPhoneNorm,
@@ -244,7 +219,7 @@ export async function POST(req: Request) {
   // Confirmation email: only when the guide turned it on and the registrant gave an email.
   // It goes only to the verified email of the signed-in account, never to an address typed in
   // the form (that would let anyone make the site mail a stranger).
-  if (landingForm.notifyRegistrants === true && user.email) {
+  if (landingForm.notifyRegistrants === true && user?.email) {
     void sendRegistrationConfirmation({
       to: user.email,
       fullName: body.fullName.trim(),
@@ -254,7 +229,7 @@ export async function POST(req: Request) {
   }
 
   logAuditEvent({
-    actorId: user.id,
+    actorId: user?.id ?? null,
     action: "register",
     resourceType: "landing",
     resourceId: body.landingId,
