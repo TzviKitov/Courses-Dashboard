@@ -18,7 +18,7 @@ export default async function LoginPage({
   }>;
 }) {
   const params = await searchParams;
-  const redirect = sanitizeRedirectPath(params.redirect || "/dashboard");
+  const redirect = sanitizeRedirectPath(params.redirect || "/dashboard/my");
   const notice = params.disabled
     ? "החשבון הושבת. פנו למנהל המערכת."
     : params.idle

@@ -146,6 +146,22 @@ export function buildCourseOpenEmail(opts: {
   return { subject, html, text };
 }
 
+export function buildClosingEmail(opts: {
+  courseTitle: string;
+  editUrl: string;
+}): { subject: string; html: string; text: string } {
+  const subject = `ההרשמה נסגרת מחר: ${opts.courseTitle}`;
+  const html = `
+    <div dir="rtl" style="font-family: Arial, sans-serif; line-height: 1.5;">
+      <h1>${escapeHtml(opts.courseTitle)}</h1>
+      <p>ההרשמה נסגרת מחר. רוצים להאריך או לשנות?</p>
+      <p><a href="${escapeHtml(opts.editUrl)}" style="display:inline-block;padding:10px 16px;background:#0d9488;color:#fff;border-radius:6px;text-decoration:none;">להאריך או לשנות תאריך</a></p>
+      <p style="font-size:12px;color:#666;">כדי להאריך משנים את תאריך ההתחלה. אם לא עושים כלום, ההרשמה נסגרת.</p>
+    </div>
+  `;
+  return { subject, html, text: `${subject}\n${opts.editUrl}` };
+}
+
 export function buildFormEmail(opts: {
   formLabel: string;
   courseTitle: string;

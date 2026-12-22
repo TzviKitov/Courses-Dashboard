@@ -11,6 +11,8 @@ import {
   SECTOR_OPTIONS,
 } from "@/types/course";
 import { CustomQuestionsEditor } from "@/components/course/CustomQuestionsEditor";
+import { hebrewError } from "@/lib/client/hebrew-error";
+import { unusableQuestionMessage } from "@/lib/landings/custom-questions";
 import type { CustomQuestion } from "@/lib/landings/custom-questions";
 import { getRegistrationState } from "@/lib/landings/availability";
 import { ProgramAreaPicker } from "@/components/course/ProgramAreaPicker";
@@ -139,6 +141,11 @@ export function EditCourseForm({
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
+    const questionProblem = unusableQuestionMessage(v.customQuestions);
+    if (questionProblem) {
+      toast(questionProblem, "error");
+      return;
+    }
     startTransition(async () => {
       try {
         const r = await fetch(`/api/landings/${landingId}/details`, {
@@ -155,7 +162,7 @@ export function EditCourseForm({
         router.push(`/dashboard/my/${landingId}`);
         router.refresh();
       } catch (err) {
-        toast(err instanceof Error ? err.message : "השמירה נכשלה", "error");
+        toast(hebrewError(err, "השמירה נכשלה. נסו שוב."), "error");
       }
     });
   };

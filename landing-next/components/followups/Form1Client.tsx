@@ -1,5 +1,7 @@
 "use client";
 
+import { hebrewError } from "@/lib/client/hebrew-error";
+import { shrinkForUpload } from "@/lib/images/shrink";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -84,14 +86,19 @@ export function Form1Client({
 
   const uploadFile = async (regId: string, file: File) => {
     const fd = new FormData();
-    fd.append("file", file);
+    try {
+      fd.append("file", await shrinkForUpload(file));
+    } catch (e) {
+      toast(hebrewError(e, "שגיאה בהעלאה"), "error");
+      return;
+    }
     const url = token
       ? `/api/forms/${token}/attachments/${regId}`
       : `/api/landings/${landingId}/registrations/${regId}/attachments`;
     const r = await fetch(url, { method: "POST", body: fd });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      toast(data.error || "שגיאה בהעלאה", "error");
+      toast(hebrewError(data.error, "שגיאה בהעלאה"), "error");
       return;
     }
     router.refresh();

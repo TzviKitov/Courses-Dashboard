@@ -49,14 +49,14 @@ export async function POST(req: Request) {
     body = await req.json();
   } catch {
     return Response.json(
-      { success: false, error: "Invalid JSON" },
+      { success: false, error: "לא הצלחנו לקרוא את הטופס. רעננו ונסו שוב." },
       { status: 400 }
     );
   }
 
   if (!body.landingId || !body.fullName || !body.phone) {
     return Response.json(
-      { success: false, error: "Missing required fields" },
+      { success: false, error: "יש למלא שם וטלפון" },
       { status: 400 }
     );
   }
@@ -217,7 +217,7 @@ export async function POST(req: Request) {
   if (!storedInDb && isSupabaseDbEnabled()) {
     if (claimedSlot) await releaseSlot(claimedSlot.id).catch(() => {});
     return Response.json(
-      { success: false, error: "Failed to store registration" },
+      { success: false, error: "ההרשמה לא נשמרה. נסו שוב." },
       { status: 500 }
     );
   }

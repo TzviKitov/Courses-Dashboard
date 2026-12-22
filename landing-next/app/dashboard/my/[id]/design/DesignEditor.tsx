@@ -1,5 +1,7 @@
 "use client";
 
+import { hebrewError } from "@/lib/client/hebrew-error";
+import { shrinkForUpload } from "@/lib/images/shrink";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BannerPreview } from "@/components/course/BannerPreview";
@@ -95,19 +97,19 @@ export function DesignEditor({
     setUploadingSlot(slot);
     try {
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", await shrinkForUpload(file));
       // The upload API names the file after its kind, so the two places use two kinds and
       // never overwrite each other (and never the generated "banner" / "hero" files).
       form.append("kind", slot === "banner" ? "flyer" : "inspiration");
       const session = draft?.sessionId ?? manualSession;
       if (session) form.append("sessionId", session);
       const res = await fetch("/api/upload-design-image", { method: "POST", body: form });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!data.ok) throw new Error(data.error || "ההעלאה נכשלה");
       if (!draft) setManualSession(data.sessionId);
       setManual((prev) => ({ ...prev, [slot]: { url: data.url, thumb: data.thumbUrl } }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "ההעלאה נכשלה");
+      setError(hebrewError(e, "ההעלאה נכשלה. נסו תמונה אחרת."));
     } finally {
       setUploadingSlot(null);
     }
@@ -203,7 +205,7 @@ export function DesignEditor({
       setProgress(100);
     } catch (e) {
       if (controller.signal.aborted) return;
-      setError(e instanceof Error ? e.message : "יצירת הבאנר נכשלה");
+      setError(hebrewError(e, "יצירת הבאנר נכשלה. נסו שוב, או העלו תמונה משלכם."));
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
       setBusy(false);
@@ -269,7 +271,7 @@ export function DesignEditor({
       router.push(`/dashboard/my/${landingId}`);
       router.refresh();
     } catch (e) {
-      toast(e instanceof Error ? e.message : "השמירה נכשלה", "error");
+      toast(hebrewError(e, "השמירה נכשלה. נסו שוב."), "error");
     } finally {
       setSaving(false);
     }

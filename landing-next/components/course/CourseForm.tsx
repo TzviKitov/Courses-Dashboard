@@ -1,5 +1,6 @@
 "use client";
 
+import { hebrewError } from "@/lib/client/hebrew-error";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Switch } from "@/components/ui/Switch";
 import { useRouter } from "next/navigation";
@@ -543,6 +544,7 @@ export function CourseForm() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let gotResult = false;
 
       while (true) {
         if (abortController.signal.aborted) {
@@ -571,6 +573,7 @@ export function CourseForm() {
             } else if (event.type === "retry") {
               setBannerStatus(event.message);
             } else if (event.type === "result" && event.ok) {
+              gotResult = true;
               const { banner, bannerThumb, background, backgroundThumb, sessionId, colors } = event;
 
               setCourseData((prev) => {
@@ -614,6 +617,10 @@ export function CourseForm() {
           }
         }
       }
+      // The connection can close without a picture and without an error (timeout): say so.
+      if (!gotResult && !abortController.signal.aborted) {
+        throw new Error("לא נוצרה תמונה. לחצו שוב על יצירת באנר, או העלו תמונה משלכם.");
+      }
     } catch (error) {
       const isAbort =
         (error instanceof DOMException && error.name === "AbortError") ||
@@ -625,7 +632,7 @@ export function CourseForm() {
         setBannerError("");
       } else {
         console.error("Banner generation error:", error);
-        const msg = error instanceof Error ? error.message : "Unknown error";
+        const msg = hebrewError(error, "יצירת הבאנר נכשלה. נסו שוב, או העלו תמונה משלכם.");
         setBannerError(msg);
         setBannerStatus("");
         setBannerProgress(0);
@@ -673,7 +680,7 @@ export function CourseForm() {
       }
     } else if (!assets.banner_url && !assets.background_url) {
       const ok = confirm(
-        "עדיין לא נוצרו באנר/רקע. להמשיך בכל זאת לדף ההגדרות?"
+        "עדיין אין תמונה לבאנר.\nבטוחים שרוצים להמשיך בלי תמונה?"
       );
       if (!ok) return;
     }

@@ -67,6 +67,26 @@ export function cleanQuestions(raw: unknown): CustomQuestion[] {
   return out;
 }
 
+/**
+ * cleanQuestions drops a question it cannot use. Say so before saving, instead of losing it
+ * silently. Returns a message for the guide, or null when nothing would be lost.
+ */
+export function unusableQuestionMessage(raw: unknown): string | null {
+  if (!Array.isArray(raw)) return null;
+  for (const [i, item] of raw.entries()) {
+    const r = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+    const label = str(r.label, MAX_LABEL);
+    const options = new Set(
+      (Array.isArray(r.options) ? r.options : []).map((o) => str(o, MAX_OPTION)).filter(Boolean)
+    );
+    if (!label) return `בשאלה מספר ${i + 1} חסר הנוסח של השאלה. כתבו אותו או מחקו את השאלה.`;
+    if ((r.type === "single" || r.type === "multi") && options.size < 2) {
+      return `בשאלה "${label}" צריך לפחות שתי תשובות שונות לבחירה. הוסיפו תשובה או מחקו את השאלה.`;
+    }
+  }
+  return null;
+}
+
 export type Answers = Record<string, string | string[]>;
 
 export type AnswersResult = { ok: true; answers: Answers } | { ok: false; error: string };

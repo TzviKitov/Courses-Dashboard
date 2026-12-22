@@ -72,6 +72,14 @@ export function getRegistrationState(
   return "open";
 }
 
+/** Today is the last day people can register: tomorrow the page is closed. */
+export function isLastRegistrationDay(
+  opts: { startDate?: string | null; endDate?: string | null; courseType?: string | null },
+  now = new Date()
+): boolean {
+  return opts.startDate === calendarDateInIsrael(now) && getRegistrationState(opts, now) === "open" && opts.courseType !== "year_round";
+}
+
 /** Kept for callers that only know the end date. */
 export function isRegistrationClosed(endDate?: string | null, now = new Date()): boolean {
   return getRegistrationState({ endDate }, now) === "ended";

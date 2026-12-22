@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { hebrewError } from "@/lib/client/hebrew-error";
+import { useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { normalizeReferral } from "@/lib/landing/referral";
 import { useT } from "@/lib/i18n/provider";
@@ -34,6 +35,8 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const [parentConsent, setParentConsent] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [showValidation, setShowValidation] = useState(false);
+  // A fast double tap must not register twice (the button only greys out after a re-render).
+  const sending = useRef(false);
 
   // options a guide wrote are shown as written; only the built-in suggestions are translated
   const referralOptions =
@@ -69,6 +72,20 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       return Array.isArray(a) ? a.length === 0 : !String(a ?? "").trim();
     });
 
+    // Filled but wrong: say which field, not "missing fields".
+    if (phone.trim() && phone.replace(/\D/g, "").length < 9) {
+      toast(t("reg.badPhone"), "error");
+      return;
+    }
+    if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) {
+      toast(t("reg.badEmail"), "error");
+      return;
+    }
+    if (birthYear.trim() && !ageOk) {
+      toast(t("reg.badYear"), "error");
+      return;
+    }
+
     if (
       answerMissing ||
       !fullName.trim() ||
@@ -85,6 +102,8 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       return;
     }
 
+    if (sending.current) return;
+    sending.current = true;
     setFormState("submitting");
 
     const data = {
@@ -124,12 +143,11 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
     } catch (error) {
       console.error("Registration error:", error);
       toast(
-        error instanceof Error
-          ? error.message
-          : t("reg.toastFailed"),
+        hebrewError(error, t("reg.toastFailed")),
         "error"
       );
       setFormState("idle");
+      sending.current = false;
     }
   };
 
@@ -295,7 +313,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
                   </label>
                 );
               })}
-            {missing && <p className="text-xs text-red-600">שאלה חובה</p>}
+            {missing && <p className="text-xs text-red-600">{t("reg.requiredQuestion")}</p>}
           </fieldset>
         );
       })}

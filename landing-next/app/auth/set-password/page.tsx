@@ -30,7 +30,10 @@ export default function SetPasswordPage() {
     setLoading(true);
     try {
       const supabase = getSupabaseBrowser();
-      const { error: updErr } = await supabase.auth.updateUser({ password });
+      const { error: updErr } = await supabase.auth.updateUser({
+        password,
+        data: { needs_password: false },
+      });
       if (updErr) throw updErr;
       // already signed in: straight into the system, nothing more to type
       setDone(true);

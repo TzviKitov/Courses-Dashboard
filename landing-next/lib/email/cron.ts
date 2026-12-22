@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { resolveOwnerEmails } from "@/lib/admin/owner-emails";
+import { isLastRegistrationDay } from "@/lib/landings/availability";
 import {
   addDays,
   computeFollowupDueDates,
@@ -7,6 +8,7 @@ import {
 } from "@/lib/followups/dates";
 import { issueFormToken } from "@/lib/followups/tokens";
 import {
+  buildClosingEmail,
   buildCourseOpenEmail,
   buildFormEmail,
   sendEmail,
@@ -124,6 +126,33 @@ export async function runFollowupCron(now: Date = new Date()): Promise<{
     await scheduleIfDue("form1", dues.form1);
     await scheduleIfDue("form2", dues.form2);
     await scheduleIfDue("form3", dues.form3);
+  }
+
+  // Last day of registration: ask the guide whether to extend. The daily run and the
+  // idempotency key make it one mail per activity and date, without a new outbox type.
+  for (const raw of landings ?? []) {
+    const landing = raw as LandingRow;
+    const lastDay = isLastRegistrationDay(
+      {
+        startDate: landing.start_date,
+        endDate: landing.end_date,
+        courseType: landing.course?.courseType,
+      },
+      now
+    );
+    if (!lastDay) continue;
+    const content = buildClosingEmail({
+      courseTitle: landing.course?.title || "מענה",
+      editUrl: `${baseUrl()}/dashboard/my/${landing.id}/edit`,
+    });
+    for (const recipient of await recipientsForLanding(landing)) {
+      const result = await sendEmail({
+        to: recipient,
+        ...content,
+        idempotencyKey: `closing/${landing.id}/${landing.start_date}/${recipient}`,
+      });
+      if (!result.ok) console.error("closing reminder failed:", landing.id, result.error);
+    }
   }
 
   // Reminders: for sent primary emails older than 7 days, if form not submitted
