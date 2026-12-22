@@ -7,6 +7,7 @@ export interface SendEmailInput {
   html: string;
   text?: string;
   idempotencyKey?: string;
+  attachments?: { filename: string; content: Buffer }[];
 }
 
 export interface SendEmailResult {
@@ -110,6 +111,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
       subject: input.subject,
       html: input.html,
       text: input.text,
+      ...(input.attachments ? { attachments: input.attachments } : {}),
     },
     input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}
   );
