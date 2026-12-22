@@ -73,6 +73,7 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
   const [rows, setRows] = useState<Checked[] | null>(null);
   const [truncated, setTruncated] = useState(false);
   const [role, setRole] = useState<"instructor" | "admin">("instructor");
+  const [thanks, setThanks] = useState(false);
   const [confirmAdmin, setConfirmAdmin] = useState(false);
   const [sendEmail, setSendEmail] = useState(false);
   const [reinviteExisting, setReinviteExisting] = useState(false);
@@ -160,7 +161,7 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
         const res = await fetch("/api/admin/accounts/bulk", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "create", rows: batch, role, sendEmail, confirmAdmin, reinviteExisting }),
+          body: JSON.stringify({ action: "create", rows: batch, role, sendEmail, confirmAdmin, reinviteExisting, thanks }),
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok || !body.success) {
@@ -377,6 +378,17 @@ export function BulkAddGuides({ onDone }: { onDone?: () => void }) {
                   </span>
                 </span>
               </label>
+              {sendEmail && (
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" checked={thanks} onChange={(e) => setThanks(e.target.checked)} />
+                  <span>
+                    נוסח &quot;תודה על ההרשמה&quot;
+                    <span className="block text-xs" style={muted}>
+                      למי שניסו להירשם ולא הצליחו: תודה, התנצלות על התקלה וקישור אישי.
+                    </span>
+                  </span>
+                </label>
+              )}
               <div className="flex flex-wrap gap-2 items-center">
                 <button
                   type="button"
