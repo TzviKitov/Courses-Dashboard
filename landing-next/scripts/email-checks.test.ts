@@ -49,7 +49,7 @@ describe("instructor invite email", () => {
     assert.equal(m.subject, "תודה על ההרשמה");
     assert.match(m.text, /היי שירי,/);
     assert.match(m.text, /מתנצלים/);
-    assert.ok(m.html.includes("https://x.test/w"));
+    assert.equal(m.text.split("\n\n").at(-1), "https://x.test/w");
   });
 
   const url = "https://example.com/auth/accept?token_hash=abc&type=recovery";
