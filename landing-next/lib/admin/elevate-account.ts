@@ -1,4 +1,4 @@
-import { getProfile, syncAuthAppMetadata, updateProfile } from "@/lib/auth/profiles";
+import { ensureProfile, getProfile, syncAuthAppMetadata, updateProfile } from "@/lib/auth/profiles";
 import { buildWelcomeLink } from "@/lib/auth/welcome-token";
 import { sendInstructorInviteEmail } from "@/lib/email/auth-emails";
 import { logAuditEvent } from "@/lib/security/audit";
@@ -42,6 +42,7 @@ export async function elevateExisting(opts: {
   origin: string;
   actorId: string;
   sendEmail: boolean;
+  thanks?: boolean;
   req?: Request;
 }): Promise<ElevateResult> {
   const profile = await getProfile(opts.userId);
@@ -51,11 +52,20 @@ export async function elevateExisting(opts: {
     return { ok: true, outcome: roleRank(current) > roleRank(opts.role) ? "kept_higher" : "same", role: current };
   }
 
-  const updated = await updateProfile(opts.userId, {
-    role: opts.role,
-    status: "active",
-    ...(opts.role === "admin" ? { can_view_sensitive_notes: false, can_export_sensitive_notes: false } : {}),
-  });
+  // A sign-up that stopped half way has an account but no profile yet: create it.
+  const updated = profile
+    ? await updateProfile(opts.userId, {
+        role: opts.role,
+        status: "active",
+        ...(opts.role === "admin" ? { can_view_sensitive_notes: false, can_export_sensitive_notes: false } : {}),
+      })
+    : await ensureProfile({
+        userId: opts.userId,
+        displayName: opts.displayName,
+        role: opts.role,
+        status: "active",
+        createdVia: "admin_invite",
+      });
   if (!updated) return { ok: false, error: "עדכון ההרשאה נכשל" };
   await syncAuthAppMetadata(opts.userId, opts.role, "active");
 
@@ -77,6 +87,7 @@ export async function elevateExisting(opts: {
     inviterName: null,
     setPasswordUrl: link,
     role: opts.role,
+    thanks: opts.thanks,
   });
   if (!sent.ok || sent.skipped) {
     return {
