@@ -69,20 +69,31 @@ async function mail(filename: string, content: Buffer, summary: string, idempote
   if (!sent.ok || sent.skipped) throw new Error(sent.error ?? "email not sent");
 }
 
+/** A few requests at a time: one by one is too slow, all at once floods the storage API. */
+async function inBatches<T, R>(items: T[], work: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  for (let i = 0; i < items.length; i += 8) {
+    results.push(...(await Promise.all(items.slice(i, i + 8).map(work))));
+  }
+  return results;
+}
+
 async function listFiles(bucket: string, prefix = ""): Promise<{ path: string; size: number }[]> {
   const storage = getSupabaseAdmin().storage.from(bucket);
   const found: { path: string; size: number }[] = [];
+  const folders: string[] = [];
   for (let offset = 0; ; offset += PAGE) {
     const { data, error } = await storage.list(prefix, { limit: PAGE, offset });
     if (error) throw new Error(`${bucket}: ${error.message}`);
     for (const item of data ?? []) {
       const path = prefix ? `${prefix}/${item.name}` : item.name;
       // A folder has no id.
-      if (!item.id) found.push(...(await listFiles(bucket, path)));
+      if (!item.id) folders.push(path);
       else found.push({ path, size: Number(item.metadata?.size ?? 0) });
     }
     if ((data ?? []).length < PAGE) break;
   }
+  for (const inside of await inBatches(folders, (folder) => listFiles(bucket, folder))) found.push(...inside);
   return found;
 }
 
@@ -90,43 +101,42 @@ async function backupFiles(day: string, dedupe: boolean) {
   const admin = getSupabaseAdmin();
   const { data: buckets, error } = await admin.storage.listBuckets();
   if (error) throw new Error(`buckets: ${error.message}`);
-  let part: { bucket: string; path: string; base64: string }[] = [];
+  const groups: { bucket: string; path: string }[][] = [[]];
   let size = 0;
-  let parts = 0;
-  let count = 0;
   const skipped: string[] = [];
-  const flush = async () => {
-    if (part.length === 0) return;
-    parts += 1;
-    const sealed = sealBackup(Buffer.from(JSON.stringify({ files: part })), BACKUP_PUBLIC_KEY);
-    await mail(
-      `files-${day}-part${parts}.aby`,
-      sealed,
-      `${part.length} קבצים`,
-      dedupe ? `backup-files-${day}-${parts}` : undefined
-    );
-    part = [];
-    size = 0;
-  };
   for (const bucket of buckets ?? []) {
     for (const file of await listFiles(bucket.name)) {
       if (file.size > FILE_MAX) {
         skipped.push(`${bucket.name}/${file.path}`);
         continue;
       }
-      if (size + file.size > FILES_PART) await flush();
-      const { data, error: downloadError } = await admin.storage.from(bucket.name).download(file.path);
-      if (downloadError) throw new Error(`${bucket.name}/${file.path}: ${downloadError.message}`);
-      part.push({
-        bucket: bucket.name,
-        path: file.path,
-        base64: Buffer.from(await data.arrayBuffer()).toString("base64"),
-      });
+      if (size + file.size > FILES_PART && groups[groups.length - 1].length > 0) {
+        groups.push([]);
+        size = 0;
+      }
+      groups[groups.length - 1].push({ bucket: bucket.name, path: file.path });
       size += file.size;
-      count += 1;
     }
   }
-  await flush();
+  let parts = 0;
+  let count = 0;
+  for (const group of groups) {
+    if (group.length === 0) continue;
+    const files = await inBatches(group, async ({ bucket, path }) => {
+      const { data, error: downloadError } = await admin.storage.from(bucket).download(path);
+      if (downloadError) throw new Error(`${bucket}/${path}: ${downloadError.message}`);
+      return { bucket, path, base64: Buffer.from(await data.arrayBuffer()).toString("base64") };
+    });
+    parts += 1;
+    count += files.length;
+    const sealed = sealBackup(Buffer.from(JSON.stringify({ files })), BACKUP_PUBLIC_KEY);
+    await mail(
+      `files-${day}-part${parts}.aby`,
+      sealed,
+      `${files.length} קבצים`,
+      dedupe ? `backup-files-${day}-${parts}` : undefined
+    );
+  }
   return { count, parts, skipped };
 }
 

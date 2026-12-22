@@ -4,7 +4,8 @@ import { logAuditEvent } from "@/lib/security/audit";
 import { assertRateLimit, RateLimitError, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isSupabaseDbEnabled } from "@/lib/supabase/server";
 
-export const maxDuration = 60;
+/** Downloading every uploaded file takes more than the default minute. */
+export const maxDuration = 300;
 
 async function backup(files: boolean, dedupe: boolean) {
   if (!isSupabaseDbEnabled()) {
