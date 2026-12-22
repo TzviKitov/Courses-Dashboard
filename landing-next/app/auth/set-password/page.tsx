@@ -5,6 +5,7 @@ import {
   PasswordRequirements,
   usePasswordField,
 } from "@/components/auth/PasswordRequirements";
+import { hebrewAuthError } from "@/lib/auth/messages";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
 export default function SetPasswordPage() {
@@ -30,9 +31,11 @@ export default function SetPasswordPage() {
       const supabase = getSupabaseBrowser();
       const { error: updErr } = await supabase.auth.updateUser({ password });
       if (updErr) throw updErr;
+      // already signed in: straight into the system, nothing more to type
       setDone(true);
+      window.location.href = "/dashboard/my";
     } catch (err) {
-      setError(err instanceof Error ? err.message : "שגיאה");
+      setError(hebrewAuthError(err, "לא הצלחנו לשמור את הסיסמה. נסו שוב."));
       setLoading(false);
     }
   };
@@ -52,9 +55,9 @@ export default function SetPasswordPage() {
         <h1 className="av-h2 mb-4">הגדרת סיסמה</h1>
         {done ? (
           <p className="text-sm">
-            הסיסמה עודכנה.{" "}
-            <a href="/auth/login" className="underline" style={{ color: "var(--brand-accent)" }}>
-              להתחברות
+            הסיסמה נשמרה, מעבירים אתכם למערכת.{" "}
+            <a href="/dashboard/my" className="underline" style={{ color: "var(--brand-accent)" }}>
+              לכניסה
             </a>
           </p>
         ) : (

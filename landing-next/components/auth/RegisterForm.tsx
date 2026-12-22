@@ -159,7 +159,7 @@ export function RegisterForm(_props: { redirectTo: string }) {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">נייד (לאימות ב-SMS)</label>
+          <label className="block text-sm font-medium mb-1">נייד</label>
           <input
             type="tel"
             required
@@ -199,7 +199,7 @@ export function RegisterForm(_props: { redirectTo: string }) {
       </form>
 
       <p className="text-xs" style={{ color: "var(--brand-text-muted)" }}>
-        ייתכן שיישלח מייל לאימות הכתובת. לאחר מכן הבקשה ממתינה לאישור מנהל, ואחרי
+        הבקשה ממתינה לאישור מנהל, ואחרי
         האישור נכנסים עם המייל והסיסמה.
       </p>
     </div>
