@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import {
   PasswordRequirements,
@@ -56,9 +57,9 @@ export default function SetPasswordPage() {
         {done ? (
           <p className="text-sm">
             הסיסמה נשמרה, מעבירים אתכם למערכת.{" "}
-            <a href="/dashboard/my" className="underline" style={{ color: "var(--brand-accent)" }}>
+            <Link href="/dashboard/my" className="underline" style={{ color: "var(--brand-accent)" }}>
               לכניסה
-            </a>
+            </Link>
           </p>
         ) : (
           <form onSubmit={onSubmit} className="space-y-3">
