@@ -59,7 +59,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
     const yearNum = Number(birthYear);
     const yearNow = new Date().getFullYear();
     const ageOk =
-      Number.isInteger(yearNum) && yearNum >= yearNow - 80 && yearNum <= yearNow - 10;
+      Number.isInteger(yearNum) && yearNum >= yearNow - 100 && yearNum <= yearNow - 3;
     const age = ageOk ? yearNow - yearNum : null;
     const minor = age !== null && age < 18;
 
@@ -307,8 +307,8 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
         <input
           type="number"
           inputMode="numeric"
-          min={new Date().getFullYear() - 80}
-          max={new Date().getFullYear() - 10}
+          min={new Date().getFullYear() - 100}
+          max={new Date().getFullYear() - 3}
           value={birthYear}
           onChange={(e) => setBirthYear(e.target.value)}
           required

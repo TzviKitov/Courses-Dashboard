@@ -1,4 +1,4 @@
-import { attachRegistration, claimSlot, countSlots, formatSlot, releaseSlot, type SlotRow } from "@/lib/landings/interview-slots";
+import { attachRegistration, claimSlot, countFreeSlots, formatSlot, releaseSlot, type SlotRow } from "@/lib/landings/interview-slots";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { ensureProfile } from "@/lib/auth/profiles";
@@ -24,6 +24,12 @@ interface RegisterPayload {
   parentConsent?: boolean;
   marketingOptIn?: boolean;
   answers?: unknown;
+}
+
+/** Any real-looking number: mobile (normalised), landline or foreign. A parent must not be turned away over the format. */
+function plausiblePhone(value: unknown): string {
+  const raw = typeof value === "string" ? value.trim() : "";
+  return normalizeIsraeliPhone(raw) || (raw.replace(/\D/g, "").length >= 7 ? raw : "");
 }
 
 function currentAgeFromBirthYear(year: number): number {
@@ -62,7 +68,7 @@ export async function POST(req: Request) {
         ? Number(body.birthYear)
         : NaN;
   const yearNow = new Date().getUTCFullYear();
-  if (!Number.isInteger(birthYear) || birthYear < yearNow - 80 || birthYear > yearNow - 10) {
+  if (!Number.isInteger(birthYear) || birthYear < yearNow - 100 || birthYear > yearNow - 3) {
     return Response.json(
       { success: false, error: "יש למלא שנת לידה תקינה" },
       { status: 400 }
@@ -74,7 +80,7 @@ export async function POST(req: Request) {
   if (isMinor) {
     const parentName =
       typeof body.parentName === "string" ? body.parentName.trim() : "";
-    const parentPhone = normalizeIsraeliPhone(body.parentPhone || "") || "";
+    const parentPhone = plausiblePhone(body.parentPhone);
     if (!parentName || !parentPhone || !body.parentConsent) {
       return Response.json(
         {
@@ -133,7 +139,7 @@ export async function POST(req: Request) {
   // get the same one; if anything below fails the slot is given back.
   let claimedSlot: SlotRow | null = null;
   let interviewText = "";
-  if (landingForm.requiresInterview === true && isSupabaseDbEnabled() && (await countSlots(body.landingId)) > 0) {
+  if (landingForm.requiresInterview === true && isSupabaseDbEnabled() && (Boolean(body.interviewSlotId) || (await countFreeSlots(body.landingId)) > 0)) {
     const slotId = typeof body.interviewSlotId === "string" ? body.interviewSlotId : "";
     if (!slotId) {
       return Response.json({ success: false, error: "בחרו מועד לראיון", code: "INTERVIEW_REQUIRED" }, { status: 400 });
@@ -181,7 +187,7 @@ export async function POST(req: Request) {
     try {
       const admin = getSupabaseAdmin();
       const parentPhoneNorm = isMinor
-        ? normalizeIsraeliPhone(body.parentPhone || "")
+        ? plausiblePhone(body.parentPhone) || null
         : null;
       const { data: inserted, error } = await admin.from("registrations").insert({
         landing_id: body.landingId,

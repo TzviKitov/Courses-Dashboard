@@ -66,6 +66,21 @@ export async function listPublicSlots(landingId: string): Promise<{ id: string; 
   return (data ?? []).map((r) => ({ id: r.id as string, startsAt: r.starts_at as string, free: !r.booked_by }));
 }
 
+/** Future times nobody has taken yet. A full calendar must not block registration. */
+export async function countFreeSlots(landingId: string): Promise<number> {
+  const { count, error } = await getSupabaseAdmin()
+    .from("interview_slots")
+    .select("id", { count: "exact", head: true })
+    .eq("landing_id", landingId)
+    .is("booked_by", null)
+    .gt("starts_at", new Date().toISOString());
+  if (error) {
+    if (MISSING_TABLE.test(error.message)) return 0;
+    throw error;
+  }
+  return count ?? 0;
+}
+
 export async function countSlots(landingId: string): Promise<number> {
   const { count, error } = await getSupabaseAdmin()
     .from("interview_slots")

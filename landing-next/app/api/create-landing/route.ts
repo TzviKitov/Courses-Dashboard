@@ -1,3 +1,4 @@
+import { withHttps } from "@/lib/landing/with-https";
 import { NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
@@ -287,7 +288,7 @@ export async function POST(req: Request) {
 
     const paymentLink =
       typeof landingConfig.payment_link === "string"
-        ? landingConfig.payment_link.trim()
+        ? withHttps(landingConfig.payment_link)
         : "";
 
     const courseRecord = {
