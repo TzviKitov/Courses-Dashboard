@@ -114,7 +114,7 @@ export async function POST(req: Request) {
       return Response.json(
         {
           success: false,
-          error: regState === "ended" ? "הפעילות הסתיימה" : "ההרשמה סגורה",
+          error: regState === "ended" ? "הפעילות הסתיימה" : "ההרשמה נסגרה",
           code: "REGISTRATION_CLOSED",
         },
         { status: 409 }

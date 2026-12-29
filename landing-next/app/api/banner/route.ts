@@ -24,6 +24,7 @@ import {
   buildArtDirection,
   buildBackgroundPrompt,
   buildBannerScenePrompt,
+  buildCleanSceneFromFlyerPrompt,
   buildFreeFlyerPrompt,
   cleanRevisionNote,
 } from "@/lib/banner/prompts";
@@ -45,6 +46,12 @@ interface CourseData {
     time: string;
   };
   location?: string;
+  description?: string;
+  course_type?: string;
+  audience_category?: string;
+  age_range?: string;
+  sector?: string;
+  gender_separation?: string;
 }
 
 interface Logo {
@@ -319,7 +326,9 @@ async function generateHeroBackground(
   inspirationBase64?: { mimeType: string; data: string } | null,
   onRetry?: (attempt: number, maxRetries: number, delaySec: number) => void,
   signal?: AbortSignal,
-  revisionNote?: string
+  revisionNote?: string,
+  /** A finished flyer (free creation): the background is this picture without its writing. */
+  flyer?: Uint8Array | null
 ): Promise<Uint8Array> {
   const art = buildArtDirection(design);
 
@@ -327,12 +336,16 @@ async function generateHeroBackground(
     ? `Also emphasize ${branding.colors.primary} as primary${branding.colors.accent ? ` and ${branding.colors.accent} as accent` : ""}`
     : "";
 
-  const promptText = buildBackgroundPrompt(course, art, brandColorDesc, revisionNote);
+  const promptText = flyer
+    ? buildCleanSceneFromFlyerPrompt()
+    : buildBackgroundPrompt(course, art, brandColorDesc, revisionNote);
 
   console.log("Generating hero background with model:", MODEL);
 
   const parts: ContentPart[] = [{ text: promptText }];
-  if (inspirationBase64) {
+  if (flyer) {
+    parts.push({ inlineData: { mimeType: imageMimeType(flyer), data: Buffer.from(flyer).toString("base64") } });
+  } else if (inspirationBase64) {
     parts.push({
       inlineData: {
         mimeType: inspirationBase64.mimeType,
@@ -363,6 +376,11 @@ async function generateHeroBackground(
   );
 
   return imageBytes;
+}
+
+function imageMimeType(bytes: Uint8Array): string {
+  const kind = detectFileKind(bytes);
+  return kind === "jpeg" || kind === "webp" ? `image/${kind}` : "image/png";
 }
 
 /** Composition "free": the image model designs the complete flyer. */
@@ -637,6 +655,8 @@ export async function POST(req: Request) {
         let bannerBytesForColors: Uint8Array | null = null;
         /** The text-free scene of the banner: it is also used as the landing-page background. */
         let sharedScene: Uint8Array | null = null;
+        /** Free creation only: the flyer before the logos, the source of the page background. */
+        let freeFlyer: Uint8Array | null = null;
 
         throwIfAborted(signal);
 
@@ -719,6 +739,7 @@ export async function POST(req: Request) {
               signal,
               revisionText
             );
+            freeFlyer = bannerBytes;
             throwIfAborted(signal);
           }
           for (let sceneTry = 1; !freeCreation && sceneTry <= 2; sceneTry++) {
@@ -816,7 +837,8 @@ export async function POST(req: Request) {
               });
             },
             signal,
-            revisionText
+            revisionText,
+            freeFlyer
           );
         }
 

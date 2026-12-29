@@ -57,6 +57,9 @@ export default async function PendingPage() {
               נכנסתם בהצלחה{user.email ? ` עם ${user.email}` : ""}, אבל החשבון עדיין לא רשום כמדריך. לוחצים כאן,
               ומנהל המערכת מאשר.
             </p>
+            <p className="text-sm mb-4" style={{ color: "var(--brand-text-muted)" }}>
+              קיבלתם הזמנה במייל? התנתקו והיכנסו דרך הקישור שבמייל.
+            </p>
             {!isInstructorActive && <BecomeGuideButton />}
           </>
         )}
@@ -64,7 +67,7 @@ export default async function PendingPage() {
         {showRequestAccess && (
           <div className="mb-6 text-right">
             <p className="text-sm mb-2" style={{ color: "var(--brand-text-muted)" }}>
-              לאחר אישור, ניתן לבקש גישה לנתוני נערים מכל הקורסים (רק לנערים שנרשמו לקורסים שלך).
+              לאחר אישור, ניתן לבקש גישה לנתוני נערים מכל המענים (רק לנערים שנרשמו למענים שלך).
             </p>
             <RequestLearnersAccessButton />
           </div>

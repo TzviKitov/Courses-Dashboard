@@ -334,7 +334,7 @@ export function AdminAccountsPanel() {
                 isPendingInstructor
                   ? "בקשת מדריך ממתינה"
                   : row.role === "student"
-                    ? "נרשם לקורס / חשבון נער"
+                    ? "נרשם למענה / חשבון נער"
                     : undefined
               }
               badge={<AccountStatusBadge row={row} />}
@@ -354,7 +354,7 @@ export function AdminAccountsPanel() {
                 items={[
                   { label: "אימייל", value: <span dir="ltr">{row.email || "—"}</span> },
                   { label: "תפקיד", value: roleLabelHe(row.role) },
-                  { label: "קורסים", value: row.landingsCount },
+                  { label: "מענים", value: row.landingsCount },
                   {
                     label: "כניסה",
                     value:
@@ -391,7 +391,7 @@ export function AdminAccountsPanel() {
               <Th>אימייל</Th>
               <Th>תפקיד</Th>
               <Th>סטטוס</Th>
-              <Th>קורסים</Th>
+              <Th>מענים</Th>
               <Th>כניסה אחרונה</Th>
               <Th>גישת נערים</Th>
               <Th>הרשאות</Th>
@@ -421,7 +421,7 @@ export function AdminAccountsPanel() {
                   )}
                   {isStudent && (
                     <div className="text-[11px] mt-0.5" style={{ color: "var(--brand-text-muted)" }}>
-                      נרשם לקורס / חשבון נער
+                      נרשם למענה / חשבון נער
                     </div>
                   )}
                 </td>
@@ -673,7 +673,7 @@ function AccountActions({
         type="button"
         className="text-xs text-right text-red-600"
         onClick={() => {
-          if (confirm("למחוק משתמש? הקורסים יועברו אליך כמנהל.")) {
+          if (confirm("למחוק משתמש? המענים יועברו אליך כמנהל.")) {
             void act(row.id, "delete");
           }
         }}

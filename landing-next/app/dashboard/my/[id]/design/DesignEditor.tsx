@@ -29,6 +29,11 @@ export interface DesignEditorCourse {
   dates: string;
   days: string;
   time: string;
+  courseType: string;
+  audienceCategory: string;
+  ageRange: string;
+  sector: string;
+  genderSeparation: string;
   bannerUrl: string;
   backgroundUrl: string;
 }
@@ -181,6 +186,12 @@ export function DesignEditor({
             duration: initial.duration,
             schedule: { dates: initial.dates, days: initial.days, time: initial.time },
             location: initial.location,
+            description: initial.description,
+            course_type: initial.courseType,
+            audience_category: initial.audienceCategory,
+            age_range: initial.ageRange,
+            sector: initial.sector,
+            gender_separation: initial.genderSeparation,
           },
           design: prefs,
           revision: note ? { note } : undefined,
@@ -361,7 +372,7 @@ export function DesignEditor({
             </div>
           ) : (
             <p className="text-xs text-gray-500">
-              בקורס הזה אי אפשר לצייר מחדש רק את הלוגואים. אחרי בחירת לוגואים לחצו &quot;צור&quot; כדי ליצור באנר חדש.
+              במענה הזה אי אפשר לצייר מחדש רק את הלוגואים. אחרי בחירת לוגואים לחצו &quot;צור&quot; כדי ליצור באנר חדש.
             </p>
           )}
           <DesignGuidePanel

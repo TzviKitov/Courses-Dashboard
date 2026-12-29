@@ -136,7 +136,7 @@ body {
     transform var(--duration-fast) var(--av-ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  .av-chip[aria-pressed="false"]:hover,
+  .av-chip[aria-pressed="false"]:not(.av-chip-open):hover,
   .av-chip:not([aria-pressed]):hover {
     background: var(--color-border);
   }

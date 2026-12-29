@@ -1,5 +1,6 @@
 import type { User } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { claimInvite } from "@/lib/auth/claim-invite";
 import {
   ensureProfile,
   getProfile,
@@ -20,8 +21,10 @@ export async function finishOAuthSignIn(opts: {
   /** Already sanitized path, such as /dashboard. */
   redirect: string;
   origin: string;
+  /** Welcome-link token, when the person chose Google from their invitation. */
+  invite?: string | null;
 }): Promise<string> {
-  const { user, intent, redirect, origin } = opts;
+  const { user, intent, redirect, origin, invite } = opts;
   const email = (user.email || "").toLowerCase();
   const provider =
     user.app_metadata?.provider === "azure"
@@ -44,6 +47,8 @@ export async function finishOAuthSignIn(opts: {
     user.identities?.some((i) => i.provider === "google");
 
   try {
+    if (invite && isGoogle && (await claimInvite(invite, user))) return `${origin}/dashboard/my`;
+
     const existing = await getProfile(user.id);
     const signupIntentInstructor =
       intent === "instructor_signup" ||

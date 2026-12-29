@@ -112,6 +112,7 @@ Values with `{name}` keep the placeholder as is. Some values start or end with a
 | `status.ended` | הסתיים | انتهى |
 | `tile.openForRegistration` | פתוח להרשמה | مفتوح للتسجيل |
 | `tile.registrationClosed` | ההרשמה נסגרה | التسجيل مغلق |
+| `tile.viewOnly` | לפרטים | للتفاصيل |
 | `tile.details` | לפרטים והרשמה | للتفاصيل والتسجيل |
 | `tile.flexibleDate` | תאריך גמיש | تاريخ مرن |
 | `tile.free` | חינם | مجاني |
@@ -166,7 +167,7 @@ Values with `{name}` keep the placeholder as is. Some values start or end with a
 | `reg.title.training` | הרשמה להכשרה/קבוצה | التسجيل في التدريب / المجموعة |
 | `reg.intro` | השאירו פרטים ונחזור אליכם לשיחת היכרות | اتركوا تفاصيلكم وسنتواصل معكم لمحادثة تعارف |
 | `reg.pay` | לתשלום | للدفع |
-| `reg.closedTitle` | ההרשמה סגורה | التسجيل مغلق |
+| `reg.closedTitle` | ההרשמה נסגרה | التسجيل مغلق |
 | `reg.closedText` | הפעילות כבר התחילה ולכן ההרשמה דרך האתר נסגרה. אפשר לפנות לאיש הקשר של הפעילות. | بدأ النشاط، لذلك أُغلق التسجيل عبر الموقع. يمكنكم التواصل مع المسؤول عن النشاط. |
 | `reg.endedTitle` | הפעילות הסתיימה | انتهى النشاط |
 | `reg.endedText` | הפעילות הסתיימה ולכן אי אפשר להירשם אליה יותר. אפשר לחפש מענה דומה בגלריה. | انتهى النشاط ولم يعد التسجيل متاحًا. يمكنكم البحث عن خدمة مشابهة في المعرض. |

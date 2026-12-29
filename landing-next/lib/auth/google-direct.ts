@@ -43,6 +43,8 @@ export type GoogleState = {
   intent: string;
   redirect: string;
   landingId: string;
+  /** Welcome-link token, when Google was chosen from an invitation. */
+  invite?: string;
 };
 
 export function googleClientId(env: NodeJS.ProcessEnv = process.env): string {
@@ -96,6 +98,7 @@ export function unsealGoogleState(sealed: string | null | undefined, now = Date.
       intent: d.intent as string,
       redirect: d.redirect as string,
       landingId: d.landingId as string,
+      ...(typeof d.invite === "string" && d.invite ? { invite: d.invite } : {}),
     };
   } catch {
     return null;

@@ -152,7 +152,7 @@ export function AdminLogosPanel() {
           הוספת לוגו
         </h2>
         <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
-          הלוגו יופיע בספרייה שיוצרי קורסים בוחרים ממנה לבאנר ולדף הנחיתה.
+          הלוגו יופיע בספרייה שיוצרי מענים בוחרים ממנה לבאנר ולדף הנחיתה.
         </p>
         <div className="flex flex-wrap gap-2 items-end">
           <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--brand-text-muted)" }}>

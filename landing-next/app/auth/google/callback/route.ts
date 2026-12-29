@@ -76,7 +76,7 @@ export async function POST(req: Request) {
     return failure(origin, RETRY, error?.code || error?.name || "id_token");
   }
 
-  const dest = await finishOAuthSignIn({ user: data.user, intent: state.intent, redirect, origin });
+  const dest = await finishOAuthSignIn({ user: data.user, intent: state.intent, redirect, origin, invite: state.invite });
   const out = redirectKeepingCookies(dest, response, 303);
   out.cookies.set(GOOGLE_STATE_COOKIE, "", { path: GOOGLE_CALLBACK_PATH, maxAge: 0 });
   return out;

@@ -2,7 +2,13 @@ import {
   buildColorPrompt,
   buildVisualStylesPrompt,
 } from "../../constants/design-guide";
-import type { DesignPreferences as GuideDesignPreferences } from "../../types/course";
+import {
+  COURSE_AUDIENCE_OPTIONS,
+  COURSE_TYPE_OPTIONS,
+  GENDER_SEPARATION_OPTIONS,
+  SECTOR_OPTIONS,
+  type DesignPreferences as GuideDesignPreferences,
+} from "../../types/course";
 import { reservedZonesPrompt } from "../logos/reserved-bands";
 
 /**
@@ -22,6 +28,30 @@ import { reservedZonesPrompt } from "../logos/reserved-bands";
 export interface BannerCourse {
   title_he: string;
   subtitle_he: string;
+  /** What the person told us about the מענה; only free creation sends it to the model. */
+  description?: string;
+  course_type?: string;
+  audience_category?: string;
+  age_range?: string;
+  sector?: string;
+  gender_separation?: string;
+}
+
+/** The facts of the מענה as a person would tell them to a designer. */
+function courseFacts(course: BannerCourse): string {
+  const label = (options: { value: string; label: string }[], value?: string) =>
+    options.find((o) => o.value === value)?.label ?? "";
+  return [
+    ["סוג", label(COURSE_TYPE_OPTIONS, course.course_type)],
+    ["קהל יעד", label(COURSE_AUDIENCE_OPTIONS, course.audience_category)],
+    ["גילאים", course.age_range?.trim()],
+    ["מגזר", course.sector === "general" ? "" : label(SECTOR_OPTIONS, course.sector)],
+    ["מגדר", course.gender_separation === "everyone" ? "" : label(GENDER_SEPARATION_OPTIONS, course.gender_separation)],
+    ["תיאור", course.description?.replace(/\s+/g, " ").trim().slice(0, 1500)],
+  ]
+    .filter(([, value]) => value)
+    .map(([name, value]) => `${name}: ${value}`)
+    .join("\n");
 }
 
 export interface ArtDirection {
@@ -119,6 +149,13 @@ RULES:
 OUTPUT: One high-quality 16:9 image, no writing.`;
 }
 
+/** Free creation: turn the attached finished flyer into the page background. */
+export function buildCleanSceneFromFlyerPrompt(): string {
+  return `The attached image is a finished flyer. Produce the same picture without its writing: keep the same people, faces, clothes, objects, place, lighting, colors and framing. Remove every letter, number, logo and text panel, and fill those areas with the natural continuation of the scene. Do not add, replace or restyle anything else.
+
+Output: one high-quality 16:9 image, no writing.`;
+}
+
 /** Prompt for the banner scene: the headline, details line and logos are added in code. */
 export function buildBannerScenePrompt(opts: {
   course: BannerCourse;
@@ -152,9 +189,9 @@ Output: one high-quality 16:9 image.`;
 
 
 /**
- * "Free creation": the image model designs the WHOLE flyer, Hebrew text included, the way a
- * strong professional flyer designer would. Only the partner logos are added afterwards in
- * code, so one corner is kept quiet for them.
+ * "Free creation": the image model designs the WHOLE flyer, Hebrew text included. It is asked
+ * the way a person would ask Gemini directly: here is what I am opening, make me a flyer.
+ * No style or composition rules of ours. Only the partner logos are added afterwards in code.
  */
 export function buildFreeFlyerPrompt(opts: {
   course: BannerCourse;
@@ -164,25 +201,14 @@ export function buildFreeFlyerPrompt(opts: {
   brandColorDesc: string;
   revisionNote?: string;
 }): string {
-  const { course, detailsText, art, brief, brandColorDesc, revisionNote } = opts;
+  const { course, detailsText, brief, brandColorDesc, revisionNote } = opts;
   const subtitle = course.subtitle_he?.trim();
-  return `You are a top professional flyer and poster designer who works in Hebrew. Design one finished, striking 16:9 flyer for a course or group for youth and young adults. Go bold and original: strong concept, confident typography, real hierarchy, a look worth stopping for. Do not play it safe and do not make a template.
-${revisionLine(revisionNote)}
-THE FLYER MUST CONTAIN THIS HEBREW TEXT, spelled exactly as given, correct right-to-left, large and perfectly legible:
-- Main headline: "${course.title_he}"
-${subtitle ? `- Subtitle: "${subtitle}"\n` : ""}${detailsText ? `- Details line (dates, days, time, place): "${detailsText}"\n` : ""}Write each of these once only, and add no other text, no invented words, no English filler.
+  const facts = courseFacts(course);
+  return `אני פותח מענה חדש לנוער וצעירים, צור לי בבקשה פלייר בעברית, לרוחב (16:9).
 
-CREATIVE DIRECTION FROM THE PERSON: ${brief || "None. Choose your own strong concept that fits the course theme."}
-Style: ${art.visualStyles}
-Color mood: ${art.colors}
-${brandColorDesc ? `Brand overrides: ${brandColorDesc}` : ""}
-
-Rules:
-- Hebrew text is spelled exactly as written above, with correct letter shapes and direction
-- Every face stays fully visible and inside the frame; at most three people
-- Keep the top-left corner (about the top 14 percent of the height and the left 30 percent of the width) quiet and plain, because partner logos are added there afterwards
-- No logos, watermarks or website addresses
-- Edge to edge, no border or frame
-
-Output: one high-quality 16:9 finished flyer.`;
+כותרת: "${course.title_he}"
+${subtitle ? `כותרת משנה: "${subtitle}"\n` : ""}${detailsText ? `מתי ואיפה: "${detailsText}"\n` : ""}${facts ? `${facts}\n` : ""}${brief ? `\nמה שחשוב לי: ${brief}\n` : ""}
+${revisionLine(revisionNote)}${brandColorDesc ? `${brandColorDesc}\n` : ""}
+כתוב בפלייר את הכותרת${subtitle ? ", כותרת המשנה" : ""}${detailsText ? " ומתי ואיפה" : ""} בדיוק כפי שהם, בלי טקסט מומצא. התיאור והפרטים האחרים הם רקע בשבילך.
+בלי לוגואים; השאר את הפינה השמאלית העליונה שקטה, נוסיף שם לוגואים.`;
 }

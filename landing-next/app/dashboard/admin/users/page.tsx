@@ -46,7 +46,7 @@ export default async function AdminUsersPage() {
   return (
     <DashboardShell
       title="משתמשים"
-      subtitle="ניהול חשבונות, אישור מדריכים ו-Allowlist של Microsoft"
+      subtitle="ניהול חשבונות, ואישור מדריכים"
     >
       <AdminSubNav />
 

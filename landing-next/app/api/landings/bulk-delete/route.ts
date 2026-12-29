@@ -22,7 +22,7 @@ export async function DELETE(request: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return Response.json(
-      { success: false, error: "יש להתחבר כדי למחוק קורסים" },
+      { success: false, error: "יש להתחבר כדי למחוק מענים" },
       { status: 401 }
     );
   }
@@ -43,7 +43,7 @@ export async function DELETE(request: Request) {
       : null;
   if (!Array.isArray(rawIds)) {
     return Response.json(
-      { success: false, error: "לא נבחרו קורסים למחיקה" },
+      { success: false, error: "לא נבחרו מענים למחיקה" },
       { status: 400 }
     );
   }
@@ -54,7 +54,7 @@ export async function DELETE(request: Request) {
     rawIds.some((id) => typeof id !== "string" || !SAFE_ID.test(id))
   ) {
     return Response.json(
-      { success: false, error: "רשימת הקורסים למחיקה אינה תקינה" },
+      { success: false, error: "רשימת המענים למחיקה אינה תקינה" },
       { status: 400 }
     );
   }
@@ -71,14 +71,14 @@ export async function DELETE(request: Request) {
   if (authorizationError) {
     console.error("[bulk-delete] authorization query failed:", authorizationError);
     return Response.json(
-      { success: false, error: "לא ניתן לאמת הרשאה למחיקת הקורסים" },
+      { success: false, error: "לא ניתן לאמת הרשאה למחיקת המענים" },
       { status: 500 }
     );
   }
 
   if (authorized?.length !== ids.length) {
     return Response.json(
-      { success: false, error: "אין הרשאה למחוק אחד או יותר מהקורסים שנבחרו" },
+      { success: false, error: "אין הרשאה למחוק אחד או יותר מהמענים שנבחרו" },
       { status: 403 }
     );
   }
@@ -98,7 +98,7 @@ export async function DELETE(request: Request) {
   if (deleteError) {
     console.error("[bulk-delete] deletion failed:", deleteError);
     return Response.json(
-      { success: false, error: "מחיקת הקורסים נכשלה" },
+      { success: false, error: "מחיקת המענים נכשלה" },
       { status: 500 }
     );
   }

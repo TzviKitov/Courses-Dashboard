@@ -59,6 +59,6 @@ export async function GET(req: Request) {
     return response;
   }
 
-  const dest = await finishOAuthSignIn({ user: sessionData.user, intent, redirect, origin });
+  const dest = await finishOAuthSignIn({ user: sessionData.user, intent, redirect, origin, invite: url.searchParams.get("invite") });
   return redirectKeepingCookies(dest, response);
 }
