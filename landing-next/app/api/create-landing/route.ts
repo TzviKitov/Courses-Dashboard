@@ -126,6 +126,7 @@ interface CourseData {
     /** sessionId returned by api/banner; used to move tmp/ -> courses/{id}/. */
     session_id?: string;
   };
+  design_preferences?: Record<string, unknown>;
   branding?: {
     logo?: {
       id?: string;
@@ -148,6 +149,7 @@ interface CourseData {
   landing_config?: {
     notify_registrants?: boolean;
     custom_questions?: unknown;
+    hide_email?: boolean;
     extended_description?: string;
     requires_interview?: boolean;
     referral_options?: string[];
@@ -281,6 +283,12 @@ export async function POST(req: Request) {
       finalAssets = { ...finalAssets, bannerLogos };
     }
 
+    // Keep the design choices for "open again" (not for an uploaded flyer: that file is the design).
+    const design = courseData.design_preferences;
+    if (design?.source === "generate" && JSON.stringify(design).length < 20000) {
+      finalAssets = { ...finalAssets, design };
+    }
+
     const isPublic = resolveIsPublic({
       hidden: landingConfig.hidden,
       audienceCategory: details.audience_category,
@@ -340,6 +348,7 @@ export async function POST(req: Request) {
       ...(paymentLink ? { paymentLink } : {}),
       notifyRegistrants: landingConfig.notify_registrants === true,
       customQuestions: cleanQuestions(landingConfig.custom_questions),
+      ...(landingConfig.hide_email ? { hideEmail: true } : {}),
     };
 
     // Primary path: Supabase DB (Wave 1+). Attach owner_id if a user is signed in.

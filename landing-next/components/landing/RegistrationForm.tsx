@@ -211,6 +211,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
         />
       </div>
 
+      {!form.hideEmail && (
       <div>
         <label className={labelClass}>
           {t("reg.email")}{" "}
@@ -226,6 +227,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           dir="ltr"
         />
       </div>
+      )}
 
       <div>
         <label className={labelClass}>

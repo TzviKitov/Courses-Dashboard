@@ -73,6 +73,7 @@ export function cleanQuestions(raw: unknown): CustomQuestion[] {
  */
 export function unusableQuestionMessage(raw: unknown): string | null {
   if (!Array.isArray(raw)) return null;
+  const labels = new Set<string>();
   for (const [i, item] of raw.entries()) {
     const r = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
     const label = str(r.label, MAX_LABEL);
@@ -80,6 +81,9 @@ export function unusableQuestionMessage(raw: unknown): string | null {
       (Array.isArray(r.options) ? r.options : []).map((o) => str(o, MAX_OPTION)).filter(Boolean)
     );
     if (!label) return `בשאלה מספר ${i + 1} חסר הנוסח של השאלה. כתבו אותו או מחקו את השאלה.`;
+    // each question is its own column in the registrants list, so two cannot share a name
+    if (labels.has(label)) return `השאלה "${label}" מופיעה פעמיים. שנו את הנוסח של אחת מהן או מחקו אותה.`;
+    labels.add(label);
     if ((r.type === "single" || r.type === "multi") && options.size < 2) {
       return `בשאלה "${label}" צריך לפחות שתי תשובות שונות לבחירה. הוסיפו תשובה או מחקו את השאלה.`;
     }
@@ -134,7 +138,8 @@ export function answersToText(questions: CustomQuestion[], answers: Answers): st
     .filter((q) => answers[q.id] !== undefined)
     .map((q) => {
       const a = answers[q.id];
-      return `${q.label}: ${Array.isArray(a) ? a.join(", ") : a}`;
+      // one line per answer, so splitAnswers can put each one back in its own column
+      return `${q.label}: ${(Array.isArray(a) ? a.join(", ") : a).replace(/\s*[\r\n]+\s*/g, " ")}`;
     })
     .join("\n");
 }
@@ -144,4 +149,24 @@ export function composeNotes(note: string | null | undefined, answersText: strin
   const own = (note ?? "").trim();
   if (!answersText) return own || null;
   return own ? `${own}\n---\n${answersText}` : answersText;
+}
+
+/**
+ * The reverse of answersToText: one value per current question, and whatever else the notes
+ * hold (a registrant's own note, the interview time, answers to questions since removed).
+ */
+export function splitAnswers(
+  questions: CustomQuestion[],
+  notes: string | null | undefined
+): { byId: Record<string, string>; rest: string } {
+  const byId: Record<string, string> = {};
+  const rest: string[] = [];
+  // longest first, so "שם: בית" is not mistaken for a question called "שם"
+  const sorted = [...questions].sort((a, b) => b.label.length - a.label.length);
+  for (const line of (notes ?? "").split(/\r?\n/)) {
+    const q = sorted.find((x) => byId[x.id] === undefined && line.startsWith(`${x.label}: `));
+    if (q) byId[q.id] = line.slice(q.label.length + 2).trim();
+    else if (line.trim() && line.trim() !== "---") rest.push(line.trim());
+  }
+  return { byId, rest: rest.join("\n") };
 }

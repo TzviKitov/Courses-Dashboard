@@ -69,6 +69,8 @@ export interface LandingPageData {
   form: {
     requiresInterview: boolean;
     referralOptions: string[];
+    /** The guide removed the email field from the registration form. */
+    hideEmail?: boolean;
     paymentLink?: string;
     notifyRegistrants?: boolean;
     customQuestions?: import("@/lib/landings/custom-questions").CustomQuestion[];

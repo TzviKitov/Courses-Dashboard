@@ -39,6 +39,7 @@ export interface CourseEdits {
   requiresInterview?: unknown;
   notifyRegistrants?: unknown;
   customQuestions?: unknown;
+  hideEmail?: unknown;
   hidden?: unknown;
   sector?: unknown;
   courseType?: unknown;
@@ -194,6 +195,10 @@ export function applyCourseEdits(
   }
   if (typeof edits.notifyRegistrants === "boolean") {
     form.notifyRegistrants = edits.notifyRegistrants;
+  }
+  if (typeof edits.hideEmail === "boolean") {
+    if (edits.hideEmail) form.hideEmail = true;
+    else delete form.hideEmail;
   }
   if (edits.customQuestions !== undefined) {
     form.customQuestions = cleanQuestions(edits.customQuestions);

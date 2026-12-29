@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { useToast } from "@/components/ui/Toast";
+import { COURSE_CREATE_STEP_KEY } from "@/lib/course/create-wizard";
 
 interface MyCoursesActionsProps {
   landingId: string;
@@ -31,6 +32,30 @@ export function MyCoursesActions({ landingId, isPublic }: MyCoursesActionsProps)
         router.refresh();
       } catch (e) {
         toast(e instanceof Error ? e.message : "עדכון הסטטוס נכשל", "error");
+      }
+    });
+  };
+
+  // Open this activity again: copy it into the create wizard, where everything can be changed.
+  const reopen = () => {
+    startTransition(async () => {
+      try {
+        const r = await fetch(`/api/landings/${landingId}/draft`, { cache: "no-store" });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok || !data.success) throw new Error(data.error || "לא הצלחנו לפתוח שוב");
+        let typed = "";
+        try {
+          typed = JSON.parse(localStorage.getItem("courseData") || "{}").course_details?.title || "";
+        } catch {
+          // an unreadable draft is nothing to keep
+        }
+        if (typed && !confirm(`יש טיוטה של "${typed}" שעוד לא פורסמה. להחליף אותה?`)) return;
+        localStorage.setItem("courseData", JSON.stringify(data.draft));
+        localStorage.setItem("courseDataVersion", "4");
+        sessionStorage.removeItem(COURSE_CREATE_STEP_KEY);
+        window.location.assign("/create");
+      } catch (e) {
+        toast(e instanceof Error ? e.message : "לא הצלחנו לפתוח שוב", "error");
       }
     });
   };
@@ -64,6 +89,16 @@ export function MyCoursesActions({ landingId, isPublic }: MyCoursesActionsProps)
       >
         ניהול
       </Link>
+      <button
+        type="button"
+        onClick={reopen}
+        disabled={isPending}
+        title="מענה חדש עם אותם פרטים ועיצוב"
+        className="inline-flex items-center justify-center px-3 min-h-12 text-xs font-bold rounded-md border hover-nudge disabled:opacity-50"
+        style={{ borderColor: "var(--brand-accent)", color: "var(--brand-accent)" }}
+      >
+        לפתוח שוב
+      </button>
       <Link
         href={`/dashboard/my/${landingId}/registrants`}
         prefetch

@@ -48,6 +48,7 @@ export interface EditCourseValues {
   audienceCategory: string;
   genderSeparation: string;
   customQuestions: CustomQuestion[];
+  hideEmail: boolean;
   hidden: boolean;
 }
 
@@ -286,11 +287,16 @@ export function EditCourseForm({
           />
         </div>
         <div>
-          <span className="block text-sm font-semibold text-gray-900">שאלות נוספות בהרשמה</span>
+          <span className="block text-sm font-semibold text-gray-900">טופס ההרשמה</span>
           <span className="block text-xs text-gray-500 mb-3">
-            טקסט, בחירה אחת או בחירה מרובה, ואפשר לקבוע לכל שאלה אם היא חובה. שינוי חל על הרשמות חדשות.
+            ארבעה שדות קבועים, ואפשר להוסיף שאלות. שינוי חל על הרשמות חדשות. אם משנים נוסח של שאלה, תשובות ישנות עוברות לעמודת ההערות.
           </span>
-          <CustomQuestionsEditor value={v.customQuestions} onChange={(next) => set("customQuestions", next)} />
+          <CustomQuestionsEditor
+            value={v.customQuestions}
+            onChange={(next) => set("customQuestions", next)}
+            hideEmail={v.hideEmail}
+            onHideEmailChange={(next) => set("hideEmail", next)}
+          />
         </div>
         <div className="flex items-start justify-between gap-3">
           <span>

@@ -85,6 +85,7 @@ export default async function EditCoursePage({
     audienceCategory: str(course.audienceCategory),
     genderSeparation: str(course.genderSeparation),
     customQuestions: cleanQuestions(form.customQuestions),
+    hideEmail: form.hideEmail === true,
     hidden: !landing.is_public,
   };
 

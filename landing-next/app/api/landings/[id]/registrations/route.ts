@@ -1,5 +1,6 @@
 import { getCurrentUser, getSupabaseServer } from "@/lib/supabase/ssr";
 import { csvEscape } from "@/lib/security/csv";
+import { cleanQuestions, splitAnswers, type CustomQuestion } from "@/lib/landings/custom-questions";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import type { RegistrationRow } from "@/lib/supabase/types";
 import { requireLandingAccess } from "@/lib/followups/access";
@@ -118,7 +119,13 @@ export async function GET(
       metadata: { includeNotes: withNotes, count: rows.length },
       req,
     });
-    const csv = toCsv(rows, withNotes);
+    const { data: landingRow } = await getSupabaseAdmin()
+      .from("landings")
+      .select("form")
+      .eq("id", id)
+      .maybeSingle();
+    const questions = cleanQuestions((landingRow?.form as { customQuestions?: unknown } | null)?.customQuestions);
+    const csv = toCsv(rows, withNotes, questions);
     return new Response(csv, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
@@ -308,17 +315,21 @@ export async function PATCH(
   return Response.json({ success: false, error: "Nothing to update" }, { status: 400 });
 }
 
-function toCsv(rows: RegistrationRow[], includeNotes: boolean): string {
+function toCsv(rows: RegistrationRow[], includeNotes: boolean, questions: CustomQuestion[] = []): string {
+  // the activity's own questions get a column each, right after "notes"
   const header = csvHeaders(includeNotes);
+  header.splice(header.indexOf("notes") + 1, 0, ...questions.map((q) => csvEscape(q.label)));
   const lines = [header.join(",")];
   for (const row of rows) {
+    const { byId, rest } = splitAnswers(questions, row.notes);
     const values: string[] = [
       row.created_at,
       csvEscape(row.full_name),
       csvEscape(row.phone),
       csvEscape(row.email ?? ""),
       csvEscape(row.referral ?? ""),
-      csvEscape(row.notes ?? ""),
+      csvEscape(questions.length ? rest : (row.notes ?? "")),
+      ...questions.map((q) => csvEscape(byId[q.id] ?? "")),
       csvEscape(row.cancelled_at ?? ""),
       csvEscape(row.cancellation_reason ?? ""),
       csvEscape(row.acceptance_status ?? ""),

@@ -143,6 +143,8 @@ export interface GeneratedAssets {
 export interface LandingConfig {
   /** Send the registrant a confirmation email after registering (default off). */
   notify_registrants?: boolean;
+  /** Remove the email field from the registration form. */
+  hide_email?: boolean;
   /** Extra registration questions. */
   custom_questions?: import("@/lib/landings/custom-questions").CustomQuestion[];
   extended_description: string;
