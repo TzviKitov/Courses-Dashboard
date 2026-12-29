@@ -359,7 +359,7 @@ export async function POST(req: Request) {
         return NextResponse.json(
           {
             success: false,
-            error: "רק מדריך מאושר או מנהל יכול ליצור קורס",
+            error: "רק מדריך מאושר או מנהל יכול ליצור מענה",
           },
           { status: 403 }
         );
@@ -425,7 +425,7 @@ export async function POST(req: Request) {
             if (granted.ok) {
               coGuideNote = granted.invited
                 ? "המדריך השותף נוסף ונשלחה לו הזמנה למייל."
-                : "המדריך השותף נוסף לקורס.";
+                : "המדריך השותף נוסף למענה.";
             } else {
               coGuideWarning = granted.error ?? "לא הצלחנו להוסיף את המדריך השותף.";
             }

@@ -16,6 +16,8 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
 
   let firstName = "";
   let mode: "new" | "returning" = "returning";
+  let email = "";
+  let closed = false;
   if (userId && isSupabaseDbEnabled()) {
     try {
       const { data } = await getSupabaseAdmin().auth.admin.getUserById(userId);
@@ -24,7 +26,9 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
         data.user && (!data.user.last_sign_in_at || data.user.user_metadata?.needs_password === true)
           ? "new"
           : "returning";
+      email = data.user?.email ?? "";
       const profile = await getProfile(userId);
+      closed = profile?.status === "disabled";
       firstName = (profile?.display_name || "").trim().split(/\s+/)[0] || "";
     } catch {
       mode = "returning";
@@ -38,9 +42,21 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
         style={{ background: "var(--brand-surface, #fff)", borderColor: "var(--brand-border, #e2e8f0)" }}
       >
         <h1 className="av-h2">{firstName ? `שלום ${firstName}, ברוכים הבאים` : "ברוכים הבאים"}</h1>
-        {userId ? (
+        {userId && closed ? (
+          <div className="space-y-3">
+            <p className="text-sm">ההזמנה הזאת כבר נוצלה. נכנסים עם החשבון שבחרתם.</p>
+            <a href="/auth/login" className="av-btn av-btn-primary w-full inline-flex justify-center">
+              כניסה
+            </a>
+          </div>
+        ) : userId ? (
           <>
-            {mode === "new" && <p className="text-sm">כדי להתחיל, בחרו סיסמה (או היכנסו עם Google).</p>}
+            {email && (
+              <p className="text-sm">
+                ההזמנה נשלחה אל <bdi className="font-bold">{email}</bdi>.
+              </p>
+            )}
+            {mode === "new" && <p className="text-sm">כדי להתחיל, בחרו סיסמה (או היכנסו עם Google, גם בחשבון אחר).</p>}
             <WelcomeActions token={t as string} mode={mode} />
           </>
         ) : (

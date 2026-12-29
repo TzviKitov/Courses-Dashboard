@@ -369,7 +369,7 @@ export function DashboardFilters() {
     >
       <button
         type="button"
-        className="av-chip"
+        className="av-chip av-chip-all"
         data-preserve-focus={`${scope}-chip-all`}
         aria-pressed={!current.audience && current.availability === ""}
         onClick={() => {
@@ -406,7 +406,7 @@ export function DashboardFilters() {
       </button>
       <button
         type="button"
-        className="av-chip"
+        className="av-chip av-chip-open"
         data-preserve-focus={`${scope}-chip-open`}
         aria-pressed={current.availability === "open"}
         onClick={() => updateAvailability(current.availability === "open" ? "" : "open")}

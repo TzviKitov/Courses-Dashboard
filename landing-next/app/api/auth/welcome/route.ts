@@ -39,6 +39,10 @@ export async function POST(req: Request) {
   if (!user?.email) {
     return Response.json({ success: false, error: "החשבון לא נמצא" }, { status: 404 });
   }
+  // The invitation moved to another account: this one is closed.
+  if (user.app_metadata?.status === "disabled") {
+    return Response.json({ success: false, state: "signed_in" }, { status: 409 });
+  }
   const origin = getAuthOrigin(req);
 
   const { data: linkData, error } = await admin.auth.admin.generateLink({

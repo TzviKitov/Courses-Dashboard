@@ -52,14 +52,9 @@ export async function DashboardNav({
       )}
       {authAvailable && (theme === "management" || Boolean(user)) && (
         isRegisteredStudent ? (
-          <span
-            className={`${staffLinkClass} opacity-45`}
-            aria-disabled="true"
-            title="אזור אישי לנרשמים יתווסף בהמשך"
-            style={{ color: "var(--color-text-muted)", cursor: "not-allowed" }}
-          >
-            המענים שלי
-          </span>
+          <NavLink href="/auth/pending" className="av-nav-link">
+            אני מדריך/ה
+          </NavLink>
         ) : (
           <NavLink href={myCoursesHref} prefix={myCoursesHref.startsWith("/dashboard/my")} className={staffLinkClass}>
             {pendingInstructor ? "סטטוס הרשמה" : "המענים שלי"}

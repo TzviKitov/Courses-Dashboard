@@ -70,7 +70,7 @@ async function gate(
           success: false,
           error:
             mode === "edit"
-              ? "רק מנהל הקורס הראשי יכול להוסיף או להסיר מדריכים"
+              ? "רק מנהל המענה הראשי יכול להוסיף או להסיר מדריכים"
               : "Forbidden",
         },
         { status: 403 }

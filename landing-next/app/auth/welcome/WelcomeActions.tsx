@@ -64,7 +64,7 @@ export function WelcomeActions({ token, mode }: { token: string; mode: Mode }) {
           <button type="button" disabled={busy} onClick={() => void start()} className="av-btn av-btn-primary w-full">
             {busy ? "רגע..." : "הגדרת סיסמה והתחלה"}
           </button>
-          <a href="/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
+          <a href={`/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard&invite=${encodeURIComponent(token)}`} className="av-btn av-btn-ghost w-full inline-flex justify-center">
             או כניסה עם Google, בלי סיסמה
           </a>
         </>

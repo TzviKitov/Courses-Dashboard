@@ -44,7 +44,7 @@ export async function GET(
     const related = await instructorRelatedToLearner(user.id, userId);
     if (!related) {
       return NextResponse.json(
-        { success: false, error: "Forbidden — הנער אינו קשור לקורסים שלך" },
+        { success: false, error: "Forbidden — הנער אינו קשור למענים שלך" },
         { status: 403 }
       );
     }

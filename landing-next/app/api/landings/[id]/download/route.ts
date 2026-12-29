@@ -48,7 +48,7 @@ export async function GET(
 
   const url = pickAssetUrl(landing.assets, kind);
   if (!url) {
-    return Response.json({ success: false, error: "אין תמונה כזאת בקורס" }, { status: 404 });
+    return Response.json({ success: false, error: "אין תמונה כזאת במענה" }, { status: 404 });
   }
   const title = (landing.course as { title?: string } | null)?.title;
   return assetPngResponse(url, title, kind);

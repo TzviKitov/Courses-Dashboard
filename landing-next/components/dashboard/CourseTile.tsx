@@ -130,13 +130,12 @@ export function CourseTile({
             </span>
           ) : null}
         </div>
-        <span className={`av-btn ${ended ? "av-btn-ghost is-disabled" : "av-btn-primary"}`}>
-          {ended || status === "registration_closed" ? t("tile.registrationClosed") : t("tile.details")}
-          {ended ? null : (
-            <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 20 }}>
-              arrow_back
-            </span>
-          )}
+        {/* The sticker says the state; the button says what a press does. */}
+        <span className={`av-btn ${ended || status === "registration_closed" ? "av-btn-ghost" : "av-btn-primary"}`}>
+          {ended || status === "registration_closed" ? t("tile.viewOnly") : t("tile.details")}
+          <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 20 }}>
+            arrow_back
+          </span>
         </span>
       </a>
       <button

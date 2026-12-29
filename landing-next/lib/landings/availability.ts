@@ -85,4 +85,4 @@ export function isRegistrationClosed(endDate?: string | null, now = new Date()):
   return getRegistrationState({ endDate }, now) === "ended";
 }
 
-export const REGISTRATION_CLOSED_TITLE = "ההרשמה סגורה";
+export const REGISTRATION_CLOSED_TITLE = "ההרשמה נסגרה";

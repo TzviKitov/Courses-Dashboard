@@ -30,6 +30,7 @@ export async function GET(req: Request) {
     url.searchParams.get("redirect") || "/dashboard"
   );
   const landingId = url.searchParams.get("landingId") || "";
+  const invite = url.searchParams.get("invite") || "";
   const origin = getAuthOrigin(req);
 
   // The sign-in cookie (PKCE) is set on the host that starts the flow, and Google brings the
@@ -56,7 +57,7 @@ export async function GET(req: Request) {
     const csrf = randomToken();
     let state: string;
     try {
-      state = sealGoogleState({ nonce, csrf, intent, redirect: redirectTo, landingId });
+      state = sealGoogleState({ nonce, csrf, intent, redirect: redirectTo, landingId, invite });
     } catch (err) {
       console.error("Google sign-in: could not seal state:", err);
       return NextResponse.json({ success: false, error: "Failed to start OAuth" }, { status: 500 });
@@ -86,6 +87,7 @@ export async function GET(req: Request) {
     intent,
   });
   if (landingId) callbackParams.set("landingId", landingId);
+  if (invite) callbackParams.set("invite", invite);
   callbackParams.set("is", signIntent(intent));
 
   const supabase = await getSupabaseServer();

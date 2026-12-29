@@ -98,7 +98,7 @@ export function CourseInstructorsAdmin({ landingId }: { landingId: string }) {
       className="mt-2 p-2 rounded-lg border text-xs space-y-2"
       style={{ borderColor: "var(--brand-border)" }}
     >
-      <p style={{ color: "var(--brand-text-muted)" }}>ניהול מדריכים לקורס</p>
+      <p style={{ color: "var(--brand-text-muted)" }}>ניהול מדריכים למענה</p>
       <select
         value={selectedId}
         onChange={(e) => setSelectedId(e.target.value)}

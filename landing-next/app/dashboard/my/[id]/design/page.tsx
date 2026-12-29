@@ -86,6 +86,11 @@ export default async function EditDesignPage({
     dates: str(schedule.dates),
     days: str(schedule.days),
     time: str(schedule.time),
+    courseType: str(course.courseType),
+    audienceCategory: str(course.audienceCategory),
+    ageRange: str(course.ageRange),
+    sector: str(course.sector),
+    genderSeparation: str(course.genderSeparation),
     bannerUrl: str(assets.bannerFullUrl),
     backgroundUrl: str(assets.backgroundFullUrl),
   };
