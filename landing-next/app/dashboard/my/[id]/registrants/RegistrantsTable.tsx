@@ -14,6 +14,7 @@ import {
   ResponsiveRecords,
 } from "@/components/dashboard/ResponsiveRecords";
 import { useToast } from "@/components/ui/Toast";
+import { splitAnswers, type CustomQuestion } from "@/lib/landings/custom-questions";
 import { ManualRegistrantForm } from "@/components/dashboard/ManualRegistrantForm";
 
 interface RegistrantsTableProps {
@@ -26,6 +27,8 @@ interface RegistrantsTableProps {
   canViewNotes?: boolean;
   /** Interview time per registration id, from the interview calendar. */
   interviews?: Record<string, string>;
+  /** The activity's own questions: each gets its own column. */
+  questions?: CustomQuestion[];
 }
 
 export function RegistrantsTable({
@@ -37,6 +40,7 @@ export function RegistrantsTable({
   dueDates,
   canViewNotes = false,
   interviews = {},
+  questions = [],
 }: RegistrantsTableProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -133,6 +137,14 @@ export function RegistrantsTable({
 
   const filesOf = (rowId: string) => attsByReg.get(rowId) ?? [];
 
+  // The stored notes, split into one answer per question and the rest (interview time, free notes).
+  const answersOf = (row: RegistrationRow) => {
+    const { byId, rest } = splitAnswers(questions, row.notes);
+    const interview = interviews[row.id];
+    const other = interview ? rest.split("\n").filter((l) => !l.startsWith("ראיון: ")).join("\n") : rest;
+    return { byId, rest: [interview, other].filter(Boolean).join("\n") };
+  };
+
   return (
     <div className="space-y-6">
       <ManualRegistrantForm landingId={landingId} />
@@ -221,7 +233,8 @@ export function RegistrantsTable({
                     { label: "טלפון", value: <span dir="ltr">{row.phone}</span> },
                     { label: "אימייל", value: row.email || "—" },
                     { label: "הפניה", value: row.referral || "—" },
-                    { label: "ראיון", value: interviews[row.id] || row.notes || "—" },
+                    ...questions.map((q) => ({ label: q.label, value: answersOf(row).byId[q.id] || "—" })),
+                    { label: "ראיון / הערות", value: answersOf(row).rest || "—" },
                     {
                       label: "קבלה",
                       value: (
@@ -285,7 +298,10 @@ export function RegistrantsTable({
                       <Th>טלפון</Th>
                       <Th>אימייל</Th>
                       <Th>הפניה</Th>
-                      <Th>ראיון</Th>
+                      {questions.map((q) => (
+                        <Th key={q.id}>{q.label}</Th>
+                      ))}
+                      <Th>ראיון / הערות</Th>
                       <Th>הערות מדריך</Th>
                       <Th>קבלה</Th>
                       <Th>סיום</Th>
@@ -317,8 +333,13 @@ export function RegistrantsTable({
                         <Td>{row.phone}</Td>
                         <Td>{row.email || "—"}</Td>
                         <Td>{row.referral || "—"}</Td>
-                        <Td className="max-w-[180px] truncate" title={interviews[row.id] || row.notes || ""}>
-                          {interviews[row.id] || row.notes || "—"}
+                        {questions.map((q) => (
+                          <Td key={q.id} className="min-w-[110px] max-w-[220px]">
+                            {answersOf(row).byId[q.id] || "—"}
+                          </Td>
+                        ))}
+                        <Td className="max-w-[180px] truncate" title={answersOf(row).rest}>
+                          {answersOf(row).rest || "—"}
                         </Td>
                         <Td>
                           {canViewNotes ? (

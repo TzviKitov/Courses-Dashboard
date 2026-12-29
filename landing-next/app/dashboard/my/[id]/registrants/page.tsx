@@ -17,6 +17,7 @@ import type {
   RegistrationRow,
 } from "@/lib/supabase/types";
 import { formatSlot } from "@/lib/landings/interview-time";
+import { cleanQuestions } from "@/lib/landings/custom-questions";
 import { RegistrantsTable } from "./RegistrantsTable";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +49,7 @@ export default async function RegistrantsPage({
   const admin = getSupabaseAdmin();
   const landingPreview = await admin
     .from("landings")
-    .select("id, owner_id, course, start_date, end_date")
+    .select("id, owner_id, course, form, start_date, end_date")
     .eq("id", id)
     .maybeSingle();
 
@@ -94,6 +95,7 @@ export default async function RegistrantsPage({
       <CourseEditTabs landingId={id} active="registrants" />
       <RegistrantsTable
         landingId={id}
+        questions={cleanQuestions((landing.form as { customQuestions?: unknown } | null)?.customQuestions)}
         interviews={interviews}
         title={(landing.course as { title?: string })?.title ?? ""}
         items={(regsResult.data ?? []) as unknown as RegistrationRow[]}

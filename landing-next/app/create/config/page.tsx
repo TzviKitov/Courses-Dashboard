@@ -65,6 +65,7 @@ export default function LandingConfigPage() {
   const [myContactEmail, setMyContactEmail] = useState("");
   const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
   const [requiresInterview, setRequiresInterview] = useState(false);
+  const [hideEmail, setHideEmail] = useState(false);
   const [landingFontMode, setLandingFontMode] = useState<LandingFontMode>("same");
   const [landingFontId, setLandingFontId] = useState("heebo");
   const [price, setPrice] = useState<string>("");
@@ -127,6 +128,7 @@ export default function LandingConfigPage() {
         setNotifyRegistrants(Boolean(data.landing_config.notify_registrants));
         // The draft as typed: a half-written question stays visible and is checked before saving.
         setCustomQuestions(data.landing_config.custom_questions ?? []);
+        setHideEmail(Boolean(data.landing_config.hide_email));
       }
 
       const mode = design_preferences.fonts.landing_font_mode || "same";
@@ -168,6 +170,7 @@ export default function LandingConfigPage() {
     co_guide_email?: string;
     notify_registrants?: boolean;
     custom_questions?: CustomQuestion[];
+    hide_email?: boolean;
   }) => ({
     extended_description: overrides?.extended_description ?? extendedDescription,
     requires_interview: overrides?.requires_interview ?? requiresInterview,
@@ -180,6 +183,7 @@ export default function LandingConfigPage() {
     co_guide_email: (overrides?.co_guide_email ?? coGuideEmail).trim(),
     notify_registrants: overrides?.notify_registrants ?? notifyRegistrants,
     custom_questions: overrides?.custom_questions ?? customQuestions,
+    hide_email: overrides?.hide_email ?? hideEmail,
   });
 
   const persistFontAndConfig = (overrides?: {
@@ -193,6 +197,7 @@ export default function LandingConfigPage() {
     co_guide_email?: string;
     notify_registrants?: boolean;
     custom_questions?: CustomQuestion[];
+    hide_email?: boolean;
     landing_font_mode?: LandingFontMode;
     landing_font_id?: string;
   }) => {
@@ -240,6 +245,7 @@ export default function LandingConfigPage() {
     co_guide_email?: string;
     notify_registrants?: boolean;
     custom_questions?: CustomQuestion[];
+    hide_email?: boolean;
   }) => {
     persistFontAndConfig(overrides);
   };
@@ -705,16 +711,21 @@ export default function LandingConfigPage() {
                 {/* Extra registration questions */}
                 <div>
                   <label className="block text-sm font-semibold text-gray-900 mb-1">
-                    שאלות נוספות בהרשמה
+                    טופס ההרשמה
                   </label>
                   <p className="text-xs text-gray-500 mb-3">
-                    טקסט, בחירה אחת או בחירה מרובה, ואפשר לקבוע לכל שאלה אם היא חובה.
+                    ארבעה שדות קבועים. אפשר להוסיף שאלות ולקבוע לכל אחת אם היא חובה. כל שאלה תקבל עמודה משלה בנרשמים ובאקסל.
                   </p>
                   <CustomQuestionsEditor
                     value={customQuestions}
                     onChange={(next) => {
                       setCustomQuestions(next);
                       persistFontAndConfig({ custom_questions: next });
+                    }}
+                    hideEmail={hideEmail}
+                    onHideEmailChange={(next) => {
+                      setHideEmail(next);
+                      persistFontAndConfig({ hide_email: next });
                     }}
                   />
                 </div>
@@ -805,16 +816,6 @@ export default function LandingConfigPage() {
                   )}
                   <p className="text-xs text-gray-500">
                     הפונט יוחל על כל הטקסט בדף הנחיתה
-                  </p>
-                </div>
-
-                {/* Referral field */}
-                <div>
-                  <p className="text-sm font-semibold text-gray-900 mb-1">
-                    שדה &quot;דרך מי הגעת אלינו&quot;
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    בטופס ההרשמה זה טקסט חופשי, כדי שאפשר יהיה לכתוב שם של מדריך או מטפל.
                   </p>
                 </div>
               </div>

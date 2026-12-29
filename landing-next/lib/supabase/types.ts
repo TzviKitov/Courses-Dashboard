@@ -60,6 +60,8 @@ export interface LandingAssets {
   partnerLogos?: { id: string; name: string; url: string }[];
   /** The logos drawn on the banner, so the design editor can put them back when it redraws it. */
   bannerLogos?: { id: string; name: string; url: string }[];
+  /** The design choices at creation, so "open again" starts from the same look. */
+  design?: Record<string, unknown>;
 }
 
 /** Row stored in the `brand_logos` table (admin-managed library). */

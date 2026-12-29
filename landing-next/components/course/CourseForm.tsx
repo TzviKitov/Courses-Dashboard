@@ -96,6 +96,8 @@ function sanitizeStoredAssets(data: CourseData): CourseData {
   return {
     ...data,
     generated_assets: {
+      // keep the rest (scene_sig, revision_used): without it a reload loses the reusable picture
+      ...assets,
       banner_url: isClean(assets.banner_url) ? assets.banner_url : "",
       banner_thumb_url: isClean(assets.banner_thumb_url)
         ? assets.banner_thumb_url
@@ -104,7 +106,6 @@ function sanitizeStoredAssets(data: CourseData): CourseData {
       background_thumb_url: isClean(assets.background_thumb_url)
         ? assets.background_thumb_url
         : "",
-      session_id: assets.session_id,
     },
   };
 }
@@ -216,7 +217,8 @@ export function CourseForm() {
           generated_assets: {
             ...prev.generated_assets,
             banner_url: "",
-            background_url: "",
+            // A reopened activity keeps its picture: a new name only redraws the text on it.
+            ...((prev as { reopened_from?: string }).reopened_from ? {} : { background_url: "" }),
           },
         }),
       };
@@ -684,7 +686,7 @@ export function CourseForm() {
         router.push("/create/config");
         return;
       }
-    } else if (!assets.banner_url && !assets.background_url) {
+    } else if (!assets.banner_url && (reopened || !assets.background_url)) {
       const ok = confirm(
         "עדיין אין תמונה לבאנר.\nבטוחים שרוצים להמשיך בלי תמונה?"
       );
@@ -698,6 +700,9 @@ export function CourseForm() {
     // Navigate to config page
     router.push("/create/config");
   };
+
+  // A copy of an earlier activity: say what is left to do.
+  const reopened = Boolean((courseData as { reopened_from?: string }).reopened_from);
 
   const advanceWizard = () => {
     if (wizardStep === 0) {
@@ -737,6 +742,16 @@ export function CourseForm() {
       {/* Form Section */}
       <div className="flex-1 w-full lg:w-2/3 space-y-8">
         <form className="space-y-8" onSubmit={(e) => e.preventDefault()}>
+          {reopened && !courseData.generated_assets.banner_url && (
+            <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm p-4">
+              {wizardStep < 2
+                ? "פתחתם שוב מענה קודם: הכל הועתק וניתן לשינוי. בחרו תאריכים חדשים, ובשלב העיצוב עדכנו את הבאנר."
+                : canReuseScene(courseData.design_preferences, courseData.generated_assets)
+                  ? "לחצו על \"צור\" למטה: אותה תמונה תקבל את התאריכים, הפרטים והלוגואים החדשים."
+                  : "הבאנר הקודם לא הועתק כי התאריך הישן כתוב בתוכו. צרו תמונה חדשה או העלו אחת."}
+            </p>
+          )}
+
           {wizardStep < 2 && (
           <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-200">
             <div className="mb-8">
