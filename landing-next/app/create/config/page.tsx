@@ -386,13 +386,13 @@ export default function LandingConfigPage() {
             {/* Course Summary Card */}
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
               <h2 className="text-xl font-bold text-gray-900 mb-4">
-                סיכום ההכשרה
+                סיכום המענה
               </h2>
 
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-bold text-gray-900">
-                    {details.title || "שם ההכשרה/התוכנית"}
+                    {details.title || "שם המענה"}
                   </h3>
                   <p className="text-sm text-gray-500 mt-1">
                     {details.description}

@@ -41,7 +41,7 @@ export function checkCoGuideCandidate(
     return { ok: false, error: "אפשר להוסיף רק מדריך פעיל או מנהל." };
   }
   if (ctx.ownerId && candidate.userId === ctx.ownerId) {
-    return { ok: false, error: "המדריך הזה כבר מנהל הראשי של הקורס." };
+    return { ok: false, error: "המדריך הזה כבר מנהל הראשי של המענה." };
   }
   if (!organizationsCompatible(candidate.organizationId, ctx.landingOrgId)) {
     return { ok: false, error: "המדריך שייך לארגון אחר." };

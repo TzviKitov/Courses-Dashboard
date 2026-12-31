@@ -1,3 +1,4 @@
+import { END_TIME_ERROR, isEndTimeNotAfterStart } from "@/lib/landings/schedule-check";
 import { withHttps } from "@/lib/landing/with-https";
 import {
   AUDIENCE_CATEGORY_OPTIONS,
@@ -113,7 +114,7 @@ export function applyCourseEdits(
 
   if (edits.title !== undefined) {
     const title = text(edits.title, 120);
-    if (!title) return { ok: false, error: "חסרה כותרת לקורס" };
+    if (!title) return { ok: false, error: "חסרה כותרת למענה" };
     course.title = title;
   }
   setOptional(course, "subtitle", text(edits.subtitle, 80));
@@ -161,7 +162,12 @@ export function applyCourseEdits(
   if (startDate && endDate && startDate > endDate) {
     return { ok: false, error: "תאריך הסיום לפני תאריך הפתיחה" };
   }
-  setOptional(schedule, "time", text(edits.time, 60));
+  const time = text(edits.time, 60);
+  // only a changed value: an old activity with odd hours can still be edited
+  if (time !== undefined && time !== prevSchedule.time && isEndTimeNotAfterStart(time)) {
+    return { ok: false, error: END_TIME_ERROR };
+  }
+  setOptional(schedule, "time", time);
   setOptional(schedule, "days", text(edits.days, SHORT));
 
   const dates = formatScheduleDates(startDate ?? "", endDate ?? "");

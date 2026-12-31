@@ -1,3 +1,4 @@
+import { sheetPhone } from "@/lib/auth/phone";
 import { ownQuestionColumns } from "@/lib/followups/questions";
 import { releaseInterviewOfCancelled } from "@/lib/landings/interview-cancel";
 import { getCurrentUser, getSupabaseServer } from "@/lib/supabase/ssr";
@@ -330,6 +331,45 @@ export async function PATCH(
   return Response.json({ success: false, error: "Nothing to update" }, { status: 400 });
 }
 
+const CSV_LABELS: Record<string, string> = {
+  created_at: "נרשם בתאריך",
+  full_name: "שם מלא",
+  phone: "טלפון",
+  email: "אימייל",
+  referral: "איך הגיע",
+  notes: "הערות",
+  cancelled_at: "בוטל בתאריך",
+  cancellation_reason: "סיבת ביטול",
+  acceptance_status: "קבלה",
+  completion_status: "סיום",
+  placement_status: "השמה",
+  placement_where: "מקום ההשמה",
+  birth_year: "שנת לידה",
+  marketing_opt_in: "אישור דיוור",
+  instructor_notes: "הערות מדריך",
+  form1_notes: "הערות טופס קבלה",
+  form2_notes: "הערות טופס סיום",
+  form3_feedback: "משוב",
+  form3_notes: "הערות טופס השמה",
+};
+
+const CSV_VALUES: Record<string, string> = {
+  accepted: "התקבל",
+  rejected: "לא התקבל",
+  completed: "סיים",
+  dropped: "נשר",
+};
+
+function csvValue(value: string | null | undefined): string {
+  return value ? CSV_VALUES[value] ?? value : "";
+}
+
+function israelDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("sv-SE", { timeZone: "Asia/Jerusalem" }).slice(0, 16);
+}
+
 function toCsv(
   rows: RegistrationRow[],
   includeNotes: boolean,
@@ -339,29 +379,29 @@ function toCsv(
   // the activity's own questions get a column each, right after "notes"
   const header = csvHeaders(includeNotes);
   header.splice(header.indexOf("notes") + 1, 0, ...questions.map((q) => csvEscape(q.label)));
-  const lines = [[...header, ...interview.header.map(csvEscape)].join(",")];
+  const lines = [[...header.map((h) => CSV_LABELS[h] ?? h), ...interview.header.map(csvEscape)].join(",")];
   for (const row of rows) {
     const { byId, rest } = splitAnswers(questions, row.notes);
     const values: string[] = [
-      row.created_at,
+      israelDateTime(row.created_at),
       csvEscape(row.full_name),
-      csvEscape(row.phone),
+      csvEscape(sheetPhone(row.phone)),
       csvEscape(row.email ?? ""),
       csvEscape(row.referral ?? ""),
       csvEscape(questions.length ? rest : (row.notes ?? "")),
       ...questions.map((q) => csvEscape(byId[q.id] ?? "")),
-      csvEscape(row.cancelled_at ?? ""),
+      csvEscape(row.cancelled_at ? israelDateTime(row.cancelled_at) : ""),
       csvEscape(row.cancellation_reason ?? ""),
-      csvEscape(row.acceptance_status ?? ""),
-      csvEscape(row.completion_status ?? ""),
+      csvEscape(csvValue(row.acceptance_status)),
+      csvEscape(csvValue(row.completion_status)),
       row.placement_status === null || row.placement_status === undefined
         ? ""
         : row.placement_status
-          ? "yes"
-          : "no",
+          ? "כן"
+          : "לא",
       csvEscape(row.placement_where ?? ""),
       row.birth_year != null ? String(row.birth_year) : "",
-      row.marketing_opt_in ? "yes" : "no",
+      row.marketing_opt_in ? "כן" : "לא",
     ];
     if (includeNotes) {
       values.push(

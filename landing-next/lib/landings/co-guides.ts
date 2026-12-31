@@ -76,7 +76,7 @@ export async function addCoGuideByEmail(opts: {
     .select("id, owner_id, organization_id")
     .eq("id", opts.landingId)
     .maybeSingle();
-  if (!landing) return { ok: false, error: "הקורס לא נמצא." };
+  if (!landing) return { ok: false, error: "המענה לא נמצא." };
 
   const userId = await findUserIdByEmail(email);
   const profile = userId ? await getProfile(userId) : null;
@@ -161,7 +161,7 @@ export async function grantCoGuide(opts: {
     .select("id")
     .eq("id", opts.landingId)
     .maybeSingle();
-  if (!landing) return { ok: false, error: "הקורס לא נמצא." };
+  if (!landing) return { ok: false, error: "המענה לא נמצא." };
 
   const invite = await inviteInstructor({
     email,

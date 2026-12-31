@@ -14,7 +14,7 @@ export const SENSITIVE_NOTE_FIELDS = [
 export const MAX_NOTES_LENGTH = 2000;
 
 export const NOTES_GUIDANCE_HE =
-  "תארו התנהגות בקורס בלבד (למשל: נמנע מהשתתפות, נראה מצוברח אחרי השיעור). אין לתעד אבחנות, תרופות, שמות מטפלים או פרטי משפחה.";
+  "תארו התנהגות בפעילות בלבד (למשל: נמנע מהשתתפות, נראה מצוברח אחרי השיעור). אין לתעד אבחנות, תרופות, שמות מטפלים או פרטי משפחה.";
 
 /** Typed as `string` so supabase-js does not try to parse the column list. */
 export const REGISTRATION_SELECT_SAFE: string =

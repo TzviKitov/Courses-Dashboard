@@ -7,6 +7,7 @@ export interface AdminLandingRow {
   description: string;
   bannerThumbUrl?: string;
   startDate: string | null;
+  endDate: string | null;
   isPublic: boolean;
   createdAt: string;
   ownerEmail: string;
@@ -42,7 +43,7 @@ export async function getAdminLandings(): Promise<AdminLandingRow[]> {
   const { data: landings, error } = await admin
     .from("landings_with_like_count")
     .select(
-      "id, course, assets, start_date, is_public, created_at, owner_id, likes_count"
+      "id, course, assets, start_date, end_date, is_public, created_at, owner_id, likes_count"
     )
     .order("created_at", { ascending: false });
 
@@ -67,6 +68,7 @@ export async function getAdminLandings(): Promise<AdminLandingRow[]> {
       course: { title?: string; description?: string };
       assets: { bannerThumbUrl?: string };
       start_date: string | null;
+      end_date: string | null;
       is_public: boolean;
       created_at: string;
       owner_id: string | null;
@@ -77,6 +79,7 @@ export async function getAdminLandings(): Promise<AdminLandingRow[]> {
       description: row.course?.description || "",
       bannerThumbUrl: row.assets?.bannerThumbUrl,
       startDate: row.start_date,
+      endDate: row.end_date,
       isPublic: row.is_public,
       createdAt: row.created_at,
       ownerEmail: row.owner_id ? emailMap.get(row.owner_id) ?? "—" : "—",

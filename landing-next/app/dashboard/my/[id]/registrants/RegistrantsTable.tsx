@@ -14,8 +14,10 @@ import {
   ResponsiveRecords,
 } from "@/components/dashboard/ResponsiveRecords";
 import { useToast } from "@/components/ui/Toast";
+import { localPhone } from "@/lib/auth/phone";
 import { splitAnswers, type CustomQuestion } from "@/lib/landings/custom-questions";
 import { ManualRegistrantForm } from "@/components/dashboard/ManualRegistrantForm";
+import { RegistrantFiles } from "@/components/dashboard/RegistrantFiles";
 
 interface RegistrantsTableProps {
   landingId: string;
@@ -88,28 +90,6 @@ export function RegistrantsTable({
       toast("ההערה נשמרה", "success");
       router.refresh();
     });
-  };
-
-  const downloadAttachment = async (
-    landing: string,
-    regId: string,
-    attachmentId: string,
-    fileName: string
-  ) => {
-    const r = await fetch(
-      `/api/landings/${landing}/registrations/${regId}/attachments?attachmentId=${attachmentId}`
-    );
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok || !data.url) {
-      toast(data.error || "ההורדה נכשלה", "error");
-      return;
-    }
-    const a = document.createElement("a");
-    a.href = data.url;
-    a.download = fileName;
-    a.rel = "noopener";
-    a.target = "_blank";
-    a.click();
   };
 
   const interviewLink = (regId: string) => (
@@ -224,7 +204,7 @@ export function RegistrantsTable({
               >
                 <RecordMeta
                   items={[
-                    { label: "טלפון", value: <span dir="ltr">{row.phone}</span> },
+                    { label: "טלפון", value: <span dir="ltr">{localPhone(row.phone)}</span> },
                     { label: "אימייל", value: row.email || "—" },
                     { label: "הפניה", value: row.referral || "—" },
                     ...questions.map((q) => ({ label: q.label, value: answersOf(row).byId[q.id] || "—" })),
@@ -244,12 +224,7 @@ export function RegistrantsTable({
                     onSave={() => saveNotes(row.id)}
                   />
                 ) : null}
-                <FilesList
-                  files={filesOf(row.id)}
-                  onDownload={(att) =>
-                    void downloadAttachment(landingId, row.id, att.id, att.file_name)
-                  }
-                />
+                <RegistrantFiles landingId={landingId} regId={row.id} name={row.full_name} files={filesOf(row.id)} />
               </ManagementRecordCard>
             ))}
             table={
@@ -259,6 +234,7 @@ export function RegistrantsTable({
                     <tr>
                       <Th>שם</Th>
                       <Th>טלפון</Th>
+                      <Th>קבצים</Th>
                       <Th>אימייל</Th>
                       <Th>הפניה</Th>
                       {questions.map((q) => (
@@ -270,7 +246,6 @@ export function RegistrantsTable({
                       ))}
                       {interviewCards && <Th>כרטיס ראיון</Th>}
                       <Th>הערות מדריך</Th>
-                      <Th>קבצים</Th>
                       <Th>פעולות</Th>
                     </tr>
                   </thead>
@@ -290,7 +265,10 @@ export function RegistrantsTable({
                               {row.full_name}
                             </Link>
                         </Td>
-                        <Td>{row.phone}</Td>
+                        <Td>{localPhone(row.phone)}</Td>
+                        <Td>
+                          <RegistrantFiles landingId={landingId} regId={row.id} name={row.full_name} files={filesOf(row.id)} />
+                        </Td>
                         <Td>{row.email || "—"}</Td>
                         <Td>{row.referral || "—"}</Td>
                         {questions.map((q) => (
@@ -326,19 +304,6 @@ export function RegistrantsTable({
                           )}
                         </Td>
                         <Td>
-                          <FilesList
-                            files={filesOf(row.id)}
-                            onDownload={(att) =>
-                              void downloadAttachment(
-                                landingId,
-                                row.id,
-                                att.id,
-                                att.file_name
-                              )
-                            }
-                          />
-                        </Td>
-                        <Td>
                           <button
                             type="button"
                             disabled={isPending}
@@ -369,7 +334,7 @@ export function RegistrantsTable({
               >
                 <RecordMeta
                   items={[
-                    { label: "טלפון", value: <span dir="ltr">{row.phone}</span> },
+                    { label: "טלפון", value: <span dir="ltr">{localPhone(row.phone)}</span> },
                     {
                       label: "סיבת ביטול",
                       value: row.cancellation_reason || row.instructor_notes || "—",
@@ -380,6 +345,7 @@ export function RegistrantsTable({
                     },
                   ]}
                 />
+                <RegistrantFiles landingId={landingId} regId={row.id} name={row.full_name} files={filesOf(row.id)} readOnly />
               </ManagementRecordCard>
             ))}
             table={
@@ -391,6 +357,7 @@ export function RegistrantsTable({
                       <Th>טלפון</Th>
                       <Th>סיבת ביטול</Th>
                       <Th>תאריך ביטול</Th>
+                      <Th>קבצים</Th>
                     </tr>
                   </thead>
                   <tbody>
@@ -406,11 +373,14 @@ export function RegistrantsTable({
                         <Td>
                           <span className="line-through">{row.full_name}</span>
                         </Td>
-                        <Td>{row.phone}</Td>
+                        <Td>{localPhone(row.phone)}</Td>
                         <Td>
                           {row.cancellation_reason || row.instructor_notes || "—"}
                         </Td>
                         <Td>{row.cancelled_at?.slice(0, 10) || "—"}</Td>
+                        <Td>
+                          <RegistrantFiles landingId={landingId} regId={row.id} name={row.full_name} files={filesOf(row.id)} readOnly />
+                        </Td>
                       </tr>
                     ))}
                   </tbody>
@@ -464,31 +434,6 @@ function NotesEditor({
       >
         שמור הערות
       </button>
-    </div>
-  );
-}
-
-function FilesList({
-  files,
-  onDownload,
-}: {
-  files: RegistrationAttachmentRow[];
-  onDownload: (att: RegistrationAttachmentRow) => void;
-}) {
-  if (files.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-1">
-      {files.map((att) => (
-        <button
-          key={att.id}
-          type="button"
-          className="block text-[11px] underline text-right"
-          style={{ color: "var(--brand-accent)" }}
-          onClick={() => onDownload(att)}
-        >
-          {att.file_name}
-        </button>
-      ))}
     </div>
   );
 }

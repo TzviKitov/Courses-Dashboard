@@ -43,7 +43,7 @@ export async function createCoGuideRequest(opts: {
   });
   if (error) {
     if (error.code === "23505") {
-      return { ok: false, error: "כבר נשלחה בקשה למדריך הזה בקורס. היא ממתינה לאישור." };
+      return { ok: false, error: "כבר נשלחה בקשה למדריך הזה במענה. היא ממתינה לאישור." };
     }
     return { ok: false, error: dbError(error.message, error.code) };
   }

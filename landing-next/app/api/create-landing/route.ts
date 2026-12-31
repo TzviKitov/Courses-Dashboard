@@ -1,5 +1,6 @@
 import { cleanFocus, focusFor } from "@/lib/landing/focus";
 import { withHttps } from "@/lib/landing/with-https";
+import { scheduleError } from "@/lib/landings/schedule-check";
 import { NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
@@ -209,6 +210,16 @@ export async function POST(req: Request) {
     const landingConfig = courseData.landing_config || {};
     const colors = branding.theme?.colors || {};
     const metadata = courseData.metadata || {};
+
+    // Checked before anything is moved in storage.
+    const dateError = scheduleError(
+      details.schedule?.start_date,
+      details.schedule?.end_date,
+      details.schedule?.time
+    );
+    if (dateError) {
+      return Response.json({ success: false, error: dateError }, { status: 400 });
+    }
 
     const fontFamily = branding.theme?.font_family || "Heebo";
 

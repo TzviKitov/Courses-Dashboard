@@ -23,15 +23,9 @@ interface AccountRow extends ProfileRow {
   landingsCount: number;
 }
 
-interface AllowlistRow {
-  email: string;
-  note: string | null;
-}
-
 export function AdminAccountsPanel() {
   const { toast } = useToast();
   const [items, setItems] = useState<AccountRow[]>([]);
-  const [allowlist, setAllowlist] = useState<AllowlistRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -40,7 +34,6 @@ export function AdminAccountsPanel() {
   const [inviteLink, setInviteLink] = useState<string | null>(null);
   const [inviteLinkFor, setInviteLinkFor] = useState<string | null>(null);
   const [onlyNever, setOnlyNever] = useState(false);
-  const [allowEmail, setAllowEmail] = useState("");
   const [extraEmails, setExtraEmails] = useState<Record<string, string>>({});
 
   const load = useCallback(async (silent = false) => {
@@ -48,16 +41,10 @@ export function AdminAccountsPanel() {
     if (!silent) setLoading(true);
     setError(null);
     try {
-      const [accRes, alRes] = await Promise.all([
-        fetch("/api/admin/accounts"),
-        fetch("/api/admin/allowlist"),
-      ]);
+      const accRes = await fetch("/api/admin/accounts");
       const acc = await accRes.json();
-      const al = await alRes.json();
       if (!accRes.ok) throw new Error(acc.error || "שגיאה");
-      if (!alRes.ok) throw new Error(al.error || "שגיאה");
       setItems(acc.items ?? []);
-      setAllowlist(al.items ?? []);
     } catch (e) {
       if (!silent) setError(e instanceof Error ? e.message : "שגיאה");
     } finally {
@@ -152,36 +139,6 @@ export function AdminAccountsPanel() {
     await load();
   };
 
-  const addAllow = async () => {
-    const res = await fetch("/api/admin/allowlist", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: allowEmail }),
-    });
-    const body = await res.json();
-    if (!res.ok) {
-      toast(body.error || "שגיאה", "error");
-      return;
-    }
-    setAllowEmail("");
-    toast("נוסף לרשימה", "success");
-    await load();
-  };
-
-  const removeAllow = async (email: string) => {
-    const res = await fetch(
-      `/api/admin/allowlist?email=${encodeURIComponent(email)}`,
-      { method: "DELETE" }
-    );
-    if (!res.ok) {
-      const body = await res.json();
-      toast(body.error || "שגיאה", "error");
-      return;
-    }
-    toast("הוסר מהרשימה", "success");
-    await load();
-  };
-
   if (loading) {
     return <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>טוען...</p>;
   }
@@ -237,7 +194,7 @@ export function AdminAccountsPanel() {
             )}
             <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
               אם המייל לא הגיע (למשל נחסם בדואר העירוני), אפשר לשלוח את הקישור
-              ישירות בוואטסאפ. הקישור אישי, חד-פעמי, ותקף לזמן מוגבל.
+              ישירות בוואטסאפ. הקישור אישי וקבוע.
             </p>
             <div className="flex flex-wrap gap-2">
               <input
@@ -267,47 +224,6 @@ export function AdminAccountsPanel() {
       </section>
 
       <BulkAddGuides onDone={() => void load(true)} />
-
-      <section className="rounded-2xl border p-4" style={{ borderColor: "var(--brand-border)" }}>
-        <h2 className="font-bold mb-3" style={{ color: "var(--brand-text)" }}>
-          Allowlist Microsoft (אגף)
-        </h2>
-        <div className="flex flex-wrap gap-2 mb-3">
-          <input
-            placeholder="email@org.com"
-            value={allowEmail}
-            onChange={(e) => setAllowEmail(e.target.value)}
-            className="h-10 px-3 rounded-lg border text-sm"
-            style={{ borderColor: "var(--brand-border)" }}
-            dir="ltr"
-          />
-          <button
-            type="button"
-            onClick={() => void addAllow()}
-            className="h-10 px-4 rounded-lg border text-sm font-medium"
-            style={{ borderColor: "var(--brand-border)" }}
-          >
-            הוסף
-          </button>
-        </div>
-        <ul className="text-sm space-y-1">
-          {allowlist.length === 0 && (
-            <li style={{ color: "var(--brand-text-muted)" }}>אין מיילים ברשימה</li>
-          )}
-          {allowlist.map((row) => (
-            <li key={row.email} className="flex items-center justify-between gap-2">
-              <span dir="ltr">{row.email}</span>
-              <button
-                type="button"
-                className="text-xs text-red-600"
-                onClick={() => void removeAllow(row.email)}
-              >
-                הסר
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
 
       <section className="rounded-2xl border p-4 space-y-2" style={{ borderColor: "var(--brand-border)" }}>
         <h2 className="font-bold" style={{ color: "var(--brand-text)" }}>מי נכנס ומי תקוע</h2>

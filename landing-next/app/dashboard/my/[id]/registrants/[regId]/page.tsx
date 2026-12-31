@@ -1,3 +1,4 @@
+import { localPhone } from "@/lib/auth/phone";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -82,7 +83,7 @@ export default async function ParticipantPage({ params }: { params: Promise<{ id
       <div className="max-w-2xl space-y-4">
         <Link href={`/dashboard/my/${id}/registrants`} className="av-btn av-btn-ghost">→ לרשימת הנרשמים</Link>
         <p className="text-sm" style={muted}>
-          {title} · <a className="underline" href={`tel:${row.phone}`}><bdi>{row.phone}</bdi></a>
+          {title} · <a className="underline" href={`tel:${row.phone}`}><bdi>{localPhone(row.phone)}</bdi></a>
           {row.email ? <> · <bdi>{row.email}</bdi></> : null}
         </p>
         {row.cancelled_at && <p role="status" className="text-sm font-semibold" style={{ color: "#A33A1F" }}>ההרשמה בוטלה: {row.cancellation_reason}</p>}

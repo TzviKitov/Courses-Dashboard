@@ -111,7 +111,7 @@ describe("dictionary", () => {
   });
 
   it("fills placeholders", () => {
-    assert.equal(tr("he", "filters.showCount", { n: 12 }), "הצגת 12 קורסים");
+    assert.equal(tr("he", "filters.showCount", { n: 12 }), "הצגת 12 מענים");
     assert.equal(tr("ar", "filters.showCount", { n: "200+" }), "عرض 200+ دورة");
     assert.equal(tr("he", "tile.dateFormat", { day: 5, month: "מרץ", year: 2027 }), "5 במרץ 2027");
   });

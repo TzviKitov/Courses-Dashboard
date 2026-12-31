@@ -31,3 +31,13 @@ export function toIsraeliLocalPhone(input: string): string | null {
   if (!e164) return null;
   return `0${e164.slice(4)}`; // +9725XXXXXXXX → 05XXXXXXXX
 }
+
+/** A stored "+9725XXXXXXXX" as people write it, "05XXXXXXXX". Anything else is shown as is. */
+export function localPhone(value: string | null | undefined): string {
+  return (value ?? "").replace(/^\+972(?=\d{8,9}$)/, "0");
+}
+
+/** Phone for a spreadsheet: the hyphen keeps Excel from reading it as a number and dropping the leading 0. */
+export function sheetPhone(value: string | null | undefined): string {
+  return localPhone(value).replace(/^(0\d{1,2})(\d{7})$/, "$1-$2");
+}

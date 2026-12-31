@@ -77,7 +77,7 @@ export async function CreateFlowHeader({
                   "hidden md:inline-flex px-3 min-h-12 items-center text-sm font-medium rounded-md hover-wiggle",
                 style: { color: "var(--brand-text)" },
               },
-              "הקורסים שלי"
+              "המענים שלי"
             )
           : authAvailable
             ? createElement(

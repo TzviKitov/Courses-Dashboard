@@ -1,6 +1,6 @@
 /** Public site identity shown in the UI, metadata, mail, and SMS. */
 export const SITE_NAME = "אבויויו";
-export const SITE_DESCRIPTION = "קורסים, קבוצות ומענים בקידום נוער וצעירים";
+export const SITE_DESCRIPTION = "הכשרות, קבוצות ומענים בקידום נוער וצעירים";
 /** Who runs the site, shown in titles, the footer and structured data. */
 export const SITE_OWNER = "החטיבה לקידום נוער וצעירים, עיריית ירושלים";
 export const SITE_OWNER_URL =
