@@ -3,7 +3,7 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { sanitizeRedirectPath } from "@/lib/auth/guards";
 
 export const metadata = {
-  title: "התחברות | CourseFlow",
+  title: "התחברות",
 };
 
 export default async function LoginPage({
@@ -18,11 +18,11 @@ export default async function LoginPage({
   }>;
 }) {
   const params = await searchParams;
-  const redirect = sanitizeRedirectPath(params.redirect || "/dashboard");
+  const redirect = sanitizeRedirectPath(params.redirect || "/dashboard/my");
   const notice = params.disabled
     ? "החשבון הושבת. פנו למנהל המערכת."
     : params.idle
-      ? "הסשן הסתיים עקב חוסר פעילות. התחברו שוב בסיסמה או Google — במכשיר זה אין צורך באימות נוסף עד תום 20 הימים."
+      ? "יצאתם אוטומטית אחרי זמן ללא פעילות. התחברו שוב."
       : null;
 
   return (
@@ -37,15 +37,9 @@ export default async function LoginPage({
           borderColor: "var(--brand-border, #e2e8f0)",
         }}
       >
-        <h1
-          className="text-2xl font-bold mb-1"
-          style={{ color: "var(--brand-text)" }}
-        >
-          התחברות
-        </h1>
+        <h1 className="av-h2 mb-1">התחברות</h1>
         <p className="text-sm mb-6" style={{ color: "var(--brand-text-muted)" }}>
-          מדריכים — מייל וסיסמה או Google, ואז קוד SMS לנייד.
-          מנהלים — מייל וסיסמה או Google, ואז אפליקציית אימות.
+          נכנסים עם מייל וסיסמה, או עם Google.
         </p>
 
         {params.error && (

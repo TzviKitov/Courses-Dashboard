@@ -1,6 +1,6 @@
 /**
  * Course follow-up due-date helpers.
- * effective_end_date = end_date ?? start_date + 3 months
+ * effective_end_date = end_date ?? start_date + 4 months
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -30,7 +30,7 @@ export function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * DAY_MS);
 }
 
-/** end_date if set, otherwise start_date + 3 months. */
+/** end_date if set, otherwise start_date + 4 months. */
 export function effectiveEndDate(
   startDate: string | null | undefined,
   endDate: string | null | undefined
@@ -39,7 +39,7 @@ export function effectiveEndDate(
   if (end) return end;
   const start = parseIsoDate(startDate ?? null);
   if (!start) return null;
-  return addMonths(start, 3);
+  return addMonths(start, 4);
 }
 
 export type FollowupFormKind = "form1" | "form2" | "form3";
@@ -53,10 +53,12 @@ export interface FollowupDueDates {
 
 export function computeFollowupDueDates(
   startDate: string | null | undefined,
-  endDate: string | null | undefined
+  endDate: string | null | undefined,
+  courseType?: string | null
 ): FollowupDueDates {
   const start = parseIsoDate(startDate ?? null);
-  const end = effectiveEndDate(startDate, endDate);
+  // a year-round activity has no end until the guide sets one, so nothing to finish yet
+  const end = courseType === "year_round" && !endDate ? null : effectiveEndDate(startDate, endDate);
   return {
     courseOpen: start,
     form1: start ? addDays(start, 14) : null,
@@ -82,7 +84,7 @@ export function formsRequireAuth(): boolean {
 }
 
 export const REGISTRATION_FILE_MAX_BYTES = 10 * 1024 * 1024;
-export const REGISTRATION_FILE_MAX_COUNT = 5;
+export const REGISTRATION_FILE_MAX_COUNT = 10;
 export const REGISTRATION_ALLOWED_MIME = new Set([
   "application/pdf",
   "image/jpeg",

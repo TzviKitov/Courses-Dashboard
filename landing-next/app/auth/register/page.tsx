@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { redirect as goTo } from "next/navigation";
 import { RegisterForm } from "@/components/auth/RegisterForm";
 import { sanitizeRedirectPath } from "@/lib/auth/guards";
+import { getCurrentUser } from "@/lib/supabase/ssr";
 
 export const metadata = {
-  title: "הרשמת מדריך | CourseFlow",
+  title: "הרשמת מדריך",
 };
 
 export default async function RegisterPage({
@@ -13,6 +15,8 @@ export default async function RegisterPage({
 }) {
   const params = await searchParams;
   const redirect = sanitizeRedirectPath(params.redirect || "/dashboard/my");
+  // Already signed in: registering again only confuses. That page shows where they stand.
+  if (await getCurrentUser()) goTo("/auth/pending");
 
   return (
     <main
@@ -26,11 +30,9 @@ export default async function RegisterPage({
           borderColor: "var(--brand-border, #e2e8f0)",
         }}
       >
-        <h1 className="text-2xl font-bold mb-1" style={{ color: "var(--brand-text)" }}>
-          הרשמת מדריך
-        </h1>
+        <h1 className="av-h2 mb-1">הרשמת מדריך</h1>
         <p className="text-sm mb-6" style={{ color: "var(--brand-text-muted)" }}>
-          שם משתמש, אימייל, נייד וסיסמה חזקה — אימות מייל, אישור מנהל, ואז קוד SMS
+          ממלאים שם, אימייל, נייד וסיסמה (לפחות 6 תווים). אחרי אישור מנהל אפשר להתחיל.
         </p>
         {params.error && (
           <p className="mb-4 text-sm text-red-600" role="alert">

@@ -81,7 +81,7 @@ export async function assertPageAccess(pathname: string): Promise<void> {
       redirect("/auth/pending");
     }
     if (!canCreateCourses(user)) {
-      redirect("/dashboard");
+      redirect("/auth/pending");
     }
   }
 }

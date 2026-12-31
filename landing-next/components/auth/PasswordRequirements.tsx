@@ -6,7 +6,14 @@ import {
   validatePassword,
 } from "@/lib/auth/password";
 
-export function PasswordRequirements({ password }: { password: string }) {
+export function PasswordRequirements({
+  password,
+  labels,
+}: {
+  password: string;
+  /** Optional translated labels by rule id (the public sign-up form passes them); default is Hebrew. */
+  labels?: Partial<Record<(typeof PASSWORD_REQUIREMENTS)[number]["id"], string>>;
+}) {
   const results = useMemo(
     () =>
       PASSWORD_REQUIREMENTS.map((r) => ({
@@ -23,7 +30,7 @@ export function PasswordRequirements({ password }: { password: string }) {
           key={r.id}
           style={{ color: r.ok ? "var(--brand-accent)" : "var(--brand-text-muted)" }}
         >
-          {r.ok ? "✓" : "○"} {r.label}
+          {r.ok ? "✓" : "○"} {labels?.[r.id] ?? r.label}
         </li>
       ))}
     </ul>

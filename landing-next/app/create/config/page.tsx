@@ -1,6 +1,9 @@
 "use client";
 
+import { focusFor } from "@/lib/landing/focus";
+import { hebrewError } from "@/lib/client/hebrew-error";
 import { useState, useEffect } from "react";
+import { StaffSuggestionList, useStaffSuggestions } from "@/components/dashboard/StaffSuggestions";
 import { useRouter } from "next/navigation";
 import type { CourseData, LandingFontMode } from "@/types/course";
 import {
@@ -14,6 +17,15 @@ import {
   SECTOR_OPTIONS,
 } from "@/types/course";
 import { BannerPreview } from "@/components/course";
+import { CreateWizardProgress } from "@/components/course/CreateWizardProgress";
+import { isNonGalleryAudience } from "@/lib/landings/visibility";
+import { COURSE_CREATE_STEP_KEY } from "@/lib/course/create-wizard";
+import { useToast } from "@/components/ui/Toast";
+import { Switch } from "@/components/ui/Switch";
+import { CustomQuestionsEditor } from "@/components/course/CustomQuestionsEditor";
+import { InterviewTimes } from "@/components/dashboard/InterviewTimes";
+import { cleanInterviewConfig, type InterviewConfig } from "@/lib/landings/interview-time";
+import { unusableQuestionMessage, type CustomQuestion } from "@/lib/landings/custom-questions";
 import {
   HEBREW_FONTS,
   getFontById,
@@ -41,13 +53,25 @@ function buildMetadata(details: CourseData["course_details"], price: string) {
 
 export default function LandingConfigPage() {
   const router = useRouter();
+  const { toast } = useToast();
   const [courseData, setCourseData] = useState<CourseData | null>(null);
   const [extendedDescription, setExtendedDescription] = useState("");
   const [faqText, setFaqText] = useState("");
   const [syllabusText, setSyllabusText] = useState("");
   const [showPartnerLogos, setShowPartnerLogos] = useState(false);
   const [paymentLink, setPaymentLink] = useState("");
+  const [hidden, setHidden] = useState(false);
+  const [coGuideEmail, setCoGuideEmail] = useState("");
+  const [coGuideFocus, setCoGuideFocus] = useState(false);
+  const coGuideSuggestions = useStaffSuggestions(coGuideEmail, coGuideFocus, courseData?.course_details.program_areas);
+  const [notifyRegistrants, setNotifyRegistrants] = useState(false);
+  const [myContactEmail, setMyContactEmail] = useState("");
+  const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
   const [requiresInterview, setRequiresInterview] = useState(false);
+  const [interviewTimes, setInterviewTimes] = useState<InterviewConfig>({ slotMinutes: 20, windows: [] });
+  const [interviewQuestions, setInterviewQuestions] = useState<CustomQuestion[]>([]);
+  const [stageQuestions, setStageQuestions] = useState<Record<"finish" | "follow", CustomQuestion[]>>({ finish: [], follow: [] });
+  const [hideEmail, setHideEmail] = useState(false);
   const [landingFontMode, setLandingFontMode] = useState<LandingFontMode>("same");
   const [landingFontId, setLandingFontId] = useState("heebo");
   const [price, setPrice] = useState<string>("");
@@ -63,11 +87,19 @@ export default function LandingConfigPage() {
     }
   }, []);
 
+  // The guide's own contact email, so we do not suggest adding them as their own co-guide.
+  useEffect(() => {
+    fetch("/api/me/details", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setMyContactEmail(String(j?.details?.contactEmail ?? "")))
+      .catch(() => {});
+  }, []);
+
   // Load from localStorage on mount
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) {
-      alert("לא נמצאו נתוני קורס. חזור לשלב 1.");
+      toast("לא נמצאו נתוני מענה. חזור לשלב 1.", "error");
       router.push("/create");
       return;
     }
@@ -93,10 +125,19 @@ export default function LandingConfigPage() {
       if (data.landing_config) {
         setExtendedDescription(data.landing_config.extended_description || "");
         setRequiresInterview(data.landing_config.requires_interview || false);
+        setInterviewTimes(data.landing_config.interview_times ?? { slotMinutes: 20, windows: [] });
+        setInterviewQuestions(data.landing_config.interview_questions ?? []);
+        setStageQuestions({ finish: data.landing_config.finish_questions ?? [], follow: data.landing_config.follow_questions ?? [] });
         setFaqText(data.landing_config.faq_text || "");
         setSyllabusText(data.landing_config.syllabus_text || "");
         setShowPartnerLogos(Boolean(data.landing_config.show_partner_logos));
         setPaymentLink(data.landing_config.payment_link || "");
+        setHidden(Boolean(data.landing_config.hidden));
+        setCoGuideEmail(data.landing_config.co_guide_email || "");
+        setNotifyRegistrants(Boolean(data.landing_config.notify_registrants));
+        // The draft as typed: a half-written question stays visible and is checked before saving.
+        setCustomQuestions(data.landing_config.custom_questions ?? []);
+        setHideEmail(Boolean(data.landing_config.hide_email));
       }
 
       const mode = design_preferences.fonts.landing_font_mode || "same";
@@ -116,7 +157,7 @@ export default function LandingConfigPage() {
       console.error("Failed to parse saved course data:", e);
       router.push("/create");
     }
-  }, [router]);
+  }, [router, toast]);
 
   const resolveEffectiveFontFamily = (
     mode: LandingFontMode,
@@ -134,6 +175,15 @@ export default function LandingConfigPage() {
     syllabus_text?: string;
     show_partner_logos?: boolean;
     payment_link?: string;
+    hidden?: boolean;
+    co_guide_email?: string;
+    notify_registrants?: boolean;
+    custom_questions?: CustomQuestion[];
+    hide_email?: boolean;
+    interview_times?: InterviewConfig;
+    interview_questions?: CustomQuestion[];
+    finish_questions?: CustomQuestion[];
+    follow_questions?: CustomQuestion[];
   }) => ({
     extended_description: overrides?.extended_description ?? extendedDescription,
     requires_interview: overrides?.requires_interview ?? requiresInterview,
@@ -142,6 +192,15 @@ export default function LandingConfigPage() {
     syllabus_text: overrides?.syllabus_text ?? syllabusText,
     show_partner_logos: overrides?.show_partner_logos ?? showPartnerLogos,
     payment_link: (overrides?.payment_link ?? paymentLink).trim(),
+    hidden: overrides?.hidden ?? hidden,
+    co_guide_email: (overrides?.co_guide_email ?? coGuideEmail).trim(),
+    notify_registrants: overrides?.notify_registrants ?? notifyRegistrants,
+    custom_questions: overrides?.custom_questions ?? customQuestions,
+    hide_email: overrides?.hide_email ?? hideEmail,
+    interview_times: overrides?.interview_times ?? interviewTimes,
+    interview_questions: overrides?.interview_questions ?? interviewQuestions,
+    finish_questions: overrides?.finish_questions ?? stageQuestions.finish,
+    follow_questions: overrides?.follow_questions ?? stageQuestions.follow,
   });
 
   const persistFontAndConfig = (overrides?: {
@@ -151,8 +210,18 @@ export default function LandingConfigPage() {
     syllabus_text?: string;
     show_partner_logos?: boolean;
     payment_link?: string;
+    hidden?: boolean;
+    co_guide_email?: string;
+    notify_registrants?: boolean;
+    custom_questions?: CustomQuestion[];
+    hide_email?: boolean;
+    interview_times?: InterviewConfig;
+    interview_questions?: CustomQuestion[];
+    finish_questions?: CustomQuestion[];
+    follow_questions?: CustomQuestion[];
     landing_font_mode?: LandingFontMode;
     landing_font_id?: string;
+    background_focus?: { url: string; x: number; y: number; zoom: number };
   }) => {
     if (!courseData) return;
 
@@ -164,6 +233,9 @@ export default function LandingConfigPage() {
 
     const updated: CourseData = {
       ...courseData,
+      ...(overrides?.background_focus
+        ? { generated_assets: { ...courseData.generated_assets, background_focus: overrides.background_focus } }
+        : {}),
       design_preferences: {
         ...courseData.design_preferences,
         fonts: {
@@ -194,12 +266,57 @@ export default function LandingConfigPage() {
     syllabus_text?: string;
     show_partner_logos?: boolean;
     payment_link?: string;
+    hidden?: boolean;
+    co_guide_email?: string;
+    notify_registrants?: boolean;
+    custom_questions?: CustomQuestion[];
+    hide_email?: boolean;
+    interview_times?: InterviewConfig;
+    interview_questions?: CustomQuestion[];
+    finish_questions?: CustomQuestion[];
+    follow_questions?: CustomQuestion[];
   }) => {
     persistFontAndConfig(overrides);
   };
 
+  const saveActivityExtras = async (landingId: string): Promise<boolean> => {
+    const put = (path: string, body: unknown) =>
+      fetch(`/api/landings/${encodeURIComponent(landingId)}/${path}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).then(
+        (r) => r.ok,
+        () => false
+      );
+    const saves: Promise<boolean>[] = [];
+    const times = cleanInterviewConfig(interviewTimes);
+    if (requiresInterview && times.windows.length) saves.push(put("interview", { enabled: true, config: times }));
+    if (requiresInterview && interviewQuestions.length) saves.push(put("interview/questions", { questions: interviewQuestions }));
+    for (const stage of ["finish", "follow"] as const) {
+      if (stageQuestions[stage].length) saves.push(put("followup/questions", { stage, questions: stageQuestions[stage], known: [] }));
+    }
+    return (await Promise.all(saves)).every(Boolean);
+  };
+
   const createLandingPage = async () => {
     if (!courseData) return;
+
+    const questionProblem =
+      unusableQuestionMessage(customQuestions) ||
+      (requiresInterview ? unusableQuestionMessage(interviewQuestions) : null) ||
+      unusableQuestionMessage(stageQuestions.finish) ||
+      unusableQuestionMessage(stageQuestions.follow);
+    if (questionProblem) {
+      toast(questionProblem, "error");
+      return;
+    }
+    if (
+      !courseData.generated_assets.banner_url &&
+      !confirm("אין עדיין תמונה לבאנר.\nבטוחים שרוצים לשמור את הדף בלי תמונה?")
+    ) {
+      return;
+    }
 
     persistFontAndConfig();
     setIsCreating(true);
@@ -254,7 +371,7 @@ export default function LandingConfigPage() {
         }),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => ({ success: false }));
 
       if (!result.success) {
         throw new Error(result.error || "Failed to create landing page");
@@ -262,11 +379,25 @@ export default function LandingConfigPage() {
 
       // Save landing page ID and navigate with full page load (avoids stale Router Cache).
       localStorage.setItem("landingPageId", result.landingId);
+      // The course (banner, flyer, details) now lives on the server. Clear the draft so
+      // the next "new course" starts empty instead of reusing the previous one.
+      localStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(COURSE_CREATE_STEP_KEY);
+      // the times and questions belong to the activity, so they are saved once it exists
+      if (!(await saveActivityExtras(String(result.landingId)))) {
+        toast("המענה נוצר, אבל מועדי הראיון או חלק מהשאלות לא נשמרו. אפשר להשלים בעריכת המענה.", "error");
+        await new Promise((resolve) => setTimeout(resolve, 3500));
+      }
+      if (result.coGuideNote) {
+        toast(String(result.coGuideNote), result.coGuideWarning ? "error" : "success");
+        await new Promise((resolve) => setTimeout(resolve, 2200));
+      }
       window.location.assign(`/l/${result.landingId}`);
     } catch (error) {
       console.error("Error creating landing page:", error);
-      alert(
-        `שגיאה ביצירת דף נחיתה: ${error instanceof Error ? error.message : "Unknown error"}`
+      toast(
+        hebrewError(error, "לא הצלחנו ליצור את הדף. הפרטים שמורים, נסו שוב."),
+        "error"
       );
       setIsCreating(false);
     }
@@ -275,7 +406,7 @@ export default function LandingConfigPage() {
   if (!courseData) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-course border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -284,6 +415,7 @@ export default function LandingConfigPage() {
   const assets = courseData.generated_assets;
   const selectedLogos = courseData.branding?.logos || [];
   const hasLogos = selectedLogos.length > 0;
+  const forcedHidden = isNonGalleryAudience(details.audience_category);
   const sectorLabel =
     SECTOR_OPTIONS.find((o) => o.value === details.sector)?.label || "-";
   const courseTypeLabel =
@@ -299,26 +431,7 @@ export default function LandingConfigPage() {
 
   return (
     <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Progress Bar */}
-        <div className="mb-10 max-w-4xl mx-auto">
-          <div className="flex flex-col gap-3">
-            <div className="flex justify-between items-end">
-              <div>
-                <p className="text-gray-900 text-lg font-bold">יצירת דף נחיתה</p>
-                <p className="text-gray-500 text-sm">
-                  שלב 2 מתוך 2: הגדרות דף נחיתה
-                </p>
-              </div>
-              <span className="text-primary text-sm font-bold">100%</span>
-            </div>
-            <div className="h-2 w-full bg-gray-200 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-primary rounded-full"
-                style={{ width: "100%" }}
-              />
-            </div>
-          </div>
-        </div>
+        <CreateWizardProgress step={4} />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Left: Settings */}
@@ -326,13 +439,13 @@ export default function LandingConfigPage() {
             {/* Course Summary Card */}
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
               <h2 className="text-xl font-bold text-gray-900 mb-4">
-                סיכום ההכשרה
+                סיכום המענה
               </h2>
 
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-bold text-gray-900">
-                    {details.title || "שם ההכשרה/התוכנית"}
+                    {details.title || "שם המענה"}
                   </h3>
                   <p className="text-sm text-gray-500 mt-1">
                     {details.description}
@@ -377,7 +490,7 @@ export default function LandingConfigPage() {
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-gray-400">סוג קורס</p>
+                    <p className="text-xs text-gray-400">סוג מענה</p>
                     <p className="text-sm font-medium text-gray-900">
                       {courseTypeLabel}
                     </p>
@@ -413,21 +526,21 @@ export default function LandingConfigPage() {
               <div className="space-y-6">
                 {/* Extended Description */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">
-                    מידע נוסף על הקורס
+                  <label htmlFor="extended-description" className="block text-sm font-semibold text-gray-900 mb-2">
+                    מידע נוסף על המענה
                   </label>
                   <p className="text-xs text-gray-500 mb-2">
-                    מידע מורחב שיופיע בדף הנחיתה (דרישות קדם, מה נלמד...)
+                    שורה שמסתיימת בנקודתיים היא כותרת, ושורות שמתחילות ב־• יופיעו כמשבצות
                   </p>
-                  <textarea
+                  <textarea id="extended-description"
                     value={extendedDescription}
                     onChange={(e) => setExtendedDescription(e.target.value)}
                     onBlur={() => updateLandingConfig()}
                     rows={6}
-                    className="w-full p-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all resize-none placeholder:text-gray-400"
+                    className="w-full p-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all resize-none placeholder:text-gray-400"
                     placeholder={`למשל:
 
-מה נלמד בקורס:
+מה נלמד במענה:
 • יסודות HTML ו-CSS
 • JavaScript מתחילים
 • בניית אתר אמיתי
@@ -438,42 +551,45 @@ export default function LandingConfigPage() {
 
                 {/* FAQ */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">
+                  <label htmlFor="faq" className="block text-sm font-semibold text-gray-900 mb-2">
                     שאלות נפוצות
                     <span className="text-gray-400 font-normal mr-1">(אופציונלי)</span>
                   </label>
                   <p className="text-xs text-gray-500 mb-2">
-                    טקסט חופשי שיופיע בסעיף שאלות נפוצות בדף הנחיתה
+                    כל שאלה בשורה עם תשובה מתחתיה. בדף הן ייפתחו כרשימה
                   </p>
-                  <textarea
+                  <textarea id="faq"
                     value={faqText}
                     onChange={(e) => setFaqText(e.target.value)}
                     onBlur={() => updateLandingConfig()}
                     rows={5}
-                    className="w-full p-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all resize-none placeholder:text-gray-400"
-                    placeholder={`למשל:
-שאלה: האם צריך ניסיון קודם?
-תשובה: לא, הקורס מתאים למתחילים.`}
+                    className="w-full p-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all resize-none placeholder:text-gray-400"
+                    placeholder={`שאלה: האם צריך ניסיון קודם?
+תשובה: לא, המענה מתאים למתחילים.
+
+שאלה: מתי מתחילים?
+תשובה: במחזור הקרוב.`}
                   />
                 </div>
 
                 {/* Syllabus */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">
+                  <label htmlFor="syllabus" className="block text-sm font-semibold text-gray-900 mb-2">
                     סילבוס / שלבי התכנית
                     <span className="text-gray-400 font-normal mr-1">(אופציונלי)</span>
                   </label>
                   <p className="text-xs text-gray-500 mb-2">
-                    תיאור השלבים או הסילבוס שיופיע בדף הנחיתה
+                    כל שלב בשורה. שורות מתחת לשלב יופיעו כהסבר
                   </p>
-                  <textarea
+                  <textarea id="syllabus"
                     value={syllabusText}
                     onChange={(e) => setSyllabusText(e.target.value)}
                     onBlur={() => updateLandingConfig()}
                     rows={5}
-                    className="w-full p-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all resize-none placeholder:text-gray-400"
-                    placeholder={`למשל:
-שלב 1: היכרות וכיוון
+                    className="w-full p-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all resize-none placeholder:text-gray-400"
+                    placeholder={`שלב 1: היכרות וכיוון
+מפגש פתיחה והיכרות עם הכלים
+
 שלב 2: תרגול מעשי
 שלב 3: פרויקט סיום`}
                   />
@@ -495,43 +611,34 @@ export default function LandingConfigPage() {
                         : "אין לוגואים שנבחרו בשלב 1"}
                     </p>
                   </div>
-                  <label
-                    className={`relative inline-flex items-center ${
-                      hasLogos ? "cursor-pointer" : "cursor-not-allowed"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={showPartnerLogos && hasLogos}
-                      disabled={!hasLogos}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setShowPartnerLogos(checked);
-                        updateLandingConfig({ show_partner_logos: checked });
-                      }}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary peer-disabled:opacity-50"></div>
-                  </label>
+                  <Switch
+                    label="הצגת לוגואים בדף הנחיתה"
+                    checked={showPartnerLogos && hasLogos}
+                    disabled={!hasLogos}
+                    onChange={(checked) => {
+                      setShowPartnerLogos(checked);
+                      updateLandingConfig({ show_partner_logos: checked });
+                    }}
+                  />
                 </div>
 
                 {/* Payment link */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">
+                  <label htmlFor="payment-link" className="block text-sm font-semibold text-gray-900 mb-2">
                     לינק תשלום
                     <span className="text-gray-400 font-normal mr-1">(אופציונלי)</span>
                   </label>
                   <p className="text-xs text-gray-500 mb-2">
                     אם יוזן, יופיע כפתור תשלום בדף הנחיתה
                   </p>
-                  <input
+                  <input id="payment-link"
                     type="url"
                     value={paymentLink}
                     onChange={(e) => setPaymentLink(e.target.value)}
                     onBlur={() => updateLandingConfig()}
                     placeholder="https://"
                     dir="ltr"
-                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all placeholder:text-gray-400"
+                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all placeholder:text-gray-400"
                   />
                 </div>
 
@@ -542,22 +649,191 @@ export default function LandingConfigPage() {
                       נדרש ראיון קבלה
                     </p>
                     <p className="text-xs text-gray-500 mt-1">
-                      אם מופעל, יתווסף שדה &quot;זמינות לראיון&quot; בטופס
+                      הנרשמים יבחרו מועד פנוי מתוך הזמנים שתפתחו כאן
                     </p>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={requiresInterview}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setRequiresInterview(checked);
-                        persistFontAndConfig({ requires_interview: checked });
+                  <Switch
+                    label="נדרש ראיון קבלה"
+                    checked={requiresInterview}
+                    onChange={(checked) => {
+                      setRequiresInterview(checked);
+                      persistFontAndConfig({ requires_interview: checked });
+                    }}
+                  />
+                </div>
+
+                {requiresInterview && (
+                  <div className="space-y-4 rounded-xl border border-gray-200 p-4">
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900 mb-2">מתי אתם פנויים לראיין?</p>
+                      <InterviewTimes
+                        value={interviewTimes}
+                        onChange={(next) => {
+                          setInterviewTimes(next);
+                          persistFontAndConfig({ interview_times: next });
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900">מה תשאלו בראיון?</p>
+                      <p className="text-xs text-gray-500 mb-3">לא חובה. אותן שאלות לכל המועמדים.</p>
+                      <CustomQuestionsEditor
+                        value={interviewQuestions}
+                        onChange={(next) => {
+                          setInterviewQuestions(next);
+                          persistFontAndConfig({ interview_questions: next });
+                        }}
+                        questionsOnly
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {(
+                  [
+                    ["finish", "שאלות לסיום", "מה תרצו לתעד על כל משתתף בסוף המענה. לא חובה."],
+                    ["follow", "שאלות להשמה / מעקב", "מה תרצו לדעת על כל משתתף כמה חודשים אחרי. לא חובה."],
+                  ] as const
+                ).map(([stage, label, hint]) => (
+                  <div key={stage}>
+                    <p className="text-sm font-semibold text-gray-900">{label}</p>
+                    <p className="text-xs text-gray-500 mb-3">{hint}</p>
+                    <CustomQuestionsEditor
+                      value={stageQuestions[stage]}
+                      onChange={(next) => {
+                        setStageQuestions((cur) => ({ ...cur, [stage]: next }));
+                        persistFontAndConfig(stage === "finish" ? { finish_questions: next } : { follow_questions: next });
                       }}
-                      className="sr-only peer"
+                      questionsOnly
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                  </div>
+                ))}
+
+                {/* Co-guide */}
+                <div>
+                  <label htmlFor="co-guide-email" className="block text-sm font-semibold text-gray-900 mb-2">
+                    מדריך שותף
+                    <span className="text-gray-400 font-normal mr-1">(אופציונלי)</span>
                   </label>
+                  <p className="text-xs text-gray-500 mb-2">
+                    מייל של המדריך. תישלח בקשה למנהל, ואחרי האישור המדריך יקבל הזמנה למייל ויוכל לנהל את המענה.
+                  </p>
+                  <div className="relative">
+                    <input id="co-guide-email"
+                      type="email"
+                      value={coGuideEmail}
+                      onChange={(e) => setCoGuideEmail(e.target.value)}
+                      onFocus={() => setCoGuideFocus(true)}
+                      onClick={() => setCoGuideFocus(true)}
+                      onBlur={() => {
+                        setCoGuideFocus(false);
+                        updateLandingConfig();
+                      }}
+                      placeholder="בחרו מדריך או כתבו מייל"
+                      dir="ltr"
+                      autoComplete="off"
+                      className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all placeholder:text-gray-400"
+                    />
+                    {coGuideFocus && (
+                      <StaffSuggestionList
+                        items={coGuideSuggestions}
+                        onPick={(p) => {
+                          setCoGuideEmail(p.email);
+                          setCoGuideFocus(false);
+                          persistFontAndConfig({ co_guide_email: p.email });
+                        }}
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {/* Suggest adding the contact person (typed in step 1) as a co-guide */}
+                <div className="space-y-2">
+                  {courseData?.course_details.contact_email &&
+                    courseData.course_details.contact_email.trim().toLowerCase() !== myContactEmail.toLowerCase() &&
+                    coGuideEmail.trim().toLowerCase() !== courseData.course_details.contact_email.trim().toLowerCase() && (
+                      <button
+                        type="button"
+                        className="av-btn av-btn-secondary"
+                        onClick={() => {
+                          const email = courseData.course_details.contact_email.trim();
+                          setCoGuideEmail(email);
+                          persistFontAndConfig({ co_guide_email: email });
+                        }}
+                      >
+                        להוסיף את {courseData.course_details.contact_email.trim()} כמדריך שותף
+                      </button>
+                    )}
+                </div>
+
+                {/* Show in gallery switch (on by default) */}
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900">
+                      הצגה בגלריה
+                    </p>
+                    <p className="text-xs text-gray-500 mt-1">
+                      {forcedHidden
+                        ? "מענה למדריכים אף פעם לא מופיע בגלריה."
+                        : hidden
+                          ? "כבוי: המענה לא יופיע בגלריה. מי שיש לו את הקישור יכול להיכנס ולהירשם."
+                          : "דלוק: המענה יופיע בגלריה. אפשר לכבות אם רוצים מענה שמגיעים אליו רק בקישור."}
+                    </p>
+                  </div>
+                  <Switch
+                    label="הצגה בגלריה"
+                    checked={!hidden && !forcedHidden}
+                    disabled={forcedHidden}
+                    onChange={(checked) => {
+                      const nextHidden = !checked;
+                      setHidden(nextHidden);
+                      persistFontAndConfig({ hidden: nextHidden });
+                    }}
+                  />
+                </div>
+
+                {/* Message to registrants */}
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-900">
+                      שליחת הודעת אישור לנרשמים
+                    </label>
+                    <p className="text-xs text-gray-500 mt-1">
+                      {notifyRegistrants
+                        ? "פעיל: מי שנרשם עם חשבון שיש לו מייל (Google או מייל) יקבל מייל אישור עם פרטי הפעילות. מי שנרשם ב-SMS בלבד לא יקבל."
+                        : "כבוי: לא נשלחת שום הודעה לנרשמים. אפשר להפעיל כשרוצים."}
+                    </p>
+                  </div>
+                  <Switch
+                    label="שליחת הודעת אישור לנרשמים"
+                    checked={notifyRegistrants}
+                    onChange={(checked) => {
+                      setNotifyRegistrants(checked);
+                      persistFontAndConfig({ notify_registrants: checked });
+                    }}
+                  />
+                </div>
+
+                {/* Extra registration questions */}
+                <div>
+                  <label className="block text-sm font-semibold text-gray-900 mb-1">
+                    טופס ההרשמה
+                  </label>
+                  <p className="text-xs text-gray-500 mb-3">
+                    ארבעה שדות קבועים. אפשר להוסיף שאלות ולקבוע לכל אחת אם היא חובה. כל שאלה תקבל עמודה משלה בנרשמים ובאקסל.
+                  </p>
+                  <CustomQuestionsEditor
+                    value={customQuestions}
+                    onChange={(next) => {
+                      setCustomQuestions(next);
+                      persistFontAndConfig({ custom_questions: next });
+                    }}
+                    hideEmail={hideEmail}
+                    onHideEmailChange={(next) => {
+                      setHideEmail(next);
+                      persistFontAndConfig({ hide_email: next });
+                    }}
+                  />
                 </div>
 
                 {/* Font: same as banner or custom */}
@@ -584,7 +860,7 @@ export default function LandingConfigPage() {
                           }}
                           className={`rounded-xl border p-3 text-right hover-nudge ${
                             landingFontMode === "same"
-                              ? "border-primary bg-primary/5 ring-1 ring-primary/40"
+                              ? "border-course bg-course/5 ring-1 ring-course/40"
                               : "border-gray-200"
                           }`}
                         >
@@ -609,7 +885,7 @@ export default function LandingConfigPage() {
                           }}
                           className={`rounded-xl border p-3 text-right hover-nudge ${
                             landingFontMode === "custom"
-                              ? "border-primary bg-primary/5 ring-1 ring-primary/40"
+                              ? "border-course bg-course/5 ring-1 ring-course/40"
                               : "border-gray-200"
                           }`}
                         >
@@ -635,7 +911,7 @@ export default function LandingConfigPage() {
                           landing_font_id: next,
                         });
                       }}
-                      className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                      className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none"
                     >
                       {HEBREW_FONTS.map((font) => (
                         <option key={font.id} value={font.id}>
@@ -647,23 +923,6 @@ export default function LandingConfigPage() {
                   <p className="text-xs text-gray-500">
                     הפונט יוחל על כל הטקסט בדף הנחיתה
                   </p>
-                </div>
-
-                {/* Referral Options (read-only) */}
-                <div>
-                  <p className="text-sm font-semibold text-gray-900 mb-2">
-                    אפשרויות &quot;איך הגעת אלינו&quot;
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {["חבר/ה", "פייסבוק", "גוגל", "אחר"].map((option) => (
-                      <span
-                        key={option}
-                        className="px-3 py-1 bg-gray-100 rounded-full text-xs text-gray-500"
-                      >
-                        {option}
-                      </span>
-                    ))}
-                  </div>
                 </div>
               </div>
             </div>
@@ -690,7 +949,7 @@ export default function LandingConfigPage() {
                     onChange={(e) => setPrice(e.target.value)}
                     onBlur={() => updateLandingConfig()}
                     placeholder="השאר ריק אם חינם / לא רלוונטי"
-                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all"
                   />
                 </label>
               </div>
@@ -700,19 +959,22 @@ export default function LandingConfigPage() {
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
               <button
                 type="button"
-                onClick={() => router.push("/create")}
+                onClick={() => {
+                  sessionStorage.setItem(COURSE_CREATE_STEP_KEY, "2");
+                  router.push("/create");
+                }}
                 className="w-full sm:w-auto px-6 h-12 rounded-lg border border-gray-200 text-gray-500 font-medium cursor-pointer flex items-center gap-2 hover-nudge"
               >
                 <span className="material-symbols-outlined rtl:rotate-180">
                   arrow_back
                 </span>
-                חזור לשלב 1
+                חזור לעיצוב
               </button>
               <button
                 type="button"
                 disabled={isCreating}
                 onClick={createLandingPage}
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 h-12 bg-primary text-gray-900 text-base font-bold rounded-lg shadow-sm shadow-primary/20 hover-nudge disabled:opacity-50"
+                className="av-btn av-btn-primary w-full sm:w-auto"
               >
                 <span>{isCreating ? "יוצר דף נחיתה..." : "צור דף נחיתה"}</span>
                 <span className="material-symbols-outlined">rocket_launch</span>
@@ -725,6 +987,8 @@ export default function LandingConfigPage() {
             <BannerPreview
               bannerUrl={assets?.banner_url}
               backgroundUrl={assets?.background_url}
+              focus={focusFor(assets)}
+              onFocusChange={(next) => persistFontAndConfig({ background_focus: { url: assets?.background_url ?? "", ...next } })}
             />
           </div>
         </div>

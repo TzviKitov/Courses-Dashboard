@@ -75,6 +75,8 @@ export async function pruneAuditEventsOlderThanRetention(): Promise<number> {
     .from("audit_events")
     .delete()
     .lt("created_at", cutoff.toISOString())
+    // invited address -> account links stay for as long as the account does
+    .or("metadata->>action.is.null,metadata->>action.neq.claim_invite")
     .select("id");
   if (error) {
     console.error("[audit] prune failed:", error.message);

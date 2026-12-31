@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Icon } from "@/components/ui/Icon";
-import {
-  PasswordRequirements,
-  usePasswordField,
-} from "@/components/auth/PasswordRequirements";
-import { normalizeIsraeliPhone } from "@/lib/auth/phone";
-import { getSupabaseBrowser } from "@/lib/supabase/browser";
+import { hebrewError } from "@/lib/client/hebrew-error";
+import { useId, useRef, useState } from "react";
+import { useToast } from "@/components/ui/Toast";
+import { normalizeReferral } from "@/lib/landing/referral";
+import { useT } from "@/lib/i18n/provider";
+import { InterviewPicker } from "./InterviewPicker";
 import type { LandingPageData } from "@/types/landing";
 
 interface RegistrationFormProps {
@@ -15,18 +13,11 @@ interface RegistrationFormProps {
   form: LandingPageData["form"];
 }
 
-const DEFAULT_REFERRAL_OPTIONS = [
-  "חבר/ה המליץ",
-  "פייסבוק",
-  "אינסטגרם",
-  "גוגל",
-  "לינקדאין",
-  "אחר",
-];
-
-type AuthMode = "sms" | "email" | "oauth";
 
 export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
+  const { t } = useT();
+  const uid = useId(); // the form is rendered twice (sidebar and phone sheet)
+  const { toast } = useToast();
   const [formState, setFormState] = useState<"idle" | "submitting" | "success">(
     "idle"
   );
@@ -34,185 +25,78 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [referral, setReferral] = useState("");
-  const [referralOther, setReferralOther] = useState("");
-  const [interviewAvailability, setInterviewAvailability] = useState("");
+  const [interviewSlotId, setInterviewSlotId] = useState("");
+  const [slotCount, setSlotCount] = useState(0);
+  const [unavailable, setUnavailable] = useState(false);
+  const [interviewNote, setInterviewNote] = useState("");
+  const [pickerKey, setPickerKey] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
+  const questions = form.customQuestions ?? [];
   const [birthYear, setBirthYear] = useState("");
-  const [parentName, setParentName] = useState("");
-  const [parentPhone, setParentPhone] = useState("");
-  const [parentConsent, setParentConsent] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
-  const [showOtherField, setShowOtherField] = useState(false);
   const [showValidation, setShowValidation] = useState(false);
+  // A fast double tap must not register twice (the button only greys out after a re-render).
+  const sending = useRef(false);
 
-  const [authed, setAuthed] = useState(false);
-  const [authMode, setAuthMode] = useState<AuthMode>("sms");
-  const [otpSent, setOtpSent] = useState(false);
-  const [otp, setOtp] = useState("");
-  const { password, setPassword, validation } = usePasswordField();
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [authBusy, setAuthBusy] = useState(false);
-
-  useEffect(() => {
-    void (async () => {
-      try {
-        const supabase = getSupabaseBrowser();
-        const { data } = await supabase.auth.getUser();
-        setAuthed(Boolean(data.user));
-      } catch {
-        setAuthed(false);
-      }
-    })();
-  }, []);
-
+  // options a guide wrote are shown as written; only the built-in suggestions are translated
   const referralOptions =
     form.referralOptions?.length > 0
       ? form.referralOptions
-      : DEFAULT_REFERRAL_OPTIONS;
-
-  const handleReferralChange = (value: string) => {
-    setReferral(value);
-    setShowOtherField(value === "אחר");
-    if (value !== "אחר") setReferralOther("");
-  };
-
+      : [
+          t("reg.referralFriend"),
+          t("reg.referralFacebook"),
+          t("reg.referralInstagram"),
+          t("reg.referralGoogle"),
+          t("reg.referralLinkedin"),
+          t("reg.referralOther"),
+        ];
   const isMissing = (value: string) => showValidation && !value.trim();
-
-  const sendSmsOtp = async () => {
-    setAuthError(null);
-    const normalized = normalizeIsraeliPhone(phone);
-    if (!normalized) {
-      setAuthError("יש להזין מספר נייד ישראלי תקין (05X)");
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      const supabase = getSupabaseBrowser();
-      const { error } = await supabase.auth.signInWithOtp({ phone: normalized });
-      if (error) throw error;
-      setOtpSent(true);
-    } catch (e) {
-      setAuthError(e instanceof Error ? e.message : "שליחת קוד נכשלה");
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const verifySmsOtp = async () => {
-    setAuthError(null);
-    const normalized = normalizeIsraeliPhone(phone);
-    if (!normalized || !otp.trim()) {
-      setAuthError("חסר קוד או מספר");
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      const supabase = getSupabaseBrowser();
-      const { error } = await supabase.auth.verifyOtp({
-        phone: normalized,
-        token: otp.trim(),
-        type: "sms",
-      });
-      if (error) throw error;
-      await fetch("/api/auth/session-bootstrap", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          intent: "student",
-          displayName: fullName.trim(),
-          phone: normalized,
-        }),
-      });
-      setAuthed(true);
-    } catch (e) {
-      setAuthError(e instanceof Error ? e.message : "אימות נכשל");
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const emailSignUpOrIn = async () => {
-    setAuthError(null);
-    if (!email.trim()) {
-      setAuthError("נדרש אימייל");
-      return;
-    }
-    if (!validation.ok) {
-      setAuthError("הסיסמה לא עומדת בדרישות");
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      const supabase = getSupabaseBrowser();
-      const { error: upErr } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: { data: { full_name: fullName.trim() } },
-      });
-      if (upErr) {
-        const { error: inErr } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-        if (inErr) throw inErr;
-      }
-      await fetch("/api/auth/session-bootstrap", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          intent: "student",
-          displayName: fullName.trim(),
-        }),
-      });
-      setAuthed(true);
-    } catch (e) {
-      setAuthError(e instanceof Error ? e.message : "אימות נכשל");
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const startOAuth = (provider: "google" | "azure") => {
-    const redirect = `/l/${landingId}#register`;
-    window.location.href = `/auth/oauth?provider=${provider}&intent=student&redirect=${encodeURIComponent(redirect)}`;
-  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setShowValidation(true);
 
-    const otherRequired = showOtherField && !referralOther.trim();
-    const interviewRequired =
-      form.requiresInterview && !interviewAvailability.trim();
+    // With an interview calendar the person must pick a slot (no calendar, nothing to pick).
+    const interviewRequired = form.requiresInterview && slotCount > 0 && !interviewSlotId && !unavailable;
 
     const yearNum = Number(birthYear);
     const yearNow = new Date().getFullYear();
     const ageOk =
-      Number.isInteger(yearNum) && yearNum >= yearNow - 80 && yearNum <= yearNow - 10;
-    const age = ageOk ? yearNow - yearNum : null;
-    const minor = age !== null && age < 18;
+      Number.isInteger(yearNum) && yearNum >= yearNow - 100 && yearNum <= yearNow - 3;
+
+    const answerMissing = questions.some((q) => {
+      if (!q.required) return false;
+      const a = answers[q.id];
+      return Array.isArray(a) ? a.length === 0 : !String(a ?? "").trim();
+    });
+
+    // Filled but wrong: say which field, not "missing fields".
+    if (phone.trim() && phone.replace(/\D/g, "").length < 9) {
+      toast(t("reg.badPhone"), "error");
+      return;
+    }
+    if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) {
+      toast(t("reg.badEmail"), "error");
+      return;
+    }
+    if (birthYear.trim() && !ageOk) {
+      toast(t("reg.badYear"), "error");
+      return;
+    }
 
     if (
+      answerMissing ||
       !fullName.trim() ||
       !phone.trim() ||
-      !referral.trim() ||
-      otherRequired ||
       interviewRequired ||
       !ageOk
     ) {
-      alert("חסרים שדות חובה (מוקפים באדום)");
+      toast(t("reg.toastMissing"), "error");
       return;
     }
 
-    if (minor && (!parentName.trim() || !parentPhone.trim() || !parentConsent)) {
-      alert("לקטינים נדרשים פרטי הורה והסכמה מפורשת");
-      return;
-    }
-
-    if (!authed) {
-      alert("יש להשלים אימות (SMS / Google / Microsoft / מייל) לפני השליחה");
-      return;
-    }
-
+    if (sending.current) return;
+    sending.current = true;
     setFormState("submitting");
 
     const data = {
@@ -220,13 +104,14 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       fullName: fullName.trim(),
       phone: phone.trim(),
       email: email.trim(),
-      referral: showOtherField ? referralOther.trim() : referral,
-      notes: interviewAvailability.trim(),
+      referral: normalizeReferral(referral) ?? "",
+      notes: "",
+      interviewSlotId: interviewSlotId || undefined,
+      interviewUnavailable: unavailable || undefined,
+      interviewNote: unavailable ? interviewNote.trim() || undefined : undefined,
       birthYear: Number(birthYear),
-      parentName: parentName.trim() || undefined,
-      parentPhone: parentPhone.trim() || undefined,
-      parentConsent,
       marketingOptIn,
+      answers,
     };
 
     try {
@@ -241,66 +126,72 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       if (result.success) {
         setFormState("success");
       } else {
-        throw new Error(result.error || "Registration failed");
+        if (result.code === "SLOT_TAKEN") {
+          setInterviewSlotId("");
+          setPickerKey((k) => k + 1); // reload the calendar so the taken time shows as taken
+        }
+        throw new Error(result.code === "SLOT_TAKEN" ? t("reg.interviewTaken") : result.error || "Registration failed");
       }
     } catch (error) {
       console.error("Registration error:", error);
-      alert(
-        error instanceof Error
-          ? error.message
-          : "שגיאה בשליחת ההרשמה. נסה שוב."
+      toast(
+        hebrewError(error, t("reg.toastFailed")),
+        "error"
       );
       setFormState("idle");
+      sending.current = false;
     }
   };
 
   if (formState === "success") {
     return (
-      <div className="text-center py-8">
-        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-          <Icon name="check_circle" className="text-green-600 text-3xl" />
-        </div>
-        <h3 className="text-xl font-bold text-gray-900 mb-2">ההרשמה התקבלה!</h3>
-        <p className="text-gray-600">נחזור אליך בהקדם עם פרטים נוספים.</p>
+      <div className="text-center py-8" role="status">
+        <svg className="av-check" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+          <circle className="av-check-ring" cx="36" cy="36" r="30" />
+          <path className="av-check-tick" d="M23 37l9 9 17-19" />
+        </svg>
+        <h3 className="text-xl font-bold text-gray-900 mb-2">{t("reg.successTitle")}</h3>
+        <p className="text-gray-600">{t(interviewSlotId ? "reg.successSlot" : unavailable ? "reg.successNoSlot" : "reg.successText")}</p>
       </div>
     );
   }
 
   const inputClass = (invalid: boolean, extra = "") =>
     [
-      "w-full rounded-lg border focus:ring-2 focus:border-transparent outline-none transition-all",
-      invalid
-        ? "border-red-500 focus:ring-red-400 field-invalid"
-        : "border-gray-300 focus:ring-primary",
+      "w-full rounded-xl border bg-[var(--color-surface)] px-4 text-[var(--color-text)] outline-none transition-colors",
+      "focus:border-course focus:ring-2 focus:ring-[color-mix(in_srgb,var(--primary)_28%,transparent)]",
+      invalid ? "border-red-500 field-invalid" : "border-gray-300",
       extra,
     ]
       .filter(Boolean)
       .join(" ");
 
+  const labelClass = "mb-1.5 block text-sm font-semibold text-[var(--color-text)]";
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4" noValidate id="register">
+    <form onSubmit={handleSubmit} className="space-y-5" noValidate id="register">
       <input type="hidden" name="course_id" value={landingId} />
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          שם מלא <span className="text-red-500">*</span>
+        <label htmlFor={`${uid}-full-name`} className={labelClass}>
+          {t("reg.fullName")} <span className="text-red-500">*</span>
         </label>
-        <input
+        <input id={`${uid}-full-name`}
           type="text"
           name="full_name"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           required
           className={inputClass(isMissing(fullName), "h-12 px-4")}
-          placeholder="ישראל ישראלי"
+          placeholder={t("reg.fullNamePlaceholder")}
         />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          טלפון <span className="text-red-500">*</span>
+        <label htmlFor={`${uid}-phone`} className={labelClass}>
+          {t("reg.phone")} <span className="text-red-500">*</span>
         </label>
-        <input
+        <input id={`${uid}-phone`}
           type="tel"
           name="phone"
           value={phone}
@@ -312,209 +203,128 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
         />
       </div>
 
-      {/* Auth block */}
-      <div className="rounded-xl border border-gray-200 p-4 space-y-3 bg-gray-50">
-        <p className="text-sm font-semibold text-gray-800">
-          אימות חשבון {authed ? "✓ מחובר" : "(חובה להרשמה)"}
-        </p>
-        {!authed && (
-          <>
-            <div className="flex flex-wrap gap-2 text-xs">
-              {(
-                [
-                  ["sms", "SMS"],
-                  ["oauth", "Google / Microsoft"],
-                  ["email", "מייל וסיסמה"],
-                ] as const
-              ).map(([mode, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setAuthMode(mode)}
-                  className={`px-3 py-1.5 rounded-full border ${
-                    authMode === mode
-                      ? "bg-primary/20 border-primary"
-                      : "bg-white border-gray-300"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {authMode === "sms" && (
-              <div className="space-y-2">
-                {!otpSent ? (
-                  <button
-                    type="button"
-                    disabled={authBusy}
-                    onClick={() => void sendSmsOtp()}
-                    className="w-full h-10 rounded-lg bg-white border border-gray-300 text-sm font-medium"
-                  >
-                    שלח קוד ב-SMS
-                  </button>
-                ) : (
-                  <>
-                    <input
-                      value={otp}
-                      onChange={(e) => setOtp(e.target.value)}
-                      placeholder="קוד בן 6 ספרות"
-                      className="w-full h-10 px-3 rounded-lg border border-gray-300"
-                      dir="ltr"
-                    />
-                    <button
-                      type="button"
-                      disabled={authBusy}
-                      onClick={() => void verifySmsOtp()}
-                      className="w-full h-10 rounded-lg bg-primary text-gray-900 text-sm font-bold"
-                    >
-                      אמת קוד
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-
-            {authMode === "oauth" && (
-              <div className="grid gap-2">
-                <button
-                  type="button"
-                  onClick={() => startOAuth("google")}
-                  className="h-10 rounded-lg bg-white border border-gray-300 text-sm"
-                >
-                  המשך עם Google
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startOAuth("azure")}
-                  className="h-10 rounded-lg bg-white border border-gray-300 text-sm"
-                >
-                  המשך עם Microsoft
-                </button>
-              </div>
-            )}
-
-            {authMode === "email" && (
-              <div className="space-y-2">
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="email@example.com"
-                  className="w-full h-10 px-3 rounded-lg border border-gray-300"
-                  dir="ltr"
-                />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="סיסמה"
-                  className="w-full h-10 px-3 rounded-lg border border-gray-300"
-                  dir="ltr"
-                />
-                <PasswordRequirements password={password} />
-                <button
-                  type="button"
-                  disabled={authBusy || !validation.ok}
-                  onClick={() => void emailSignUpOrIn()}
-                  className="w-full h-10 rounded-lg bg-primary text-gray-900 text-sm font-bold disabled:opacity-60"
-                >
-                  התחבר / הירשם
-                </button>
-              </div>
-            )}
-
-            {authError && (
-              <p className="text-xs text-red-600" role="alert">
-                {authError}
-              </p>
-            )}
-          </>
-        )}
-      </div>
-
+      {!form.hideEmail && (
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          אימייל{" "}
-          <span className="text-gray-400 font-normal">(אופציונלי)</span>
+        <label htmlFor={`${uid}-email`} className={labelClass}>
+          {t("reg.email")}{" "}
+          <span className="font-normal text-[var(--color-text-muted)]">{t("reg.optional")}</span>
         </label>
-        <input
+        <input id={`${uid}-email`}
           type="email"
           name="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full h-12 px-4 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+          className={inputClass(false, "h-12")}
           placeholder="email@example.com"
           dir="ltr"
         />
       </div>
+      )}
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          איך הגעת אלינו? <span className="text-red-500">*</span>
+        <label htmlFor={`${uid}-referral`} className={labelClass}>
+          {t("reg.referral")}
         </label>
-        <select
+        <input id={`${uid}-referral`}
+          type="text"
           name="referral"
-          required
+          maxLength={200}
+          list={`${uid}-referrals`}
           value={referral}
-          onChange={(e) => handleReferralChange(e.target.value)}
-          className={inputClass(isMissing(referral), "h-12 px-4 bg-white")}
-        >
-          <option value="">בחר אפשרות...</option>
+          onChange={(e) => setReferral(e.target.value)}
+          className={inputClass(false, "h-12 px-4 bg-white")}
+          placeholder={t("reg.referralPlaceholder")}
+          autoComplete="off"
+        />
+        <datalist id={`${uid}-referrals`}>
           {referralOptions.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
+            <option key={option} value={option} />
           ))}
-        </select>
+        </datalist>
       </div>
 
-      {showOtherField && (
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            ספר/י לנו איך הגעת <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="text"
-            name="referral_other"
-            value={referralOther}
-            onChange={(e) => setReferralOther(e.target.value)}
-            required
-            className={inputClass(isMissing(referralOther), "h-12 px-4")}
-            placeholder="למשל: ראיתי פוסט בלינקדאין..."
-          />
-        </div>
+      {form.requiresInterview && (
+        <InterviewPicker
+          key={pickerKey}
+          landingId={landingId}
+          value={interviewSlotId}
+          onChange={setInterviewSlotId}
+          onSlotCount={setSlotCount}
+          invalid={showValidation && slotCount > 0 && !interviewSlotId && !unavailable}
+          unavailable={unavailable}
+          onUnavailableChange={setUnavailable}
+          note={interviewNote}
+          onNoteChange={setInterviewNote}
+        />
       )}
 
-      {form.requiresInterview && (
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            זמינות לראיון קבלה <span className="text-red-500">*</span>
-          </label>
-          <textarea
-            name="interview_availability"
-            value={interviewAvailability}
-            onChange={(e) => setInterviewAvailability(e.target.value)}
-            required
-            rows={3}
-            className={inputClass(
-              isMissing(interviewAvailability),
-              "p-4 resize-none"
+      {questions.map((q) => {
+        const a = answers[q.id];
+        const missing =
+          showValidation &&
+          q.required &&
+          (Array.isArray(a) ? a.length === 0 : !String(a ?? "").trim());
+        return (
+          <fieldset key={q.id} className="space-y-2">
+            <legend className={labelClass}>
+              {q.label} {q.required && <span className="text-red-500">*</span>}
+            </legend>
+            {q.type === "text" && (
+              <textarea
+                rows={2}
+                maxLength={500}
+                value={typeof a === "string" ? a : ""}
+                onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                className={inputClass(missing, "p-3 resize-none")}
+              />
             )}
-            placeholder="באילו ימים ושעות נוח לך לקיים ראיון?"
-          />
-        </div>
-      )}
+            {q.type === "single" &&
+              q.options.map((o) => (
+                <label key={o} className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                  <input
+                    type="radio"
+                    name={`q-${q.id}`}
+                    checked={a === o}
+                    onChange={() => setAnswers((prev) => ({ ...prev, [q.id]: o }))}
+                    className="h-4 w-4"
+                  />
+                  {o}
+                </label>
+              ))}
+            {q.type === "multi" &&
+              q.options.map((o) => {
+                const list = Array.isArray(a) ? a : [];
+                return (
+                  <label key={o} className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                    <input
+                      type="checkbox"
+                      checked={list.includes(o)}
+                      onChange={(e) =>
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [q.id]: e.target.checked ? [...list, o] : list.filter((x) => x !== o),
+                        }))
+                      }
+                      className="h-4 w-4"
+                    />
+                    {o}
+                  </label>
+                );
+              })}
+            {missing && <p className="text-xs text-red-600">{t("reg.requiredQuestion")}</p>}
+          </fieldset>
+        );
+      })}
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          שנת לידה <span className="text-red-500">*</span>
+        <label htmlFor={`${uid}-birth-year`} className={labelClass}>
+          {t("reg.birthYear")} <span className="text-red-500">*</span>
         </label>
-        <input
+        <input id={`${uid}-birth-year`}
           type="number"
           inputMode="numeric"
-          min={new Date().getFullYear() - 80}
-          max={new Date().getFullYear() - 10}
+          min={new Date().getFullYear() - 100}
+          max={new Date().getFullYear() - 3}
           value={birthYear}
           onChange={(e) => setBirthYear(e.target.value)}
           required
@@ -524,42 +334,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
         />
       </div>
 
-      {Number(birthYear) > 0 &&
-        new Date().getFullYear() - Number(birthYear) < 18 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
-            <p className="text-sm font-semibold text-amber-900">הסכמת הורה / אפוטרופוס (חובה לקטין)</p>
-            <input
-              value={parentName}
-              onChange={(e) => setParentName(e.target.value)}
-              placeholder="שם ההורה"
-              className="w-full h-11 px-3 rounded-lg border border-amber-300"
-            />
-            <input
-              value={parentPhone}
-              onChange={(e) => setParentPhone(e.target.value)}
-              placeholder="טלפון הורה"
-              className="w-full h-11 px-3 rounded-lg border border-amber-300"
-              dir="ltr"
-            />
-            <label className="flex items-start gap-2 text-xs text-amber-950">
-              <input
-                type="checkbox"
-                checked={parentConsent}
-                onChange={(e) => setParentConsent(e.target.checked)}
-                className="mt-0.5"
-              />
-              <span>
-                אני הורה/אפוטרופוס ומסכים/ה לאיסוף המידע ולתיעוד התנהגות בקורס על ידי מדריכים,
-                כולל היבט רגשי, כמפורט ב
-                <a href="/privacy" className="underline" target="_blank" rel="noreferrer">
-                  מדיניות הפרטיות
-                </a>
-                .
-              </span>
-            </label>
-          </div>
-        )}
-
       <label className="flex items-start gap-2 text-sm text-gray-700">
         <input
           type="checkbox"
@@ -568,36 +342,44 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           className="mt-1"
         />
         <span>
-          אני מסכים/ה לקבל עדכונים ותזכורות על הקורס (אופציונלי, נפרד מההרשמה). ניתן להסיר בכל עת.
+          {t("reg.marketing")}
         </span>
       </label>
 
       <p className="text-xs text-gray-500">
-        בלחיצה על &quot;שלח הרשמה&quot; אני מאשר/ת שקראתי את{" "}
+        {t("reg.legalBefore")}
         <a href="/privacy" className="underline" target="_blank" rel="noreferrer">
-          מדיניות הפרטיות
-        </a>{" "}
-        ואת{" "}
-        <a href="/terms" className="underline" target="_blank" rel="noreferrer">
-          תנאי השימוש
+          {t("reg.privacyPolicy")}
         </a>
-        . המידע משמש לניהול הקורס, כולל הערות מדריך על התנהגות. זכויות עיון/תיקון/מחיקה ב
+        {t("reg.legalAnd")}
+        <a href="/terms" className="underline" target="_blank" rel="noreferrer">
+          {t("reg.termsOfUse")}
+        </a>
+        {t("reg.legalMiddle")}
         <a href="/rights" className="underline" target="_blank" rel="noreferrer">
-          טופס זה
+          {t("reg.thisForm")}
         </a>
         .
       </p>
 
       <button
         type="submit"
-        disabled={formState === "submitting" || !authed}
-        className="w-full h-14 bg-primary text-gray-900 text-lg font-bold rounded-xl shadow-lg shadow-primary/30 hover-nudge mt-6 disabled:opacity-70 cursor-pointer disabled:cursor-not-allowed"
+        disabled={formState === "submitting"}
+        className="av-submit mt-2 w-full min-h-14 rounded-xl bg-course text-lg font-extrabold text-[var(--primary-contrast)] hover-nudge disabled:cursor-not-allowed disabled:opacity-70"
+        aria-busy={formState === "submitting"}
       >
-        {formState === "submitting" ? "שולח..." : "שלח הרשמה"}
+        {formState === "submitting" ? (
+          <>
+            <span className="av-spinner" aria-hidden="true" />
+            {t("reg.sending")}
+          </>
+        ) : (
+          t("reg.submit")
+        )}
       </button>
 
       <p className="text-xs text-gray-400 text-center mt-4">
-        ההרשמה אינה כוללת הסכמה לקבלת דיוור שיווקי — סמנו את התיבה הייעודית אם תרצו עדכונים.
+        {t("reg.marketingNote")}
       </p>
     </form>
   );

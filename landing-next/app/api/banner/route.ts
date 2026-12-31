@@ -8,19 +8,30 @@ export const maxDuration = 60;
 import { GoogleGenAI } from "@google/genai";
 import { Vibrant } from "node-vibrant/node";
 import { logUsageEvent } from "@/lib/admin/log-usage";
-import { uploadImageVariants } from "@/lib/supabase/storage";
+import { getStoragePublicUrl, uploadImageVariants } from "@/lib/supabase/storage";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { canCreateCourses } from "@/lib/auth/admin";
 import { assertRateLimit, RateLimitError, rateLimitResponse } from "@/lib/security/rate-limit";
 import { clientIpFromRequest } from "@/lib/security/request-meta";
 import { getServerBaseUrlFromRequest } from "@/lib/server-base-url";
+import { MAX_LOGOS } from "@/lib/logos/composite-banner";
+import { municipalityFirst } from "@/lib/logos/order";
+import { removeLogoBackground } from "@/lib/logos/remove-background";
+import { buildRevisionText } from "@/lib/banner/revision";
+import { buildDetailsText, detailsLineAvailable } from "@/lib/logos/details-line";
 import {
-  buildColorPrompt,
-  buildCompositionPrompt,
-  buildVisualStylesPrompt,
-} from "@/constants/design-guide";
-import { getFontById, DEFAULT_FONT } from "@/constants/fonts";
+  buildArtDirection,
+  buildBackgroundPrompt,
+  buildBannerScenePrompt,
+  buildCleanSceneFromFlyerPrompt,
+  buildFreeFlyerPrompt,
+  cleanRevisionNote,
+} from "@/lib/banner/prompts";
+import { drawHeadlineReport } from "@/lib/banner/headline";
+import { drawDetailsLineSafe, compositeLogosSafe } from "@/lib/banner/safe-steps";
+import { detectPeople } from "@/lib/banner/placement-ai";
+import { detectFileKind, looksLikeSvg } from "@/lib/security/file-magic";
 import type { DesignPreferences as GuideDesignPreferences } from "@/types/course";
 
 const MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image-preview";
@@ -35,6 +46,12 @@ interface CourseData {
     time: string;
   };
   location?: string;
+  description?: string;
+  course_type?: string;
+  audience_category?: string;
+  age_range?: string;
+  sector?: string;
+  gender_separation?: string;
 }
 
 interface Logo {
@@ -57,6 +74,13 @@ interface BannerRequest {
   };
   /** Reuse tmp session from prior flyer/inspiration upload */
   sessionId?: string;
+  /** The one-time AI correction round: free text, applied on top of the same design. */
+  revision?: { note?: string };
+  /**
+   * Put the text and logos on an already generated scene again, without making a new picture:
+   * used when only the logos or the course details changed. `sceneUrl` is the saved text-free scene.
+   */
+  recompose?: { sceneUrl?: string };
 }
 
 type ContentPart =
@@ -88,46 +112,37 @@ async function fetchImageAsBase64(
   }
 }
 
-function buildArtDirection(design?: GuideDesignPreferences): {
-  visualStyles: string;
-  composition: string;
-  colors: string;
-  fontHint: string;
-  backgroundSubject: string;
-} {
-  const visualStyles = buildVisualStylesPrompt(design?.visual_styles || ["realistic"]);
-  const composition = buildCompositionPrompt(design?.compositions || ["pyramid"]);
-  const colors = buildColorPrompt({
-    colorMode: design?.color_mode || "surprise",
-    paletteIds: design?.palette_ids,
-    manualColors: design?.manual_colors,
-  });
-  const font = getFontById(design?.fonts?.banner_font_id || DEFAULT_FONT.id) || DEFAULT_FONT;
-  const bg = design?.background_prompt;
-  let backgroundSubject = "Surprise me with a distinctive, on-theme visual concept for the course.";
-  if (bg?.mode === "free_text" && bg.text?.trim()) {
-    backgroundSubject = bg.text.trim();
-  } else if (bg?.mode === "inspiration") {
-    backgroundSubject =
-      "Match the visual style, mood, lighting, and color feeling of the attached inspiration reference image. Do not copy text from it.";
+async function fetchLogoBytes(
+  url: string,
+  req: Request,
+  signal?: AbortSignal
+): Promise<Uint8Array | null> {
+  try {
+    const absolute = url.startsWith("http")
+      ? url
+      : `${getServerBaseUrlFromRequest(req)}${url}`;
+    const res = await fetch(absolute, { signal });
+    if (!res.ok) {
+      console.warn("Logo fetch failed:", res.status, absolute);
+      return null;
+    }
+    const buf = new Uint8Array(await res.arrayBuffer());
+    const kind = detectFileKind(buf);
+    if (kind === "png" || kind === "jpeg" || kind === "webp" || kind === "gif") {
+      // A logo saved earlier without transparency (a white or coloured box around it) gets its
+      // plain surround removed here, so it sits cleanly on the banner. Already-transparent
+      // logos come back unchanged, and a failure keeps the original.
+      return new Uint8Array(await removeLogoBackground(buf));
+    }
+    if (looksLikeSvg(buf)) return buf;
+    console.warn("Logo bytes are not a usable image:", absolute);
+    return null;
+  } catch (e) {
+    if (e instanceof Error && e.name === "AbortError") throw e;
+    console.warn("Failed to fetch logo:", url, e);
+    return null;
   }
-
-  return {
-    visualStyles,
-    composition,
-    colors,
-    fontHint: font.geminiHint,
-    backgroundSubject,
-  };
 }
-
-// Logo placement configuration for the prompt (up to 4 logos)
-const LOGO_PLACEMENTS = [
-  { position: "bottom-right corner", style: "watermark style, semi-transparent, clean overlay" },
-  { position: "top-left corner", style: "small badge, integrated into the design" },
-  { position: "bottom-left corner", style: "subtle placement, matching the overall aesthetic" },
-  { position: "top-left corner, next to logo 2", style: "small badge, grouped with logo 2, harmonious pairing" },
-];
 
 /**
  * Retry wrapper for Gemini API calls that handles 429 rate-limit errors.
@@ -310,7 +325,10 @@ async function generateHeroBackground(
   branding?: { logos?: Logo[]; colors?: BrandingColors },
   inspirationBase64?: { mimeType: string; data: string } | null,
   onRetry?: (attempt: number, maxRetries: number, delaySec: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  revisionNote?: string,
+  /** A finished flyer (free creation): the background is this picture without its writing. */
+  flyer?: Uint8Array | null
 ): Promise<Uint8Array> {
   const art = buildArtDirection(design);
 
@@ -318,40 +336,16 @@ async function generateHeroBackground(
     ? `Also emphasize ${branding.colors.primary} as primary${branding.colors.accent ? ` and ${branding.colors.accent} as accent` : ""}`
     : "";
 
-  const promptText = `Create a 16:9 professional background image for a course landing page.
-
-GOAL: Hero background image for a course about "${course.title_he}" - NO TEXT IN THE IMAGE.
-
-BACKGROUND CONCEPT: ${art.backgroundSubject}
-
-SUBJECT: Visual elements that represent the course theme/topic.
-This is a BACKGROUND image - it will have text overlaid on top of it later.
-
-CONTEXT: Professional education, adult learners, trustworthy brand tone.
-
-LAYOUT / COMPOSITION: ${art.composition}
-- Leave clean areas for text overlay
-- Background should be visually interesting but not busy
-- Subtle, elegant visual elements
-
-STYLE:
-- Visual: ${art.visualStyles}
-- Colors: ${art.colors}
-${brandColorDesc ? `- Brand overrides: ${brandColorDesc}` : ""}
-
-CRITICAL RULES:
-- ABSOLUTELY NO TEXT, LETTERS, WORDS, OR CHARACTERS in the image
-- No Hebrew, English, or any other language text
-- Clean background suitable for text overlay
-- Subtle visual elements that don't compete with future text overlay
-- Professional, polished look
-
-OUTPUT: Single high-quality 16:9 background image with NO TEXT whatsoever.`;
+  const promptText = flyer
+    ? buildCleanSceneFromFlyerPrompt()
+    : buildBackgroundPrompt(course, art, brandColorDesc, revisionNote);
 
   console.log("Generating hero background with model:", MODEL);
 
   const parts: ContentPart[] = [{ text: promptText }];
-  if (inspirationBase64) {
+  if (flyer) {
+    parts.push({ inlineData: { mimeType: imageMimeType(flyer), data: Buffer.from(flyer).toString("base64") } });
+  } else if (inspirationBase64) {
     parts.push({
       inlineData: {
         mimeType: inspirationBase64.mimeType,
@@ -384,15 +378,25 @@ OUTPUT: Single high-quality 16:9 background image with NO TEXT whatsoever.`;
   return imageBytes;
 }
 
+function imageMimeType(bytes: Uint8Array): string {
+  const kind = detectFileKind(bytes);
+  return kind === "jpeg" || kind === "webp" ? `image/${kind}` : "image/png";
+}
+
+/** Composition "free": the image model designs the complete flyer. */
+function isFreeCreation(design?: GuideDesignPreferences): boolean {
+  return design?.compositions?.[0] === "free";
+}
+
 async function generateBannerImage(
   client: GoogleGenAI,
   course: CourseData,
   design?: GuideDesignPreferences,
   branding?: { logos?: Logo[]; colors?: BrandingColors },
-  logosBase64?: string[],
   inspirationBase64?: { mimeType: string; data: string } | null,
   onRetry?: (attempt: number, maxRetries: number, delaySec: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  revisionNote?: string
 ): Promise<Uint8Array> {
   const art = buildArtDirection(design);
 
@@ -400,75 +404,35 @@ async function generateBannerImage(
     ? `Also emphasize ${branding.colors.primary} as primary${branding.colors.accent ? ` and ${branding.colors.accent} as accent` : ""}`
     : "";
 
-  const courseDetails = [];
-  if (course.schedule?.dates) courseDetails.push(course.schedule.dates);
-  if (course.schedule?.days && course.schedule?.time) {
-    courseDetails.push(`${course.schedule.days} | ${course.schedule.time}`);
-  }
-  if (course.location) courseDetails.push(course.location);
-  if (course.duration) courseDetails.push(course.duration);
-  const detailsText = courseDetails.length > 0 ? courseDetails.join(" • ") : "";
-
-  const promptText = `Create a professional marketing banner image for an online course.
-
-=== ART DIRECTION ===
-Visual Style: ${art.visualStyles}
-Composition: ${art.composition}
-Color Palette: ${art.colors}
-${brandColorDesc ? `Brand overrides: ${brandColorDesc}` : ""}
-Background / scene concept: ${art.backgroundSubject}
-
-=== CONTENT ELEMENTS (Hebrew - CRITICAL) ===
-
-HEBREW TEXT TO DISPLAY ON THE BANNER (COPY EXACTLY AS WRITTEN):
-
-1. HEADLINE (largest text):
-"${course.title_he}"
-
-2. SUBTITLE (medium text, below headline):
-${course.subtitle_he && course.subtitle_he !== course.title_he ? `"${course.subtitle_he}"` : "(no subtitle)"}
-
-3. COURSE DETAILS (smaller text, bottom area):
-${detailsText ? `"${detailsText}"` : "(no details)"}
-
-=== TYPOGRAPHY ===
-- Hebrew font direction: ${art.fontHint}
-- All Hebrew characters must be crisp, sharp, and perfectly spelled
-- All text in Hebrew, RIGHT-TO-LEFT (RTL)
-- High contrast between text and background
-
-=== TECHNICAL SPECS ===
-- Aspect ratio: 16:9 (wide banner format)
-
-=== INTEGRATION RULES ===
-- The visual style must harmonize with the Hebrew text overlay
-- Respect the composition rule - leave negative space where specified for text
-- Do NOT place busy visual elements behind text areas
-- Ensure text remains fully legible against the background
-- Leave breathing room around all text elements
-
-OUTPUT: A single high-quality 16:9 banner image with all the Hebrew text displayed`;
-
-  let logoInstructions = "";
-  const validLogos = logosBase64?.filter((logo) => logo && !logo.startsWith("PHN2")) || [];
-
-  if (validLogos.length > 0) {
-    logoInstructions = `
-
-LOGO INTEGRATION (${validLogos.length} logo(s) provided as reference images):
-Integrate the provided logo images naturally into the banner design.
-${validLogos.map((_, i) => `- Logo ${i + 1}: ${LOGO_PLACEMENTS[i]?.position || "corner placement"}, ${LOGO_PLACEMENTS[i]?.style || "subtle integration"}`).join("\n")}
-
-Important for logos:
-- Keep logos recognizable and undistorted
-- Ensure logos don't overlap with Hebrew text
-- Blend logos harmoniously with the overall design aesthetic`;
+  let promptText: string;
+  if (isFreeCreation(design)) {
+    // Free creation: the model designs the whole flyer, text included. Only logos are added in code.
+    promptText = buildFreeFlyerPrompt({
+      course,
+      detailsText: buildDetailsText(course),
+      art,
+      brief: design?.free_brief?.trim() ?? "",
+      brandColorDesc,
+      revisionNote,
+    });
+  } else {
+    // The headline, details line and logos are drawn in code, so the scene has no text.
+    if (!(await detailsLineAvailable())) {
+      throw new Error("Text renderer unavailable (@napi-rs/canvas could not load)");
+    }
+    promptText = buildBannerScenePrompt({
+      course,
+      art,
+      brandColorDesc,
+      logoCount: Math.min(branding?.logos?.length ?? 0, MAX_LOGOS),
+      hasDetailsLine: Boolean(buildDetailsText(course)),
+      revisionNote,
+    });
   }
 
-  const fullPrompt = promptText + logoInstructions;
-  console.log("Generating banner with prompt:", fullPrompt);
+  console.log("Generating banner with prompt:", promptText);
 
-  const parts: ContentPart[] = [{ text: fullPrompt }];
+  const parts: ContentPart[] = [{ text: promptText }];
 
   if (inspirationBase64) {
     parts.push({
@@ -477,20 +441,6 @@ Important for logos:
         data: inspirationBase64.data,
       },
     });
-  }
-
-  for (const logoBase64 of validLogos) {
-    const mimeType = logoBase64.startsWith("/9j/") ? "image/jpeg" : "image/png";
-    parts.push({
-      inlineData: {
-        mimeType,
-        data: logoBase64,
-      },
-    });
-  }
-
-  if (validLogos.length > 0) {
-    console.log(`Including ${validLogos.length} logo(s) as reference images`);
   }
 
   const imageBytes = await withRetry(
@@ -597,6 +547,7 @@ export async function POST(req: Request) {
   }
 
   const { course, design, branding } = body;
+  const revisionNote = cleanRevisionNote(body.revision?.note);
   if (!course) {
     return Response.json(
       { ok: false, error: "Missing 'course' in request body" },
@@ -662,6 +613,9 @@ export async function POST(req: Request) {
 
         const client = new GoogleGenAI({ apiKey });
 
+        // The correction note, turned into explicit picture instructions the image model cannot ignore.
+        const revisionText = await buildRevisionText(revisionNote, client);
+
         // Inspiration image (optional)
         let inspirationBase64: { mimeType: string; data: string } | null = null;
         if (
@@ -675,7 +629,7 @@ export async function POST(req: Request) {
           );
         }
 
-        // Step 1: Fetch logos (only needed when generating banner)
+        // Step 1: Fetch logos to overlay after generation (not sent to Gemini)
         send({
           type: "progress",
           step: "logos",
@@ -683,32 +637,26 @@ export async function POST(req: Request) {
           progress: 5,
         });
 
-        const logosBase64: string[] = [];
-        const logos = branding?.logos || [];
+        const logoBuffers: Uint8Array[] = [];
+        // The Jerusalem municipality logo, when chosen, is always first: the far top-left.
+        const logos = municipalityFirst(branding?.logos || []);
 
         if (!skipBannerAi) {
-          for (const logo of logos.slice(0, 4)) {
+          for (const logo of logos.slice(0, MAX_LOGOS)) {
             throwIfAborted(signal);
             if (!logo?.url) continue;
-            try {
-              const logoUrl = logo.url.startsWith("http")
-                ? logo.url
-                : `${getServerBaseUrlFromRequest(req)}${logo.url}`;
-              const logoResponse = await fetch(logoUrl, { signal });
-              if (logoResponse.ok) {
-                const logoBuffer = await logoResponse.arrayBuffer();
-                const base64 = Buffer.from(logoBuffer).toString("base64");
-                logosBase64.push(base64);
-              }
-            } catch (e) {
-              if (isAbortError(e)) throw e;
-              console.warn("Error fetching logo:", logo.name, e);
-            }
+            const bytes = await fetchLogoBytes(logo.url, req, signal);
+            if (bytes) logoBuffers.push(bytes);
+            else console.warn("Could not load logo for banner overlay:", logo.name);
           }
         }
 
         let bannerVariants: { fullUrl: string; thumbUrl: string };
         let bannerBytesForColors: Uint8Array | null = null;
+        /** The text-free scene of the banner: it is also used as the landing-page background. */
+        let sharedScene: Uint8Array | null = null;
+        /** Free creation only: the flyer before the logos, the source of the page background. */
+        let freeFlyer: Uint8Array | null = null;
 
         throwIfAborted(signal);
 
@@ -743,25 +691,101 @@ export async function POST(req: Request) {
             progress: 15,
           });
 
-          const bannerBytes = await generateBannerImage(
-            client,
-            course,
-            design,
-            branding,
-            logosBase64,
-            inspirationBase64,
-            (attempt, maxRetries, delaySec) => {
-              send({
-                type: "retry",
-                step: "banner",
-                attempt,
-                maxRetries,
-                waitSeconds: delaySec,
-                message: `מגבלת קצב API. ממתין ${delaySec} שניות... (ניסיון ${attempt}/${maxRetries})`,
-              });
-            },
-            signal
-          );
+          const detailsText = buildDetailsText(course);
+          const headlineText = {
+            title: course.title_he,
+            subtitle: course.subtitle_he,
+            fontId: design?.fonts?.banner_font_id,
+          };
+          const headlineZones = {
+            logoCount: logoBuffers.length,
+            hasDetailsLine: Boolean(detailsText),
+            composition: design?.compositions?.[0],
+          };
+          const onRetry = (attempt: number, maxRetries: number, delaySec: number) => {
+            send({
+              type: "retry",
+              step: "banner",
+              attempt,
+              maxRetries,
+              waitSeconds: delaySec,
+              message: `מגבלת קצב API. ממתין ${delaySec} שניות... (ניסיון ${attempt}/${maxRetries})`,
+            });
+          };
+
+          // The scene comes from the image model; the text is drawn by us on the calmest
+          // place without faces. If the picture left no clean place (e.g. a grid that fills
+          // the whole frame), ask for one new scene before settling for the best placement.
+          let bannerBytes: Uint8Array = new Uint8Array();
+          let people: Awaited<ReturnType<typeof detectPeople>> = [];
+          const freeCreation = isFreeCreation(design);
+          // Only the logos or the details changed: reuse the saved scene instead of a new AI picture.
+          let recomposedScene: Uint8Array | null = null;
+          const sceneUrl = body.recompose?.sceneUrl?.trim();
+          if (sceneUrl && !freeCreation && !revisionNote && (sceneUrl.startsWith(`${getStoragePublicUrl("tmp")}/`) ||
+              sceneUrl.startsWith(`${getStoragePublicUrl("courses")}/`))) {
+            const img = await fetchImageAsBase64(sceneUrl, req);
+            if (img) recomposedScene = new Uint8Array(Buffer.from(img.data, "base64"));
+          }
+          if (freeCreation) {
+            // The finished flyer comes from the model as it is (no code headline, no details line).
+            bannerBytes = await generateBannerImage(
+              client,
+              course,
+              design,
+              branding,
+              inspirationBase64,
+              onRetry,
+              signal,
+              revisionText
+            );
+            freeFlyer = bannerBytes;
+            throwIfAborted(signal);
+          }
+          for (let sceneTry = 1; !freeCreation && sceneTry <= 2; sceneTry++) {
+            const scene =
+              recomposedScene ??
+              (await generateBannerImage(
+                client,
+                course,
+                design,
+                branding,
+                inspirationBase64,
+                onRetry,
+                signal,
+                revisionText
+              ));
+            throwIfAborted(signal);
+            // A vision model finds the people; the text is placed where it covers none of them.
+            let found = await detectPeople(client, scene);
+            // The detector sometimes returns nothing for a picture with people: ask once more (a cheap text call).
+            if (found.length === 0) found = await detectPeople(client, scene);
+            const drawn = await drawHeadlineReport(scene, headlineText, headlineZones, found);
+            bannerBytes = drawn.bytes;
+            sharedScene = scene;
+            people = found;
+            if (drawn.clean || sceneTry === 2 || recomposedScene) break;
+            send({
+              type: "progress",
+              step: "banner",
+              message: "התמונה לא השאירה מקום נקי לכיתוב, יוצר גרסה נוספת...",
+              progress: 30,
+            });
+          }
+
+          // Exact dates/place/sessions drawn by us (the model garbles small Hebrew + numbers).
+          if (!freeCreation) bannerBytes = await drawDetailsLineSafe(bannerBytes, detailsText);
+
+          if (logoBuffers.length > 0) {
+            send({
+              type: "progress",
+              step: "logos",
+              message: "משלב לוגואים בבאנר...",
+              progress: 48,
+            });
+            bannerBytes = await compositeLogosSafe(bannerBytes, logoBuffers, people);
+          }
+
           bannerBytesForColors = bannerBytes;
 
           throwIfAborted(signal);
@@ -782,32 +806,41 @@ export async function POST(req: Request) {
 
         throwIfAborted(signal);
 
-        // Step 3: Generate hero background
-        send({
-          type: "progress",
-          step: "background",
-          message: "מייצר תמונת רקע... (בדרך כלל 15-30 שניות)",
-          progress: 55,
-        });
+        // Step 3: the landing-page background. When the banner was generated, it is the same
+        // scene without the text and logos, so the banner and the page match and one image is
+        // saved. Only an uploaded flyer with a generated background needs its own image.
+        let heroBytes: Uint8Array;
+        if (sharedScene) {
+          heroBytes = sharedScene;
+        } else {
+          send({
+            type: "progress",
+            step: "background",
+            message: "מייצר תמונת רקע... (בדרך כלל 15-30 שניות)",
+            progress: 55,
+          });
 
-        const heroBytes = await generateHeroBackground(
-          client,
-          course,
-          design,
-          branding,
-          inspirationBase64,
-          (attempt, maxRetries, delaySec) => {
-            send({
-              type: "retry",
-              step: "background",
-              attempt,
-              maxRetries,
-              waitSeconds: delaySec,
-              message: `מגבלת קצב API. ממתין ${delaySec} שניות... (ניסיון ${attempt}/${maxRetries})`,
-            });
-          },
-          signal
-        );
+          heroBytes = await generateHeroBackground(
+            client,
+            course,
+            design,
+            branding,
+            inspirationBase64,
+            (attempt, maxRetries, delaySec) => {
+              send({
+                type: "retry",
+                step: "background",
+                attempt,
+                maxRetries,
+                waitSeconds: delaySec,
+                message: `מגבלת קצב API. ממתין ${delaySec} שניות... (ניסיון ${attempt}/${maxRetries})`,
+              });
+            },
+            signal,
+            revisionText,
+            freeFlyer
+          );
+        }
 
         throwIfAborted(signal);
 

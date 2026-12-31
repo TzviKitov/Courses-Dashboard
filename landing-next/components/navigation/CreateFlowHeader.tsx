@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { createElement } from "react";
+import { SITE_DESCRIPTION, SITE_NAME } from "@/constants/site";
+import { BrandMark } from "@/components/ui/BrandMark";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { isSupabaseAuthAvailable, signInRedirectUrl } from "@/lib/auth/guards";
 
@@ -17,50 +20,51 @@ export async function CreateFlowHeader({
     "header",
     {
       className:
-        "sticky top-0 z-50 bg-white border-b border-gray-200 px-6 py-3 shadow-sm",
+        "sticky top-0 z-50 border-b px-4 sm:px-6 py-2 shadow-sm",
+      style: {
+        background: "var(--brand-surface)",
+        borderColor: "var(--brand-border)",
+      },
     },
     createElement(
       "div",
-      { className: "max-w-7xl mx-auto flex items-center justify-between" },
+      { className: "max-w-[90rem] mx-auto flex items-center justify-between gap-4" },
       createElement(
         Link,
         {
           href: "/dashboard",
-          className: "flex items-center gap-4 text-gray-900 hover-nudge",
+          className: "flex items-center gap-3 hover-nudge",
+          style: { color: "var(--brand-text)" },
         },
-        createElement(
-          "div",
-          { className: "w-8 h-8 text-primary" },
-          createElement(
-            "svg",
-            {
-              className: "w-full h-full",
-              fill: "none",
-              viewBox: "0 0 48 48",
-              xmlns: "http://www.w3.org/2000/svg",
-            },
-            createElement("path", {
-              clipRule: "evenodd",
-              d: "M47.2426 24L24 47.2426L0.757355 24L24 0.757355L47.2426 24ZM12.2426 21H35.7574L24 9.24264L12.2426 21Z",
-              fill: "currentColor",
-              fillRule: "evenodd",
-            })
-          )
-        ),
+        createElement(BrandMark, { className: "av-logo" }),
         createElement(
           "span",
-          { className: "text-xl font-bold tracking-tight" },
-          "גלריית הכשרות"
+          { className: "flex flex-col leading-tight" },
+          createElement(
+            "b",
+            { className: "av-wm", style: { fontFamily: "var(--font-display)", fontSize: 34, lineHeight: 0.9 } },
+            SITE_NAME
+          ),
+          createElement(
+            "span",
+            {
+              className: "text-xs font-medium",
+              style: { color: "var(--brand-text-muted)" },
+            },
+            SITE_DESCRIPTION
+          )
         )
       ),
       createElement(
         "nav",
         { className: "flex items-center gap-2 sm:gap-3" },
+        createElement(ThemeToggle),
         createElement(
           Link,
           {
             href: "/dashboard",
-            className: "px-3 py-2 text-sm font-medium text-gray-700 rounded-md hover-wiggle",
+            className: "hidden md:inline-flex px-3 min-h-12 items-center text-sm font-medium rounded-md hover-wiggle",
+            style: { color: "var(--brand-text)" },
           },
           "גלריה"
         ),
@@ -70,9 +74,10 @@ export async function CreateFlowHeader({
               {
                 href: "/dashboard/my",
                 className:
-                  "px-3 py-2 text-sm font-medium text-gray-700 rounded-md hover-wiggle",
+                  "hidden md:inline-flex px-3 min-h-12 items-center text-sm font-medium rounded-md hover-wiggle",
+                style: { color: "var(--brand-text)" },
               },
-              "הקורסים שלי"
+              "המענים שלי"
             )
           : authAvailable
             ? createElement(
@@ -80,7 +85,8 @@ export async function CreateFlowHeader({
                 {
                   href: signInRedirectUrl(signInReturnTo),
                   className:
-                    "px-3 py-2 text-sm font-medium text-gray-700 rounded-md hover-wiggle",
+                    "px-3 min-h-12 inline-flex items-center text-sm font-medium rounded-md hover-wiggle",
+                  style: { color: "var(--brand-text)" },
                 },
                 "התחבר"
               )
