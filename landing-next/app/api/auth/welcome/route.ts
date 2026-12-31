@@ -67,7 +67,7 @@ export async function POST(req: Request) {
   }
 
   if (body.action === "resend") {
-    const link = buildSafeRecoveryLink(origin, linkData);
+    const link = buildSafeRecoveryLink(origin, linkData, body.t);
     if (link) await sendPasswordResetEmail({ to: user.email, setPasswordUrl: link });
     return Response.json({ success: true });
   }

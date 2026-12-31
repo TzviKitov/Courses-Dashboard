@@ -7,6 +7,8 @@ import { getSupabaseBrowser } from "@/lib/supabase/browser";
 function AcceptInner() {
   const params = useSearchParams();
   const tokenHash = params.get("token_hash") || "";
+  // whose invitation this mail belongs to: the Google account chosen here gets its permissions
+  const invite = params.get("invite") || "";
   const [failed, setFailed] = useState(!tokenHash);
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
@@ -61,7 +63,7 @@ function AcceptInner() {
 
   const google = (
     <a
-      href="/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard"
+      href={`/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard${invite ? `&invite=${encodeURIComponent(invite)}` : ""}`}
       className="av-btn av-btn-ghost w-full inline-flex justify-center"
     >
       {failed ? "כניסה עם Google, בלי קישור ובלי סיסמה" : "או כניסה עם Google"}

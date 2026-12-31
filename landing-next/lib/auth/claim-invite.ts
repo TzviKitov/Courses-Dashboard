@@ -2,7 +2,7 @@ import type { User } from "@supabase/supabase-js";
 import { roleRank } from "@/lib/admin/elevate-account";
 import { ensureProfile, getProfile, syncAuthAppMetadata, updateProfile } from "@/lib/auth/profiles";
 import { readWelcomeToken } from "@/lib/auth/welcome-token";
-import { logAuditEvent } from "@/lib/security/audit";
+import { persistAudit } from "@/lib/security/audit";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { canClaimInvite } from "@/lib/auth/claim-invite-rules";
 
@@ -61,7 +61,8 @@ export async function claimInvite(token: string, user: User): Promise<boolean> {
   // The closed invitation leaves the co-guide lists, or the same person shows there twice.
   else if (co?.length) await admin.from("landing_instructors").delete().eq("user_id", invitedId);
 
-  logAuditEvent({
+  // awaited: this record is what links the invited address to this account (lib/auth/linked-emails)
+  await persistAudit({
     actorId: user.id,
     action: "role_change",
     resourceType: "profile",

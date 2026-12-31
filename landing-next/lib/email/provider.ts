@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { SITE_NAME } from "@/constants/site";
+import { addressesFor } from "@/lib/auth/linked-emails";
 
 export interface SendEmailInput {
   to: string;
@@ -107,7 +108,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     {
       from,
       ...(getEmailReplyTo() ? { replyTo: getEmailReplyTo()! } : {}),
-      to: [input.to],
+      to: await addressesFor(input.to),
       subject: input.subject,
       html: input.html,
       text: input.text,

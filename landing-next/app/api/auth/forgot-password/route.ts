@@ -1,5 +1,7 @@
+import { accountForInvitedEmail } from "@/lib/auth/linked-emails";
 import { sendPasswordResetEmail } from "@/lib/email/auth-emails";
 import { buildSafeRecoveryLink } from "@/lib/auth/safe-link";
+import { createWelcomeToken } from "@/lib/auth/welcome-token";
 import { clientIpFromRequest } from "@/lib/security/request-meta";
 import {
   assertRateLimit,
@@ -42,12 +44,12 @@ export async function POST(req: Request) {
   const origin = getAuthOrigin(req);
   const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
     type: "recovery",
-    email,
+    email: (await accountForInvitedEmail(email))?.email ?? email,
     options: { redirectTo: `${origin}/auth/set-password` },
   });
 
   if (!linkErr && linkData) {
-    const actionLink = buildSafeRecoveryLink(origin, linkData);
+    const actionLink = buildSafeRecoveryLink(origin, linkData, linkData.user ? createWelcomeToken(linkData.user.id) : undefined);
     if (actionLink) {
       await sendPasswordResetEmail({ to: email, setPasswordUrl: actionLink });
     }

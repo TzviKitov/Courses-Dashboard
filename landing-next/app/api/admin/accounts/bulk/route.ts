@@ -1,3 +1,4 @@
+import { linkedAccounts } from "@/lib/auth/linked-emails";
 import { requireAdminApi } from "@/lib/admin/require-admin";
 import { inviteInstructor, resendInvite } from "@/lib/admin/invite-instructor";
 import { elevateExisting, needsUpgrade } from "@/lib/admin/elevate-account";
@@ -66,6 +67,11 @@ async function existingAccounts(): Promise<Map<string, ExistingAccount>> {
       });
     }
     if (data.users.length < 200) break;
+  }
+  // an invited address that moved to another account counts as that account
+  for (const l of await linkedAccounts()) {
+    const current = accounts.get(l.email);
+    if (current) accounts.set(l.invitedEmail, current);
   }
   return accounts;
 }

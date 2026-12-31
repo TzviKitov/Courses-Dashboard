@@ -11,12 +11,14 @@ export function buildSafeRecoveryLink(
   linkData: {
     properties?: { hashed_token?: string; action_link?: string } | null;
     action_link?: string;
-  } | null
+  } | null,
+  /** Welcome-link token: choosing Google from this mail still counts as coming from the invitation. */
+  invite?: string
 ): string | null {
   const hashed = linkData?.properties?.hashed_token;
   if (hashed) {
     const base = origin.replace(/\/$/, "");
-    return `${base}/auth/accept?token_hash=${encodeURIComponent(hashed)}&type=recovery`;
+    return `${base}/auth/accept?token_hash=${encodeURIComponent(hashed)}&type=recovery${invite ? `&invite=${encodeURIComponent(invite)}` : ""}`;
   }
   return linkData?.properties?.action_link || linkData?.action_link || null;
 }
