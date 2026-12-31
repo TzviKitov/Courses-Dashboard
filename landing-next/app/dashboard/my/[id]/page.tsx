@@ -188,6 +188,7 @@ export default async function ManageCoursePage({
             }))}
             isAdmin={isAdmin(user)}
             canEdit={canEditGuides}
+            areas={(landing.course as { programAreas?: string[] } | null)?.programAreas ?? []}
           />
         </Section>
       </div>
