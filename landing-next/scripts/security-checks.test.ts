@@ -539,6 +539,13 @@ describe("storage object path (download hardening)", () => {
     );
   });
 
+  it("accepts the revision folder a design change saves into", () => {
+    const path = "courses/ab12cd34/rmxxrz9u5/banner-full.webp";
+    assert.equal(storageObjectPath(`${supa}/storage/v1/object/public/${bucket}/${path}`, supa, bucket), path);
+    assert.equal(storageObjectPath(`${supa}/storage/v1/object/public/${bucket}/courses/a/other/b.webp`, supa, bucket), null);
+    assert.equal(storageObjectPath(`${supa}/storage/v1/object/public/${bucket}/courses/a/r1/r2/b.webp`, supa, bucket), null);
+  });
+
   it("rejects traversal, other folders, other buckets and other hosts", () => {
     assert.equal(storageObjectPath(`${supa}/storage/v1/object/public/${bucket}/courses/../secret.webp`, supa, bucket), null);
     assert.equal(storageObjectPath(`${supa}/storage/v1/object/public/${bucket}/brand/logos/a.png`, supa, bucket), null);
