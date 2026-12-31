@@ -67,8 +67,8 @@ export default function SetPasswordPage() {
         ) : (
           <form onSubmit={onSubmit} className="space-y-3">
             <div>
-              <label className="block text-sm mb-1">סיסמה חדשה</label>
-              <input
+              <label htmlFor="new-password" className="block text-sm mb-1">סיסמה חדשה</label>
+              <input id="new-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -78,8 +78,8 @@ export default function SetPasswordPage() {
               <PasswordRequirements password={password} />
             </div>
             <div>
-              <label className="block text-sm mb-1">אימות סיסמה</label>
-              <input
+              <label htmlFor="confirm-password" className="block text-sm mb-1">אימות סיסמה</label>
+              <input id="confirm-password"
                 type="password"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}

@@ -1,7 +1,7 @@
 "use client";
 
 import { hebrewError } from "@/lib/client/hebrew-error";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { normalizeReferral } from "@/lib/landing/referral";
 import { useT } from "@/lib/i18n/provider";
@@ -16,6 +16,7 @@ interface RegistrationFormProps {
 
 export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const { t } = useT();
+  const uid = useId(); // the form is rendered twice (sidebar and phone sheet)
   const { toast } = useToast();
   const [formState, setFormState] = useState<"idle" | "submitting" | "success">(
     "idle"
@@ -172,10 +173,10 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       <input type="hidden" name="course_id" value={landingId} />
 
       <div>
-        <label className={labelClass}>
+        <label htmlFor={`${uid}-full-name`} className={labelClass}>
           {t("reg.fullName")} <span className="text-red-500">*</span>
         </label>
-        <input
+        <input id={`${uid}-full-name`}
           type="text"
           name="full_name"
           value={fullName}
@@ -187,10 +188,10 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       </div>
 
       <div>
-        <label className={labelClass}>
+        <label htmlFor={`${uid}-phone`} className={labelClass}>
           {t("reg.phone")} <span className="text-red-500">*</span>
         </label>
-        <input
+        <input id={`${uid}-phone`}
           type="tel"
           name="phone"
           value={phone}
@@ -204,11 +205,11 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
 
       {!form.hideEmail && (
       <div>
-        <label className={labelClass}>
+        <label htmlFor={`${uid}-email`} className={labelClass}>
           {t("reg.email")}{" "}
           <span className="font-normal text-[var(--color-text-muted)]">{t("reg.optional")}</span>
         </label>
-        <input
+        <input id={`${uid}-email`}
           type="email"
           name="email"
           value={email}
@@ -221,21 +222,21 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       )}
 
       <div>
-        <label className={labelClass}>
+        <label htmlFor={`${uid}-referral`} className={labelClass}>
           {t("reg.referral")}
         </label>
-        <input
+        <input id={`${uid}-referral`}
           type="text"
           name="referral"
           maxLength={200}
-          list="referral-suggestions"
+          list={`${uid}-referrals`}
           value={referral}
           onChange={(e) => setReferral(e.target.value)}
           className={inputClass(false, "h-12 px-4 bg-white")}
           placeholder={t("reg.referralPlaceholder")}
           autoComplete="off"
         />
-        <datalist id="referral-suggestions">
+        <datalist id={`${uid}-referrals`}>
           {referralOptions.map((option) => (
             <option key={option} value={option} />
           ))}
@@ -316,10 +317,10 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       })}
 
       <div>
-        <label className={labelClass}>
+        <label htmlFor={`${uid}-birth-year`} className={labelClass}>
           {t("reg.birthYear")} <span className="text-red-500">*</span>
         </label>
-        <input
+        <input id={`${uid}-birth-year`}
           type="number"
           inputMode="numeric"
           min={new Date().getFullYear() - 100}
