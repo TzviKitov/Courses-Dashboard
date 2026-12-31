@@ -1,3 +1,4 @@
+import { cleanFocus } from "@/lib/landing/focus";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -93,6 +94,7 @@ export default async function EditDesignPage({
     genderSeparation: str(course.genderSeparation),
     bannerUrl: str(assets.bannerFullUrl),
     backgroundUrl: str(assets.backgroundFullUrl),
+    backgroundFocus: cleanFocus(assets.backgroundFocus),
   };
 
   return (

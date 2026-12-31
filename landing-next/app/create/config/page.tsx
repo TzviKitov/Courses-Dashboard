@@ -1,5 +1,6 @@
 "use client";
 
+import { focusFor } from "@/lib/landing/focus";
 import { hebrewError } from "@/lib/client/hebrew-error";
 import { useState, useEffect } from "react";
 import { StaffSuggestionList, useStaffSuggestions } from "@/components/dashboard/StaffSuggestions";
@@ -200,6 +201,7 @@ export default function LandingConfigPage() {
     hide_email?: boolean;
     landing_font_mode?: LandingFontMode;
     landing_font_id?: string;
+    background_focus?: { url: string; x: number; y: number; zoom: number };
   }) => {
     if (!courseData) return;
 
@@ -211,6 +213,9 @@ export default function LandingConfigPage() {
 
     const updated: CourseData = {
       ...courseData,
+      ...(overrides?.background_focus
+        ? { generated_assets: { ...courseData.generated_assets, background_focus: overrides.background_focus } }
+        : {}),
       design_preferences: {
         ...courseData.design_preferences,
         fonts: {
@@ -881,6 +886,8 @@ export default function LandingConfigPage() {
             <BannerPreview
               bannerUrl={assets?.banner_url}
               backgroundUrl={assets?.background_url}
+              focus={focusFor(assets)}
+              onFocusChange={(next) => persistFontAndConfig({ background_focus: { url: assets?.background_url ?? "", ...next } })}
             />
           </div>
         </div>

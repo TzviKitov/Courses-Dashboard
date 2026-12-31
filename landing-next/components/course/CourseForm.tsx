@@ -1,5 +1,6 @@
 "use client";
 
+import { focusFor } from "@/lib/landing/focus";
 import { hebrewError } from "@/lib/client/hebrew-error";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Switch } from "@/components/ui/Switch";
@@ -1388,6 +1389,20 @@ export function CourseForm() {
         <BannerPreview
           bannerUrl={courseData.generated_assets.banner_url}
           backgroundUrl={courseData.generated_assets.background_url}
+          focus={focusFor(courseData.generated_assets)}
+          onFocusChange={(next) =>
+            setCourseData((prev) => {
+              const updated = {
+                ...prev,
+                generated_assets: {
+                  ...prev.generated_assets,
+                  background_focus: { url: prev.generated_assets.background_url ?? "", ...next },
+                },
+              };
+              saveToStorage(updated);
+              return updated;
+            })
+          }
           isLoading={isGenerating}
           status={bannerStatus}
           progress={bannerProgress}

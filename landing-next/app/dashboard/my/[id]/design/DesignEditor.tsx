@@ -1,5 +1,6 @@
 "use client";
 
+import type { ImageFocus } from "@/lib/landing/focus";
 import { hebrewError } from "@/lib/client/hebrew-error";
 import { shrinkForUpload } from "@/lib/images/shrink";
 import { useEffect, useRef, useState } from "react";
@@ -36,6 +37,7 @@ export interface DesignEditorCourse {
   genderSeparation: string;
   bannerUrl: string;
   backgroundUrl: string;
+  backgroundFocus?: ImageFocus;
 }
 
 /** Edit an existing course's design: new style choices, a fresh banner and one AI correction. */
@@ -120,7 +122,12 @@ export function DesignEditor({
     }
   };
 
-  const hasChanges = Boolean(draft) || Object.keys(manual).length > 0;
+  /** A position dragged here and not saved yet, with the picture it was chosen on. */
+  const [dragged, setDragged] = useState<{ url: string; focus: ImageFocus } | null>(null);
+  const background = shown("background");
+  const moved = dragged && dragged.url === background ? dragged.focus : undefined;
+  const focus = moved ?? (background === initial.backgroundUrl ? initial.backgroundFocus : undefined);
+  const hasChanges = Boolean(draft) || Object.keys(manual).length > 0 || Boolean(moved);
 
   useEffect(() => {
     for (const url of buildAllGoogleFontUrls()) {
@@ -274,6 +281,7 @@ export function DesignEditor({
           colors: draft?.colors,
           fontFamily: draft ? landingFont?.name : undefined,
           logos: draft || logosTouched ? logos : undefined,
+          focus: moved,
         }),
       });
       const data = await r.json().catch(() => ({}));
@@ -425,6 +433,8 @@ export function DesignEditor({
         <BannerPreview
           bannerUrl={shown("banner")}
           backgroundUrl={shown("background")}
+          focus={focus}
+          onFocusChange={(next) => setDragged({ url: background, focus: next })}
           isLoading={busy}
           status={status}
           progress={progress}

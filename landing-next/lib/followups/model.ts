@@ -46,6 +46,8 @@ export interface Supplier {
   what: string;
   contact: string;
   opinion: string;
+  /** The guide's rating, 1 to 5. */
+  rating?: number;
 }
 
 export interface ActivityFollowup {
@@ -69,7 +71,8 @@ export function cleanSuppliers(v: unknown): Supplier[] {
     .slice(0, MAX_SUPPLIERS)
     .map((s) => {
       const x = (s ?? {}) as Record<string, unknown>;
-      return { name: text(x.name, 200) ?? "", what: text(x.what, 500) ?? "", contact: text(x.contact, 300) ?? "", opinion: text(x.opinion) ?? "" };
+      const rating = Number.isInteger(x.rating) && (x.rating as number) >= 1 && (x.rating as number) <= 5 ? (x.rating as number) : undefined;
+      return { name: text(x.name, 200) ?? "", what: text(x.what, 500) ?? "", contact: text(x.contact, 300) ?? "", opinion: text(x.opinion) ?? "", ...(rating ? { rating } : {}) };
     })
     .filter((s) => s.name || s.what || s.contact || s.opinion);
 }

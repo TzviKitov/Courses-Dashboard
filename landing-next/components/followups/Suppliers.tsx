@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { MAX_SUPPLIERS, cleanSuppliers, sameValue, type Supplier } from "@/lib/followups/model";
-import { border, panel, strong, type Save } from "./fields";
+import { Choice, border, panel, strong, type Save } from "./fields";
 
 const EMPTY: Supplier = { name: "", what: "", contact: "", opinion: "" };
-const FIELDS: { key: keyof Supplier; label: string; long?: boolean }[] = [
+const FIELDS: { key: Exclude<keyof Supplier, "rating">; label: string; long?: boolean }[] = [
   { key: "name", label: "שם הספק" },
   { key: "what", label: "מה העביר" },
   { key: "contact", label: "איש קשר, טלפון ומייל" },
@@ -102,6 +102,21 @@ export function Suppliers({ value, save }: { value: Supplier[]; save: Save }) {
               </label>
             );
           })}
+          <div className="space-y-1" role="group" aria-label="דירוג הספק">
+            <span className="block text-sm font-semibold" style={strong}>דירוג הספק</span>
+            <div className="grid grid-cols-5 gap-2">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Choice
+                  key={n}
+                  on={s.rating === n}
+                  aria-label={`דירוג ${n} מתוך 5`}
+                  onClick={() => setRows((cur) => cur.map((row, k) => (k === i ? { ...row, rating: row.rating === n ? undefined : n } : row)))}
+                >
+                  {n}
+                </Choice>
+              ))}
+            </div>
+          </div>
         </div>
       ))}
       {rows.length < MAX_SUPPLIERS && (
