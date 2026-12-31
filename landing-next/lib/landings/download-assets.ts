@@ -39,7 +39,8 @@ export function isAllowedAssetUrl(
   }
 }
 
-const OBJECT_PATH = /^(?:tmp|courses)\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9._-]{1,128}$/;
+// courses/{id}/r{time}/{file} is where a later design change puts the pictures (api/landings/[id]/design).
+const OBJECT_PATH = /^(?:tmp|courses)\/[A-Za-z0-9_-]{1,64}\/(?:r[a-z0-9]{1,16}\/)?[A-Za-z0-9._-]{1,128}$/;
 
 /**
  * The object path inside our public Storage bucket, or null when the URL is not
