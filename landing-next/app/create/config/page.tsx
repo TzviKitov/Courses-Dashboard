@@ -1,5 +1,6 @@
 "use client";
 
+import { focusFor } from "@/lib/landing/focus";
 import { hebrewError } from "@/lib/client/hebrew-error";
 import { useState, useEffect } from "react";
 import { StaffSuggestionList, useStaffSuggestions } from "@/components/dashboard/StaffSuggestions";
@@ -881,6 +882,21 @@ export default function LandingConfigPage() {
             <BannerPreview
               bannerUrl={assets?.banner_url}
               backgroundUrl={assets?.background_url}
+              focus={focusFor(assets)}
+              onFocusChange={(next) =>
+                setCourseData((prev) => {
+                  if (!prev) return prev;
+                  const updated = {
+                    ...prev,
+                    generated_assets: {
+                      ...prev.generated_assets,
+                      background_focus: { url: prev.generated_assets.background_url ?? "", ...next },
+                    },
+                  };
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                  return updated;
+                })
+              }
             />
           </div>
         </div>

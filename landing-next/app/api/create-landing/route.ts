@@ -1,3 +1,4 @@
+import { cleanFocus, focusFor } from "@/lib/landing/focus";
 import { withHttps } from "@/lib/landing/with-https";
 import { NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
@@ -123,6 +124,7 @@ interface CourseData {
     banner_url?: string;
     banner_thumb_url?: string;
     background_url?: string;
+    background_focus?: { url: string; x: number; y: number; zoom: number };
     background_thumb_url?: string;
     /** sessionId returned by api/banner; used to move tmp/ -> courses/{id}/. */
     session_id?: string;
@@ -235,6 +237,9 @@ export async function POST(req: Request) {
         backgroundThumbUrl: isPersistableUrl(assets.background_thumb_url) ? assets.background_thumb_url : undefined,
       };
     }
+
+    const focus = cleanFocus(focusFor(assets));
+    if (focus && finalAssets.backgroundFullUrl) finalAssets.backgroundFocus = focus;
 
     const startDate =
       details.schedule?.start_date ||

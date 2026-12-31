@@ -1,3 +1,4 @@
+import { cleanFocus } from "@/lib/landing/focus";
 import { getFontByName } from "../../constants/fonts";
 import { sceneSignature } from "../course/scene-signature";
 import {
@@ -105,6 +106,7 @@ export function draftFromLanding(row: ReopenSource): ReopenDraft {
       ? {
           background_url: background,
           background_thumb_url: str(assets.backgroundThumbUrl) || background,
+          ...(cleanFocus(assets.backgroundFocus) ? { background_focus: { url: background, ...cleanFocus(assets.backgroundFocus)! } } : {}),
           scene_sig: sceneSignature(prefs),
         }
       : {},

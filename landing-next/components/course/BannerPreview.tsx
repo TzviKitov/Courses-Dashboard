@@ -1,11 +1,16 @@
 "use client";
 
+import { FocusPicker } from "@/components/course/FocusPicker";
+import { focusStyle, type ImageFocus } from "@/lib/landing/focus";
 import { useState, useEffect } from "react";
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
 
 interface BannerPreviewProps {
   bannerUrl?: string;
   backgroundUrl?: string;
+  /** Which part of the background the landing page shows; with onFocusChange it can be dragged. */
+  focus?: ImageFocus;
+  onFocusChange?: (next: ImageFocus) => void;
   isLoading?: boolean;
   status?: string;
   progress?: number;
@@ -67,6 +72,8 @@ const STEPS = [
 export function BannerPreview({
   bannerUrl,
   backgroundUrl,
+  focus,
+  onFocusChange,
   isLoading,
   status,
   progress = 0,
@@ -177,18 +184,25 @@ export function BannerPreview({
       {(backgroundUrl || bannerUrl) && (
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
           <h3 className="text-lg font-bold text-gray-900 mb-4">תמונת רקע לדף נחיתה</h3>
-          <div className="relative aspect-[16/9] rounded-xl overflow-hidden bg-gray-100">
+          {onFocusChange && backgroundUrl && !isLoading ? (
+            <FocusPicker key={backgroundUrl} src={backgroundUrl} value={focus} onChange={onFocusChange} />
+          ) : (
+            <>
+              <div className="relative aspect-[16/9] rounded-xl overflow-hidden bg-gray-100">
             <OptimizedImage
               src={backgroundUrl || bannerUrl || ""}
               alt="תצוגה מקדימה של רקע דף הנחיתה"
               fill
               sizes="(max-width: 768px) 100vw, 640px"
               className="object-cover"
+              style={focusStyle(focus)}
             />
           </div>
           <p className="text-xs text-gray-400 mt-2">
             תמונה זו תשמש כרקע ה-Hero בדף הנחיתה
           </p>
+            </>
+          )}
           {backgroundUrl && !isLoading && (
             <DownloadLink
               kind="background"

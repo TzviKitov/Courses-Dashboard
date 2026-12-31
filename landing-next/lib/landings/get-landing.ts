@@ -11,6 +11,7 @@ function rowToLandingData(row: LandingRow): LandingPageData {
     assets: {
       bannerUrl: row.assets.bannerFullUrl,
       backgroundUrl: row.assets.backgroundFullUrl,
+      backgroundFocus: row.assets.backgroundFocus,
       bannerThumbUrl: row.assets.bannerThumbUrl,
       backgroundThumbUrl: row.assets.backgroundThumbUrl,
       ...(row.assets.partnerLogos?.length
