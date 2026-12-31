@@ -55,6 +55,7 @@
 
   .av-field {
     flex: 1;
+    min-width: 0;
     min-height: 52px;
     border-radius: var(--radius-md);
     background: var(--color-surface);
