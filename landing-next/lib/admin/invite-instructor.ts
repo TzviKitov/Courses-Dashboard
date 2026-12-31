@@ -1,3 +1,4 @@
+import { accountForInvitedEmail } from "@/lib/auth/linked-emails";
 import { validatePassword } from "@/lib/auth/password";
 import { ensureProfile, getProfile, syncAuthAppMetadata } from "@/lib/auth/profiles";
 import { buildWelcomeLink } from "@/lib/auth/welcome-token";
@@ -10,6 +11,8 @@ import { logAuditEvent } from "@/lib/security/audit";
 export async function findUserIdByEmail(email: string): Promise<string | null> {
   const admin = getSupabaseAdmin();
   const wanted = email.trim().toLowerCase();
+  const moved = await accountForInvitedEmail(wanted);
+  if (moved) return moved.userId;
   for (let page = 1; page <= 50; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
     if (error) return null;

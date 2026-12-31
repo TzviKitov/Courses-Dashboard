@@ -1,3 +1,4 @@
+import { accountForInvitedEmail } from "@/lib/auth/linked-emails";
 import { sendPasswordResetEmail } from "@/lib/email/auth-emails";
 import { buildSafeRecoveryLink } from "@/lib/auth/safe-link";
 import { createWelcomeToken } from "@/lib/auth/welcome-token";
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
   const origin = getAuthOrigin(req);
   const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
     type: "recovery",
-    email,
+    email: (await accountForInvitedEmail(email))?.email ?? email,
     options: { redirectTo: `${origin}/auth/set-password` },
   });
 
