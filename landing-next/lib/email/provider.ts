@@ -177,7 +177,7 @@ export function buildFormEmail(opts: {
     <div dir="rtl" style="font-family: Arial, sans-serif; line-height: 1.5;">
       <h1>${escapeHtml(opts.formLabel)}</h1>
       <p>מענה: <strong>${escapeHtml(opts.courseTitle)}</strong></p>
-      <p>${opts.isReminder ? "טרם מולא הטופס. " : ""}לחצו למילוי:</p>
+      <p>${opts.isReminder ? "עדיין חסר מידע. " : ""}לחצו, התחברו ומלאו:</p>
       <p><a href="${escapeHtml(opts.formUrl)}" style="display:inline-block;padding:10px 16px;background:#0d9488;color:#fff;border-radius:6px;text-decoration:none;">מילוי הטופס</a></p>
       <p style="font-size:12px;color:#666;">או העתיקו: ${escapeHtml(opts.formUrl)}</p>
       <p style="font-size:11px;color:#888;margin-top:24px;">

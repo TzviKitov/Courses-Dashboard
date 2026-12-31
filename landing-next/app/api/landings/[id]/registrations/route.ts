@@ -1,5 +1,9 @@
 import { sheetPhone } from "@/lib/auth/phone";
+import { ownQuestionColumns } from "@/lib/followups/questions";
+import { releaseInterviewOfCancelled } from "@/lib/landings/interview-cancel";
 import { getCurrentUser, getSupabaseServer } from "@/lib/supabase/ssr";
+import { canSeeInterviewAnswers } from "@/lib/landings/interview-auth";
+import { interviewColumns, loadInterviewExport } from "@/lib/landings/interview-export";
 import { csvEscape } from "@/lib/security/csv";
 import { cleanQuestions, splitAnswers, type CustomQuestion } from "@/lib/landings/custom-questions";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
@@ -126,7 +130,16 @@ export async function GET(
       .eq("id", id)
       .maybeSingle();
     const questions = cleanQuestions((landingRow?.form as { customQuestions?: unknown } | null)?.customQuestions);
-    const csv = toCsv(rows, withNotes, questions);
+    const withAnswers = await canSeeInterviewAnswers(user, id, access.landing.owner_id);
+    // what happened after the activity; before the database update there is no such column
+    const { data: outcomes } = await getSupabaseAdmin().from("registrations").select("id, followup_outcomes").eq("landing_id", id);
+    const after = new Map((outcomes ?? []).map((r) => [r.id as string, ((r.followup_outcomes as string[] | null) ?? []).join(", ")]));
+    const interview = interviewColumns(await loadInterviewExport(id), withAnswers);
+    const own = await ownQuestionColumns(id, withAnswers);
+    const csv = toCsv(rows, withNotes, questions, {
+      header: [...interview.header, ...([...after.values()].some(Boolean) ? ["המשך אחרי הסיום"] : []), ...own.header],
+      row: (regId) => [...interview.row(regId), ...([...after.values()].some(Boolean) ? [after.get(regId) ?? ""] : []), ...own.row(regId)],
+    });
     return new Response(csv, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
@@ -277,6 +290,8 @@ export async function PATCH(
       metadata: { cancel: true, landingId: id },
       req,
     });
+    // the registration is cancelled either way; a calendar problem must not fail the request
+    await releaseInterviewOfCancelled(id, body.id).catch((e) => console.error("interview release failed:", e));
     return Response.json({ success: true, item: data });
   }
 
@@ -355,11 +370,16 @@ function israelDateTime(iso: string): string {
   return date.toLocaleString("sv-SE", { timeZone: "Asia/Jerusalem" }).slice(0, 16);
 }
 
-function toCsv(rows: RegistrationRow[], includeNotes: boolean, questions: CustomQuestion[] = []): string {
+function toCsv(
+  rows: RegistrationRow[],
+  includeNotes: boolean,
+  questions: CustomQuestion[],
+  interview: ReturnType<typeof interviewColumns>
+): string {
   // the activity's own questions get a column each, right after "notes"
   const header = csvHeaders(includeNotes);
   header.splice(header.indexOf("notes") + 1, 0, ...questions.map((q) => csvEscape(q.label)));
-  const lines = [header.map((h) => CSV_LABELS[h] ?? h).join(",")];
+  const lines = [[...header.map((h) => CSV_LABELS[h] ?? h), ...interview.header.map(csvEscape)].join(",")];
   for (const row of rows) {
     const { byId, rest } = splitAnswers(questions, row.notes);
     const values: string[] = [
@@ -392,6 +412,7 @@ function toCsv(rows: RegistrationRow[], includeNotes: boolean, questions: Custom
         csvEscape(row.form3_notes ?? "")
       );
     }
+    values.push(...interview.row(row.id).map(csvEscape));
     lines.push(values.join(","));
   }
   return "\uFEFF" + lines.join("\n");

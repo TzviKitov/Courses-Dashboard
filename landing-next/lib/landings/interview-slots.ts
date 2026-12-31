@@ -118,4 +118,6 @@ export async function attachRegistration(slotId: string, registrationId: string)
 
 export async function releaseSlot(slotId: string): Promise<void> {
   await getSupabaseAdmin().from("interview_slots").update({ booked_by: null, registration_id: null, booked_at: null }).eq("id", slotId);
+  // separate, so freeing a slot works also before the approval columns exist
+  await getSupabaseAdmin().from("interview_slots").update({ approved_at: null, approved_by: null }).eq("id", slotId);
 }

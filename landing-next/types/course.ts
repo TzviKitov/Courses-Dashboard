@@ -125,6 +125,8 @@ export interface Branding {
 }
 
 export interface GeneratedAssets {
+  /** Position of the landing background; `url` says which picture it was chosen for. */
+  background_focus?: { url: string; x: number; y: number; zoom: number };
   banner_url?: string;
   banner_thumb_url?: string;
   background_url?: string;

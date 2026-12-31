@@ -19,6 +19,9 @@ interface RegisterPayload {
   notes?: string;
   /** The interview slot the person picked (when the activity has an interview calendar). */
   interviewSlotId?: string;
+  /** "No time suits me": register without a slot, and tell the guide. */
+  interviewUnavailable?: boolean;
+  interviewNote?: string;
   birthYear?: number;
   marketingOptIn?: boolean;
   answers?: unknown;
@@ -112,7 +115,10 @@ export async function POST(req: Request) {
   // get the same one; if anything below fails the slot is given back.
   let claimedSlot: SlotRow | null = null;
   let interviewText = "";
-  if (landingForm.requiresInterview === true && isSupabaseDbEnabled() && (Boolean(body.interviewSlotId) || (await countFreeSlots(body.landingId)) > 0)) {
+  const unavailable = landingForm.requiresInterview === true && body.interviewUnavailable === true;
+  const unavailableNote = unavailable && typeof body.interviewNote === "string" ? body.interviewNote.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+  if (unavailable) interviewText = `ראיון: אף מועד לא מתאים${unavailableNote ? ` (${unavailableNote})` : ""}`;
+  if (!unavailable && landingForm.requiresInterview === true && isSupabaseDbEnabled() && (Boolean(body.interviewSlotId) || (await countFreeSlots(body.landingId)) > 0)) {
     const slotId = typeof body.interviewSlotId === "string" ? body.interviewSlotId : "";
     if (!slotId) {
       return Response.json({ success: false, error: "בחרו מועד לראיון", code: "INTERVIEW_REQUIRED" }, { status: 400 });
@@ -175,6 +181,13 @@ export async function POST(req: Request) {
       } else {
         storedInDb = true;
         if (claimedSlot && inserted?.id) await attachRegistration(claimedSlot.id, inserted.id as string);
+        if (unavailable && inserted?.id) {
+          const { error: recordError } = await admin
+            .from("interview_records")
+            .insert({ registration_id: inserted.id, landing_id: body.landingId, unavailable: true, unavailable_note: unavailableNote || null });
+          // the registration itself is saved, and the notes already say it
+          if (recordError) console.error("interview record failed:", recordError.message);
+        }
       }
     } catch (error) {
       console.error("Registration error:", error);

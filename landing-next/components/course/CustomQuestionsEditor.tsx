@@ -45,11 +45,14 @@ export function CustomQuestionsEditor({
   onChange,
   hideEmail,
   onHideEmailChange,
+  questionsOnly = false,
 }: {
   value: CustomQuestion[];
   onChange: (next: CustomQuestion[]) => void;
-  hideEmail: boolean;
-  onHideEmailChange: (next: boolean) => void;
+  hideEmail?: boolean;
+  onHideEmailChange?: (next: boolean) => void;
+  /** Just the guide's questions: no fixed registration fields and no "required" switch. */
+  questionsOnly?: boolean;
 }) {
   const full = value.length >= MAX_QUESTIONS;
   const update = (index: number, patch: Partial<CustomQuestion>) =>
@@ -73,12 +76,14 @@ export function CustomQuestionsEditor({
 
   return (
     <div className="space-y-3">
+      {!questionsOnly && (
+        <>
       <FixedField label="שם מלא" />
       <FixedField label="טלפון" />
       {hideEmail ? (
         <button
           type="button"
-          onClick={() => onHideEmailChange(false)}
+          onClick={() => onHideEmailChange?.(false)}
           className="w-full rounded-xl border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-600 text-right"
         >
           + להחזיר את שדה האימייל
@@ -87,13 +92,15 @@ export function CustomQuestionsEditor({
         <FixedField
           label="אימייל (לא חובה)"
           action={
-            <button type="button" className={smallButton} onClick={() => onHideEmailChange(true)}>
+            <button type="button" className={smallButton} onClick={() => onHideEmailChange?.(true)}>
               הסרה
             </button>
           }
         />
       )}
       <FixedField label="דרך מי הגעת אלינו?" />
+        </>
+      )}
 
       {value.map((q, i) => (
         <div key={q.id} className="rounded-xl border border-gray-200 border-s-4 bg-white p-3 space-y-3" style={{ borderInlineStartColor: "var(--brand-accent, #00739a)" }}>
@@ -163,10 +170,12 @@ export function CustomQuestionsEditor({
           )}
 
           <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
-            <span className="inline-flex items-center gap-2 text-sm text-gray-700">
-              חובה
-              <Switch label={`שאלה ${i + 1} חובה`} checked={q.required} onChange={(required) => update(i, { required })} />
-            </span>
+            {!questionsOnly && (
+              <span className="inline-flex items-center gap-2 text-sm text-gray-700">
+                חובה
+                <Switch label={`שאלה ${i + 1} חובה`} checked={q.required} onChange={(required) => update(i, { required })} />
+              </span>
+            )}
             <span className="ms-auto inline-flex gap-1">
               <button type="button" aria-label="הזזה למעלה" title="הזזה למעלה" disabled={i === 0} onClick={() => move(i, -1)} className={smallButton}>
                 <Icon name="arrow_upward" />
@@ -194,7 +203,7 @@ export function CustomQuestionsEditor({
         + הוספת שאלה {full ? `(עד ${MAX_QUESTIONS})` : ""}
       </button>
 
-      <FixedField label="שנת לידה" />
+      {!questionsOnly && <FixedField label="שנת לידה" />}
     </div>
   );
 }

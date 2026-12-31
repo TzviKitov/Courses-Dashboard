@@ -1,3 +1,4 @@
+import { cleanFocus } from "@/lib/landing/focus";
 import { userCanManageLanding } from "@/lib/auth/admin";
 import { getSupabaseAdmin, isSupabaseConfigured, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/ssr";
@@ -10,6 +11,7 @@ import { getStoragePublicUrl, moveStoragePrefix, rewriteStorageUrl } from "@/lib
  * fresh courses/{id}/r{stamp}/ folder (new URLs, so cached old images never show again).
  */
 type Body = {
+  focus?: unknown;
   sessionId?: string;
   banner?: string;
   bannerThumb?: string;
@@ -63,7 +65,7 @@ export async function PATCH(
     (r): r is "banner" | "background" => r === "banner" || r === "background"
   );
   const hasImages = Boolean(body.banner || body.background);
-  if (!hasImages && remove.length === 0 && !body.colors && !body.fontFamily && !Array.isArray(body.logos)) {
+  if (!hasImages && remove.length === 0 && !body.colors && !body.fontFamily && !Array.isArray(body.logos) && body.focus === undefined) {
     return Response.json({ success: false, error: "אין שינויים לשמירה" }, { status: 400 });
   }
 
@@ -113,6 +115,14 @@ export async function PATCH(
   if (remove.includes("background") && !body.background) {
     delete assets.backgroundFullUrl;
     delete assets.backgroundThumbUrl;
+  }
+
+  // the chosen position belongs to the picture it was chosen on
+  if (body.background || remove.includes("background")) delete assets.backgroundFocus;
+  if (body.focus !== undefined && assets.backgroundFullUrl) {
+    const focus = cleanFocus(body.focus);
+    if (focus) assets.backgroundFocus = focus;
+    else delete assets.backgroundFocus;
   }
 
   const theme: Record<string, unknown> = { ...((existing.theme ?? {}) as Record<string, unknown>) };
