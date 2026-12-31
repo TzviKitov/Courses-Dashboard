@@ -151,6 +151,11 @@ export interface LandingConfig {
   custom_questions?: import("@/lib/landings/custom-questions").CustomQuestion[];
   extended_description: string;
   requires_interview: boolean;
+  /** Typed in the creation screen, saved to the activity right after it is created. */
+  interview_times?: import("@/lib/landings/interview-time").InterviewConfig;
+  interview_questions?: import("@/lib/landings/custom-questions").CustomQuestion[];
+  finish_questions?: import("@/lib/landings/custom-questions").CustomQuestion[];
+  follow_questions?: import("@/lib/landings/custom-questions").CustomQuestion[];
   referral_options: string[];
   /** Free-text FAQ shown on the landing page (optional). */
   faq_text?: string;

@@ -1,4 +1,5 @@
 import { loadStageQuestions } from "@/lib/followups/questions";
+import { cleanInterviewConfig } from "@/lib/landings/interview-time";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -115,6 +116,7 @@ export default async function EditCoursePage({
         landingId={id}
         initial={initial}
         initialInterviewQuestions={cleanQuestions(interview?.questions)}
+        initialInterview={cleanInterviewConfig(form.interview)}
         initialStageQuestions={{
           finish: stage.questions.filter((q) => q.stage === "finish" && q.only === null),
           follow: stage.questions.filter((q) => q.stage === "follow" && q.only === null),

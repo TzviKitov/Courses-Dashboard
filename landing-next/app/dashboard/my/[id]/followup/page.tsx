@@ -29,7 +29,7 @@ export default async function FollowupPage({
   if (!user) return null;
 
   const admin = getSupabaseAdmin();
-  const { data: landing } = await admin.from("landings").select("id, owner_id, course, form").eq("id", id).maybeSingle();
+  const { data: landing } = await admin.from("landings").select("id, owner_id, course").eq("id", id).maybeSingle();
   if (!landing || !(await userCanManageLanding(user, id, landing.owner_id))) notFound();
 
   const [state, { data: files }] = await Promise.all([
@@ -40,7 +40,7 @@ export default async function FollowupPage({
   const str = (v: unknown) => (typeof v === "string" ? v : "");
 
   return (
-    <DashboardShell title={`קבלה, סיום ומעקב: ${str(course.title)}`}>
+    <DashboardShell title={`ראיון, קבלה ומעקב: ${str(course.title)}`}>
       <CourseEditTabs landingId={id} active="followup" />
       <FollowupBoard
         landingId={id}
@@ -56,7 +56,6 @@ export default async function FollowupPage({
         files={(files ?? []) as unknown as { id: string; registration_id: string; file_name: string }[]}
         initialStage={STAGES.includes(tab as Stage) ? (tab as Stage) : "accept"}
         initialPerson={reg && state.people.some((p) => p.id === reg) ? reg : null}
-        interviews={(landing.form as { requiresInterview?: boolean } | null)?.requiresInterview === true}
       />
     </DashboardShell>
   );
