@@ -1,68 +1,81 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { ArchMedia, audienceColors, audienceTint, sectorColors } from "@/components/ui/brand";
+import {
+  getAvailabilityStatusLabel,
+  getLandingAvailabilityStatus,
+} from "@/lib/landings/availability";
 import type { LandingsSummary } from "@/lib/supabase/types";
-import { TARGET_AUDIENCE_OPTIONS, SECTOR_OPTIONS } from "@/types/course";
+import { SECTOR_OPTIONS, TARGET_AUDIENCE_LABELS } from "@/types/course";
+import { labelFor, tr, type Lang } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/provider";
 
 interface CourseTileProps {
   item: LandingsSummary;
-  /** Whether the current visitor already liked this course (from server). */
   initialLiked?: boolean;
+  selectionMode?: boolean;
+  selected?: boolean;
+  onSelectedChange?: (selected: boolean) => void;
+  /** First screenful of banners load eagerly. */
+  priority?: boolean;
 }
 
-const AUDIENCE_LABEL: Record<string, string> = Object.fromEntries(
-  TARGET_AUDIENCE_OPTIONS.map((o) => [o.value, o.label])
-);
+const AUDIENCE_LABEL: Record<string, string> = TARGET_AUDIENCE_LABELS;
 
 const SECTOR_LABEL: Record<string, string> = Object.fromEntries(
   SECTOR_OPTIONS.map((o) => [o.value, o.label])
 );
 
-function formatStartDate(iso: string | null): string {
-  if (!iso) return "תאריך גמיש";
-  // Parse YYYY-MM-DD as calendar date (avoid SSR/client timezone + locale mismatches).
+function formatStartDate(lang: Lang, iso: string | null): string {
+  if (!iso) return tr(lang, "tile.flexibleDate");
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso;
   const year = Number(m[1]);
   const month = Number(m[2]);
   const day = Number(m[3]);
-  const months = [
-    "ינואר",
-    "פברואר",
-    "מרץ",
-    "אפריל",
-    "מאי",
-    "יוני",
-    "יולי",
-    "אוגוסט",
-    "ספטמבר",
-    "אוקטובר",
-    "נובמבר",
-    "דצמבר",
-  ];
   if (month < 1 || month > 12) return iso;
-  return `${day} ב${months[month - 1]} ${year}`;
+  return tr(lang, "tile.dateFormat", {
+    day,
+    month: tr(lang, `month.${month}` as "month.1"),
+    year,
+  });
 }
 
-function formatPrice(price: number): string {
-  if (price === 0) return "חינם";
-  // Deterministic digits (no toLocaleString) to keep SSR and client HTML identical.
+function formatPrice(lang: Lang, price: number): string {
+  if (price === 0) return tr(lang, "tile.free");
   const rounded = Math.round(price);
   const withCommas = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `${withCommas} ש"ח`;
+  return tr(lang, "tile.price", { n: withCommas });
 }
 
-export function CourseTile({ item, initialLiked = false }: CourseTileProps) {
+export function CourseTile({
+  item,
+  initialLiked = false,
+  selectionMode = false,
+  selected = false,
+  onSelectedChange,
+  priority = false,
+}: CourseTileProps) {
+  const { t, lang } = useT();
   const [likes, setLikes] = useState(item.likesCount);
   const [liked, setLiked] = useState(initialLiked);
   const [isPending, startTransition] = useTransition();
+  const status = getLandingAvailabilityStatus({
+    startDate: item.startDate,
+    endDate: item.endDate,
+    courseType: item.courseType,
+  });
+  const ended = status === "ended";
+  const sticker =
+    status === "open"
+      ? t("tile.openForRegistration")
+      : getAvailabilityStatusLabel(status, lang);
 
   const toggleLike = () => {
     startTransition(async () => {
       try {
-        const r = await fetch(`/api/landings/${item.id}/likes`, {
-          method: "POST",
-        });
+        const r = await fetch(`/api/landings/${item.id}/likes`, { method: "POST" });
         const data = await r.json();
         if (data?.success) {
           setLikes(data.count);
@@ -76,121 +89,71 @@ export function CourseTile({ item, initialLiked = false }: CourseTileProps) {
 
   return (
     <article
-      className="group relative rounded-2xl border"
-      style={{
-        background: "var(--brand-surface)",
-        borderColor: "var(--brand-border)",
-        boxShadow: "var(--brand-shadow)",
-      }}
+      className={`av-card${ended ? " is-done" : ""}${selected ? " is-selected" : ""}`}
     >
-      <a
-        href={`/l/${item.id}`}
-        className="hover-quiet block focus:outline-none cursor-pointer rounded-2xl overflow-hidden"
-      >
-        <div
-          className="aspect-[16/9] overflow-hidden"
-          style={{ background: "var(--brand-accent-soft)" }}
-        >
-          {item.bannerThumbUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={item.bannerThumbUrl}
-              alt={item.title}
-              loading="lazy"
-              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
-            />
-          ) : (
-            <div
-              className="w-full h-full flex items-center justify-center text-sm font-semibold"
-              style={{ color: "var(--brand-accent)" }}
-            >
-              ללא תמונה
-            </div>
-          )}
+      {selectionMode && onSelectedChange ? (
+        <label className="av-card-select">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={(event) => onSelectedChange(event.target.checked)}
+          />
+          <span className="material-symbols-rounded" aria-hidden>
+            {selected ? "check" : ""}
+          </span>
+          <span className="sr-only">
+            {selected ? "בטל בחירה של" : "בחר למחיקה את"} {item.title || "המענה"}
+          </span>
+        </label>
+      ) : null}
+      <a href={`/l/${item.id}`} className="av-card-link">
+        <ArchMedia src={item.bannerThumbUrl} alt={item.title || t("tile.courseAlt")} tint={audienceTint(item.targetAudienceTags)} priority={priority} noImageLabel={t("tile.noImage")} />
+        <span className={`av-sticker${ended ? " is-done" : ""}`}>{sticker}</span>
+        <h3>{item.title || t("tile.untitled")}</h3>
+        <p className="av-desc">{item.description}</p>
+        <div className="av-meta">
+          <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 20 }}>
+            calendar_month
+          </span>
+          <bdi>{formatStartDate(lang, item.startDate)}</bdi>
+          {typeof item.price === "number" ? <span className="av-price">{formatPrice(lang, item.price)}</span> : null}
         </div>
-
-        <div className="p-5">
-          <div className="flex items-start justify-between gap-2 mb-2">
-            <h3
-              className="text-lg font-bold leading-tight line-clamp-2 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:underline"
-              style={{ color: "var(--brand-text)" }}
-            >
-              {item.title || "ללא כותרת"}
-            </h3>
-          </div>
-
-          {item.description && (
-            <p
-              className="text-sm mb-3 line-clamp-2"
-              style={{ color: "var(--brand-text-muted)" }}
-            >
-              {item.description}
-            </p>
-          )}
-
-          <div
-            className="flex flex-wrap items-center gap-2 text-xs"
-            style={{ color: "var(--brand-text-muted)" }}
-          >
-            <span className="inline-flex items-center gap-1">
-              <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
-                calendar_month
-              </span>
-              {formatStartDate(item.startDate)}
+        <div className="av-tags">
+          {item.targetAudienceTags.slice(0, 2).map((tag) => (
+            <span key={tag} className="av-tag" style={audienceColors(tag)}>
+              {labelFor(lang, "audience", tag, AUDIENCE_LABEL[tag] || tag)}
             </span>
-            {item.sector && (
-              <span
-                className="px-2 py-0.5 rounded-full text-[11px] font-medium"
-                style={{
-                  background: "var(--brand-accent-soft)",
-                  color: "var(--brand-accent)",
-                }}
-              >
-                {SECTOR_LABEL[item.sector] || item.sector}
-              </span>
-            )}
-            {item.targetAudienceTags.slice(0, 2).map((tag) => (
-              <span
-                key={tag}
-                className="px-2 py-0.5 rounded-full text-[11px] font-medium border"
-                style={{
-                  borderColor: "var(--brand-border)",
-                  color: "var(--brand-text-muted)",
-                }}
-              >
-                {AUDIENCE_LABEL[tag] || tag}
-              </span>
-            ))}
-          </div>
-
-          {typeof item.price === "number" && (
-            <p
-              className="mt-3 text-sm font-bold"
-              style={{ color: "var(--brand-text)" }}
-            >
-              {formatPrice(item.price)}
-            </p>
-          )}
+          ))}
+          {item.sector ? (
+            <span className="av-tag" style={sectorColors(item.sector)}>
+              {labelFor(lang, "sector", item.sector, SECTOR_LABEL[item.sector] || item.sector)}
+            </span>
+          ) : null}
         </div>
+        {/* The sticker says the state; the button says what a press does. */}
+        <span className={`av-btn ${ended || status === "registration_closed" ? "av-btn-ghost" : "av-btn-primary"}`}>
+          {ended || status === "registration_closed" ? t("tile.viewOnly") : t("tile.details")}
+          <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 20 }}>
+            arrow_back
+          </span>
+        </span>
       </a>
-
       <button
         type="button"
         onClick={toggleLike}
         disabled={isPending}
         aria-pressed={liked}
-        aria-label={liked ? "בטל לייק" : "סמן לייק"}
-        className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full px-3 h-9 text-xs font-bold transition-all cursor-pointer disabled:cursor-not-allowed hover-chip"
-        style={{
-          background: liked ? "var(--brand-accent)" : "rgba(255,255,255,0.92)",
-          color: liked ? "#fff" : "var(--brand-text)",
-          boxShadow: "var(--brand-shadow)",
-        }}
+        aria-label={liked ? t("tile.unlike") : t("tile.like")}
+        className="av-fav"
       >
-        <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
-          {liked ? "favorite" : "favorite_border"}
+        <span
+          className="material-symbols-rounded"
+          aria-hidden
+          style={{ fontSize: 20, fontVariationSettings: `'FILL' ${liked ? 1 : 0}, 'wght' 500, 'GRAD' 0, 'opsz' 24` }}
+        >
+          favorite
         </span>
-        <span className="tabular-nums">{likes}</span>
+        <span className="tabular-nums text-xs">{likes}</span>
       </button>
     </article>
   );

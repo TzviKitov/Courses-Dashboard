@@ -1,14 +1,15 @@
 "use client";
 
+import { hebrewError } from "@/lib/client/hebrew-error";
+import { shrinkForUpload } from "@/lib/images/shrink";
 import { useEffect, useRef, useState } from "react";
+import { OptimizedImage } from "@/components/ui/OptimizedImage";
 import type { DesignPreferences } from "@/types/course";
 import {
   COLOR_PALETTES,
-  COMPOSITIONS,
   VISUAL_STYLES,
   selectComposition,
   toggleVisualStyle,
-  type CompositionId,
   type VisualStyleId,
 } from "@/constants/design-guide";
 import {
@@ -16,6 +17,7 @@ import {
   buildAllGoogleFontUrls,
   type HebrewFont,
 } from "@/constants/fonts";
+import { CompositionPicker } from "./CompositionPicker";
 import { WhenToChoose } from "./WhenToChoose";
 
 interface DesignGuidePanelProps {
@@ -25,7 +27,11 @@ interface DesignGuidePanelProps {
   onSessionId?: (sessionId: string) => void;
   /** When false, hide flyer-source branch (already chosen elsewhere). */
   showSourceBranch?: boolean;
+  /** Characters in the flyer title + subtitle; a long text gets a hint to use the modular grid. */
+  textLength?: number;
 }
+
+/** A title and subtitle longer than this is a lot of text for a flyer. */
 
 async function uploadDesignImage(
   file: File,
@@ -33,7 +39,7 @@ async function uploadDesignImage(
   sessionId?: string
 ): Promise<{ url: string; thumbUrl: string; sessionId: string }> {
   const form = new FormData();
-  form.append("file", file);
+  form.append("file", await shrinkForUpload(file));
   form.append("kind", kind);
   if (sessionId) form.append("sessionId", sessionId);
 
@@ -41,8 +47,8 @@ async function uploadDesignImage(
     method: "POST",
     body: form,
   });
-  const data = await res.json();
-  if (!data.ok) throw new Error(data.error || "Upload failed");
+  const data = await res.json().catch(() => ({}));
+  if (!data.ok) throw new Error(hebrewError(data.error, "ההעלאה נכשלה. נסו תמונה אחרת."));
   return {
     url: data.url,
     thumbUrl: data.thumbUrl,
@@ -72,7 +78,7 @@ function FontOption({
       }}
       className={`rounded-xl border p-3 text-right hover-nudge cursor-pointer ${
         selected
-          ? "border-primary bg-primary/5 ring-1 ring-primary/40"
+          ? "border-course bg-course/5 ring-1 ring-course/40"
           : "border-gray-200"
       }`}
     >
@@ -185,7 +191,7 @@ export function DesignGuidePanel({
               }
               className={`rounded-xl border p-4 text-right hover-nudge ${
                 prefs.source === "upload"
-                  ? "border-primary bg-primary/5 ring-1 ring-primary/40"
+                  ? "border-course bg-course/5 ring-1 ring-course/40"
                   : "border-gray-200"
               }`}
             >
@@ -193,7 +199,7 @@ export function DesignGuidePanel({
                 יש לי פלאייר / תמונה משלי
               </span>
               <span className="mt-1 block text-xs text-gray-500">
-                העלאת קובץ מוכן — בלי יצירת באנר ב-AI
+                העלאת קובץ מוכן
               </span>
             </button>
             <button
@@ -206,7 +212,7 @@ export function DesignGuidePanel({
               }
               className={`rounded-xl border p-4 text-right hover-nudge ${
                 prefs.source === "generate"
-                  ? "border-primary bg-primary/5 ring-1 ring-primary/40"
+                  ? "border-course bg-course/5 ring-1 ring-course/40"
                   : "border-gray-200"
               }`}
             >
@@ -214,7 +220,7 @@ export function DesignGuidePanel({
                 המשך ליצירת פלאייר
               </span>
               <span className="mt-1 block text-xs text-gray-500">
-                בחירת סגנון ויצירה אוטומטית עם Gemini
+                בחירת סגנון ויצירה
               </span>
             </button>
           </div>
@@ -237,14 +243,38 @@ export function DesignGuidePanel({
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
               className="hidden"
-              onChange={(e) => void handleFlyerUpload(e.target.files?.[0] || null)}
+              onChange={(e) => {
+                void handleFlyerUpload(e.target.files?.[0] || null);
+                // lets the same file be chosen again after it was removed
+                e.target.value = "";
+              }}
             />
             {prefs.uploaded_flyer_url && (
-              <img
-                src={prefs.uploaded_flyer_thumb_url || prefs.uploaded_flyer_url}
-                alt="פלאייר שהועלה"
-                className="h-16 rounded-lg border border-gray-200 object-cover"
-              />
+              <span className="relative inline-block h-16 w-24 overflow-hidden rounded-lg border border-gray-200">
+                <OptimizedImage
+                  src={prefs.uploaded_flyer_thumb_url || prefs.uploaded_flyer_url}
+                  alt="פלאייר שהועלה"
+                  fill
+                  sizes="96px"
+                  className="object-cover"
+                />
+                <button
+                  type="button"
+                  aria-label="הסרת התמונה שהועלתה"
+                  title="הסרת התמונה"
+                  onClick={() =>
+                    patch({
+                      uploaded_flyer_url: undefined,
+                      uploaded_flyer_thumb_url: undefined,
+                    })
+                  }
+                  className="absolute top-1 left-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 focus-visible:outline-2"
+                >
+                  <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 16 }}>
+                    close
+                  </span>
+                </button>
+              </span>
             )}
           </div>
 
@@ -271,7 +301,7 @@ export function DesignGuidePanel({
                 onChange={() => patch({ background_mode: "generate" })}
               />
               <span className="text-sm text-gray-700">
-                לעצב רקע ב-AI ולבחור את כל העדפות העיצוב
+                לעצב רקע ולבחור את כל העדפות העיצוב
               </span>
             </label>
           </div>
@@ -308,7 +338,7 @@ export function DesignGuidePanel({
                   }
                   className={`px-3 h-9 rounded-lg text-xs font-semibold border hover-chip ${
                     prefs.background_prompt?.mode === opt.mode
-                      ? "border-primary bg-primary/10 text-gray-900"
+                      ? "border-course bg-course/10 text-gray-900"
                       : "border-gray-200 text-gray-600"
                   }`}
                 >
@@ -329,7 +359,7 @@ export function DesignGuidePanel({
                   })
                 }
                 rows={3}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 text-sm text-gray-900 focus:ring-2 focus:ring-primary outline-none"
+                className="w-full px-4 py-3 rounded-lg border border-gray-200 text-sm text-gray-900 focus:ring-2 focus:ring-course outline-none"
                 placeholder="תארו את סגנון תמונת הרקע הרצוי..."
               />
             )}
@@ -353,17 +383,21 @@ export function DesignGuidePanel({
                   }
                 />
                 {prefs.background_prompt.inspiration_url && (
-                  <img
-                    src={prefs.background_prompt.inspiration_url}
-                    alt="השראה"
-                    className="h-16 rounded-lg border border-gray-200 object-cover"
-                  />
+                  <span className="relative inline-block h-16 w-24 overflow-hidden rounded-lg border border-gray-200">
+                    <OptimizedImage
+                      src={prefs.background_prompt.inspiration_url}
+                      alt="השראה"
+                      fill
+                      sizes="96px"
+                      className="object-cover"
+                    />
+                  </span>
                 )}
               </div>
             )}
             {prefs.background_prompt?.mode === "surprise" && (
               <p className="text-xs text-gray-500">
-                המערכת תבחר כיוון ויזואלי מפתיע ומתאים לנושא הקורס.
+                המערכת תבחר כיוון ויזואלי מפתיע ומתאים לנושא המענה.
               </p>
             )}
           </section>
@@ -393,7 +427,7 @@ export function DesignGuidePanel({
                     }}
                     className={`rounded-xl border px-3 py-3 text-right text-sm font-semibold hover-nudge ${
                       selected
-                        ? "border-primary bg-primary/5 ring-1 ring-primary/40 text-gray-900"
+                        ? "border-course bg-course/5 ring-1 ring-course/40 text-gray-900"
                         : "border-gray-200 text-gray-700"
                     }`}
                   >
@@ -438,47 +472,16 @@ export function DesignGuidePanel({
                 בחרו קומפוזיציה אחת (האפשרויות סותרות זו את זו)
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {COMPOSITIONS.map((comp) => {
-                const selected = prefs.compositions?.[0] === comp.id;
-                return (
-                  <div
-                    key={comp.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() =>
-                      patch({
-                        compositions: selectComposition(
-                          prefs.compositions || [],
-                          comp.id as CompositionId
-                        ),
-                      })
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        patch({
-                          compositions: selectComposition(
-                            prefs.compositions || [],
-                            comp.id as CompositionId
-                          ),
-                        });
-                      }
-                    }}
-                    className={`rounded-xl border p-3 text-right hover-nudge cursor-pointer ${
-                      selected
-                        ? "border-primary bg-primary/5 ring-1 ring-primary/40"
-                        : "border-gray-200"
-                    }`}
-                  >
-                    <span className="block text-sm font-semibold text-gray-900">
-                      {comp.label}
-                    </span>
-                    <WhenToChoose text={comp.whenToChoose} />
-                  </div>
-                );
-              })}
-            </div>
+            <CompositionPicker
+              value={prefs.compositions?.[0]}
+              brief={prefs.free_brief}
+              onBriefChange={(text) => patch({ free_brief: text })}
+              onSelect={(id) =>
+                patch({
+                  compositions: selectComposition(prefs.compositions || [], id),
+                })
+              }
+            />
           </section>
 
           {/* 5. Colors */}
@@ -498,7 +501,7 @@ export function DesignGuidePanel({
                   onClick={() => patch({ color_mode: opt.mode })}
                   className={`px-3 h-9 rounded-lg text-xs font-semibold border hover-chip ${
                     prefs.color_mode === opt.mode
-                      ? "border-primary bg-primary/10 text-gray-900"
+                      ? "border-course bg-course/10 text-gray-900"
                       : "border-gray-200 text-gray-600"
                   }`}
                 >
@@ -555,7 +558,7 @@ export function DesignGuidePanel({
                       }}
                       className={`rounded-xl border p-3 text-right hover-nudge cursor-pointer ${
                         selected
-                          ? "border-primary bg-primary/5 ring-1 ring-primary/40"
+                          ? "border-course bg-course/5 ring-1 ring-course/40"
                           : "border-gray-200"
                       }`}
                     >

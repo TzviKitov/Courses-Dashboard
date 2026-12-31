@@ -3,6 +3,8 @@ import type { ProfileRow } from "@/lib/auth/types";
 
 export interface AdminAccountRow extends ProfileRow {
   email: string | null;
+  /** Last time the person signed in; null = never (the invitation was not used). */
+  lastSignInAt: string | null;
   landingsCount: number;
 }
 
@@ -30,6 +32,7 @@ export async function listAdminAccounts(): Promise<AdminAccountRow[]> {
   }
 
   const emailById = new Map<string, string | null>();
+  const signInById = new Map<string, string | null>();
   // Batch via auth admin list (paginated)
   let page = 1;
   for (;;) {
@@ -40,6 +43,7 @@ export async function listAdminAccounts(): Promise<AdminAccountRow[]> {
     if (listErr) break;
     for (const u of data.users) {
       emailById.set(u.id, u.email ?? null);
+      signInById.set(u.id, u.last_sign_in_at ?? null);
     }
     if (data.users.length < 200) break;
     page += 1;
@@ -49,6 +53,7 @@ export async function listAdminAccounts(): Promise<AdminAccountRow[]> {
   return (profiles as unknown as ProfileRow[]).map((p) => ({
     ...p,
     email: emailById.get(p.id) ?? null,
+    lastSignInAt: signInById.get(p.id) ?? null,
     landingsCount: countByOwner.get(p.id) ?? 0,
   }));
 }

@@ -1,93 +1,96 @@
+import { byCourseType } from "@/lib/i18n/by-course-type";
+import type { ReactNode } from "react";
+import { OptimizedImage } from "@/components/ui/OptimizedImage";
+import { AboutBlocks } from "./AboutBlocks";
 import { DetailItem } from "./DetailItem";
+import { FaqAccordion } from "./FaqAccordion";
+import { SyllabusTimeline } from "./SyllabusTimeline";
 import type { LandingPageData } from "@/types/landing";
 import {
   COURSE_TYPE_OPTIONS,
   GENDER_SEPARATION_OPTIONS,
   SECTOR_OPTIONS,
+  TARGET_AUDIENCE_LABELS,
 } from "@/types/course";
+import { contactViewFor } from "@/lib/landings/contact-visibility";
+import { scheduleDatesLabel } from "@/lib/landings/date-range";
+import { labelFor, localizeAudienceText, tr, type Lang } from "@/lib/i18n";
 
 interface CourseDetailsProps {
   course: LandingPageData["course"];
   partnerLogos?: LandingPageData["assets"]["partnerLogos"];
+  lang?: Lang;
+  /** Signed-in guide or admin: sees contact details that are hidden from the public. */
+  viewerIsStaff?: boolean;
 }
 
-function scheduleDatesLabel(course: LandingPageData["course"]): string | undefined {
-  if (course.schedule.dates) return course.schedule.dates;
-  const start = course.schedule.startDate || "";
-  const end = course.schedule.endDate || "";
-  if (start && end) return `${start} - ${end}`;
-  return start || end || undefined;
-}
-
-export function CourseDetails({ course, partnerLogos }: CourseDetailsProps) {
-  const sectorLabel =
+export function CourseDetails({ course, partnerLogos, lang = "he", viewerIsStaff = false }: CourseDetailsProps) {
+  const contact = contactViewFor(course, viewerIsStaff);
+  const sectorOption =
     course.sector && course.sector !== "general"
-      ? SECTOR_OPTIONS.find((o) => o.value === course.sector)?.label
+      ? SECTOR_OPTIONS.find((o) => o.value === course.sector)
       : undefined;
-  const genderLabel =
+  const sectorLabel = sectorOption && labelFor(lang, "sector", sectorOption.value, sectorOption.label);
+  const genderOption =
     course.genderSeparation && course.genderSeparation !== "everyone"
       ? GENDER_SEPARATION_OPTIONS.find((o) => o.value === course.genderSeparation)
-          ?.label
       : undefined;
-  const courseTypeLabel = course.courseType
-    ? COURSE_TYPE_OPTIONS.find((o) => o.value === course.courseType)?.label
+  const genderLabel = genderOption && labelFor(lang, "gender", genderOption.value, genderOption.label);
+  const courseTypeOption = course.courseType
+    ? COURSE_TYPE_OPTIONS.find((o) => o.value === course.courseType)
     : undefined;
+  const courseTypeLabel =
+    courseTypeOption && labelFor(lang, "courseType", courseTypeOption.value, courseTypeOption.label);
 
   const details = [
-    { icon: "calendar_month", label: "תאריכים", value: scheduleDatesLabel(course) },
-    { icon: "schedule", label: "שעות", value: course.schedule.time },
-    { icon: "event_repeat", label: "ימים", value: course.schedule.days },
-    { icon: "location_on", label: "מיקום", value: course.location },
-    { icon: "hourglass_top", label: "משך הקורס", value: course.duration },
-    { icon: "group", label: "קהל יעד", value: course.targetAudience },
-    { icon: "cake", label: "טווח גילאים", value: course.ageRange },
-    { icon: "diversity_3", label: "מגזר", value: sectorLabel },
-    { icon: "wc", label: "הפרדה מגדרית", value: genderLabel },
-    { icon: "category", label: "סוג קורס", value: courseTypeLabel },
-    { icon: "call", label: "לפרטים נוספים", value: course.contactPhone },
+    { icon: "calendar_month", label: tr(lang, "detail.dates"), value: scheduleDatesLabel(course, lang) },
+    { icon: "schedule", label: tr(lang, "detail.hours"), value: course.schedule.time },
+    { icon: "event_repeat", label: tr(lang, "detail.days"), value: course.schedule.days },
+    { icon: "location_on", label: tr(lang, "detail.location"), value: course.location },
+    { icon: "hourglass_top", label: tr(lang, byCourseType("detail.duration", course.courseType)), value: course.duration },
+    {
+      icon: "group",
+      label: tr(lang, "detail.audience"),
+      value: course.targetAudience
+        ? localizeAudienceText(lang, course.targetAudience, TARGET_AUDIENCE_LABELS)
+        : course.targetAudience,
+    },
+    { icon: "cake", label: tr(lang, "detail.ageRange"), value: course.ageRange },
+    { icon: "diversity_3", label: tr(lang, "detail.sector"), value: sectorLabel },
+    { icon: "wc", label: tr(lang, "detail.gender"), value: genderLabel },
+    { icon: "category", label: tr(lang, "detail.courseType"), value: courseTypeLabel },
+    {
+      icon: "call",
+      label: contact?.staffOnly ? tr(lang, "detail.contactStaff") : tr(lang, "detail.contact"),
+      value: contact?.text,
+    },
   ].filter((d) => d.value); // Only show items with values
 
   const logos = partnerLogos?.filter((l) => l.url) || [];
 
   return (
     <div className="lg:col-span-2 space-y-8">
-      {/* Extended Description */}
       {course.extendedDescription && (
-        <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">על הקורס</h2>
-          <div className="text-gray-600 leading-relaxed whitespace-pre-line">
-            {course.extendedDescription}
-          </div>
-        </div>
+        <SectionFrame title={tr(lang, byCourseType("landing.sectionAbout", course.courseType))}>
+          <AboutBlocks text={course.extendedDescription} />
+        </SectionFrame>
       )}
 
-      {/* Syllabus */}
       {course.syllabusText && (
-        <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">
-            סילבוס / שלבי התכנית
-          </h2>
-          <div className="text-gray-600 leading-relaxed whitespace-pre-line">
-            {course.syllabusText}
-          </div>
-        </div>
+        <SectionFrame title={tr(lang, "landing.sectionSyllabus")}>
+          <SyllabusTimeline text={course.syllabusText} />
+        </SectionFrame>
       )}
 
-      {/* FAQ */}
       {course.faqText && (
-        <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">שאלות נפוצות</h2>
-          <div className="text-gray-600 leading-relaxed whitespace-pre-line">
-            {course.faqText}
-          </div>
-        </div>
+        <SectionFrame title={tr(lang, "landing.sectionFaq")}>
+          <FaqAccordion text={course.faqText} />
+        </SectionFrame>
       )}
 
-      {/* Course Details Grid */}
       {details.length > 0 && (
-        <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm">
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">פרטי הקורס</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <SectionFrame title={tr(lang, byCourseType("landing.sectionDetails", course.courseType))}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {details.map((detail) => (
               <DetailItem
                 key={detail.icon}
@@ -97,25 +100,53 @@ export function CourseDetails({ course, partnerLogos }: CourseDetailsProps) {
               />
             ))}
           </div>
-        </div>
+        </SectionFrame>
       )}
 
-      {/* Partner logos */}
       {logos.length > 0 && (
-        <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm">
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">שותפים</h2>
+        <SectionFrame title={tr(lang, "landing.sectionPartners")}>
           <div className="flex flex-wrap items-center gap-6">
             {logos.map((logo) => (
-              <img
+              <OptimizedImage
                 key={logo.id}
                 src={logo.url}
                 alt={logo.name}
+                width={140}
+                height={48}
                 className="h-12 w-auto max-w-[140px] object-contain"
               />
             ))}
           </div>
-        </div>
+        </SectionFrame>
       )}
     </div>
+  );
+}
+
+function SectionFrame({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      className="rounded-2xl p-6 md:p-8"
+      style={{
+        background: "var(--color-surface)",
+        border: "1px solid color-mix(in srgb, var(--primary) 16%, var(--color-border))",
+      }}
+    >
+      <div className="mb-5">
+        <span
+          aria-hidden
+          className="mb-3 block h-1 w-10 rounded-full"
+          style={{ background: "var(--primary)" }}
+        />
+        <h2 className="text-2xl font-extrabold text-[var(--color-text)]">{title}</h2>
+      </div>
+      {children}
+    </section>
   );
 }

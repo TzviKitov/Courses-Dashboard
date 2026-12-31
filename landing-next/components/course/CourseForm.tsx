@@ -1,6 +1,9 @@
 "use client";
 
+import { focusFor } from "@/lib/landing/focus";
+import { hebrewError } from "@/lib/client/hebrew-error";
 import { useState, useEffect, useCallback, useRef } from "react";
+import { Switch } from "@/components/ui/Switch";
 import { useRouter } from "next/navigation";
 import type {
   AudienceCategory,
@@ -11,7 +14,7 @@ import type {
   Sector,
 } from "@/types/course";
 import {
-  AUDIENCE_CATEGORY_OPTIONS,
+  COURSE_AUDIENCE_OPTIONS,
   COURSE_TYPE_OPTIONS,
   defaultCourseData,
   formatScheduleDates,
@@ -24,7 +27,25 @@ import {
 import { getFontById } from "@/constants/fonts";
 import { LogoPicker } from "./LogoPicker";
 import { BannerPreview } from "./BannerPreview";
+import { getRegistrationState } from "@/lib/landings/availability";
+import {
+  END_DATE_ERROR,
+  END_TIME_ERROR,
+  isEndDateBeforeStart,
+  isEndTimeNotAfterStart,
+  scheduleError,
+} from "@/lib/landings/schedule-check";
+import { ProgramAreaPicker } from "./ProgramAreaPicker";
+import { BannerRevision } from "./BannerRevision";
 import { DesignGuidePanel } from "./design/DesignGuidePanel";
+import { CreateWizardProgress } from "./CreateWizardProgress";
+import { canReuseScene, sceneSignature } from "@/lib/course/scene-signature";
+import { useToast } from "@/components/ui/Toast";
+import {
+  COURSE_CREATE_STEP_KEY,
+  parseCreateWizardStep,
+  type CreateWizardStepIndex,
+} from "@/lib/course/create-wizard";
 
 const STORAGE_KEY = "courseData";
 const STORAGE_VERSION_KEY = "courseDataVersion";
@@ -83,6 +104,8 @@ function sanitizeStoredAssets(data: CourseData): CourseData {
   return {
     ...data,
     generated_assets: {
+      // keep the rest (scene_sig, revision_used): without it a reload loses the reusable picture
+      ...assets,
       banner_url: isClean(assets.banner_url) ? assets.banner_url : "",
       banner_thumb_url: isClean(assets.banner_thumb_url)
         ? assets.banner_thumb_url
@@ -91,14 +114,15 @@ function sanitizeStoredAssets(data: CourseData): CourseData {
       background_thumb_url: isClean(assets.background_thumb_url)
         ? assets.background_thumb_url
         : "",
-      session_id: assets.session_id,
     },
   };
 }
 
 export function CourseForm() {
   const router = useRouter();
+  const { toast } = useToast();
   const [courseData, setCourseData] = useState<CourseData>(defaultCourseData);
+  const [wizardStep, setWizardStep] = useState<CreateWizardStepIndex>(0);
   const [isGenerating, setIsGenerating] = useState(false);
   const [bannerStatus, setBannerStatus] = useState("");
   const [bannerProgress, setBannerProgress] = useState(0);
@@ -137,6 +161,7 @@ export function CourseForm() {
         localStorage.removeItem(STORAGE_KEY);
       }
       localStorage.setItem(STORAGE_VERSION_KEY, CURRENT_STORAGE_VERSION);
+      setWizardStep(parseCreateWizardStep(sessionStorage.getItem(COURSE_CREATE_STEP_KEY)));
       setIsMounted(true);
       return;
     }
@@ -150,8 +175,35 @@ export function CourseForm() {
       }
     }
     localStorage.setItem(STORAGE_VERSION_KEY, CURRENT_STORAGE_VERSION);
+    setWizardStep(parseCreateWizardStep(sessionStorage.getItem(COURSE_CREATE_STEP_KEY)));
     setIsMounted(true);
   }, []);
+
+  // The guide's saved personal details (set once under "הפרטים שלי") fill the empty fields by themselves.
+  useEffect(() => {
+    if (!isMounted) return;
+    let live = true;
+    fetch("/api/me/details", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const mine = j?.details as { displayName?: string; jobTitle?: string; phone?: string; contactEmail?: string } | undefined;
+        if (!live || !mine) return;
+        setCourseData((prev) => {
+          const cd = prev.course_details;
+          const next = { ...cd };
+          if (!cd.instructor_name && mine.displayName) next.instructor_name = mine.displayName;
+          if (!cd.role && mine.jobTitle) next.role = mine.jobTitle;
+          if (!cd.contact_phone && mine.phone) next.contact_phone = mine.phone;
+          if (!cd.contact_email && mine.contactEmail) next.contact_email = mine.contactEmail;
+          const changed = (Object.keys(next) as (keyof typeof next)[]).some((k) => next[k] !== cd[k]);
+          return changed ? { ...prev, course_details: next } : prev;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [isMounted]);
 
   // Save to localStorage on change
   const saveToStorage = useCallback((data: CourseData) => {
@@ -164,7 +216,8 @@ export function CourseForm() {
   ) => {
     setCourseData((prev) => {
       // Clear banner if title or description changes (affects banner content)
-      const shouldClearBanner = field === "title" || field === "description";
+      const shouldClearBanner =
+        field === "title" || field === "subtitle" || field === "description";
       const updated = {
         ...prev,
         course_details: { ...prev.course_details, [field]: value },
@@ -172,7 +225,8 @@ export function CourseForm() {
           generated_assets: {
             ...prev.generated_assets,
             banner_url: "",
-            background_url: "",
+            // A reopened activity keeps its picture: a new name only redraws the text on it.
+            ...((prev as { reopened_from?: string }).reopened_from ? {} : { background_url: "" }),
           },
         }),
       };
@@ -209,7 +263,7 @@ export function CourseForm() {
   };
 
   const updateAudienceCategory = (value: AudienceCategory | "") => {
-    const option = AUDIENCE_CATEGORY_OPTIONS.find((o) => o.value === value);
+    const option = COURSE_AUDIENCE_OPTIONS.find((o) => o.value === value);
     setCourseData((prev) => {
       const updated = {
         ...prev,
@@ -218,6 +272,23 @@ export function CourseForm() {
           audience_category: value,
           target_audience: option?.label || "",
         },
+      };
+      saveToStorage(updated);
+      return updated;
+    });
+  };
+
+  const registrationState = getRegistrationState({
+    startDate: courseData.course_details.schedule.start_date,
+    endDate: courseData.course_details.schedule.end_date,
+    courseType: courseData.course_details.course_type,
+  });
+
+  const updateProgramAreas = (areas: string[]) => {
+    setCourseData((prev) => {
+      const updated = {
+        ...prev,
+        course_details: { ...prev.course_details, program_areas: areas },
       };
       saveToStorage(updated);
       return updated;
@@ -246,6 +317,7 @@ export function CourseForm() {
           banner_thumb_url: "",
           background_url: "",
           background_thumb_url: "",
+          revision_used: false,
         },
       };
       saveToStorage(updated);
@@ -262,11 +334,12 @@ export function CourseForm() {
           logos,
           logo: logos[0] || null, // Keep backward compatibility
         },
-        // Clear cached banner when logos change
+        // Logos changed: only the finished banner is cleared. The saved scene stays, so the next
+        // "create" puts the logos on it again without making a new picture.
         generated_assets: {
           ...prev.generated_assets,
           banner_url: "",
-          background_url: "",
+          banner_thumb_url: "",
         },
       };
       saveToStorage(updated);
@@ -274,32 +347,74 @@ export function CourseForm() {
     });
   };
 
+  const persistWizardStep = (next: CreateWizardStepIndex) => {
+    sessionStorage.setItem(COURSE_CREATE_STEP_KEY, String(next));
+    setWizardStep(next);
+  };
+
+  const goToWizardStep = (next: CreateWizardStepIndex) => {
+    persistWizardStep(next);
+    setShowValidation(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const missingRequired = (fields: { value: string }[]) =>
+    fields.some((field) => !field.value.trim());
+
+  const identityFields = () => {
+    const d = courseData.course_details;
+    return [
+      { value: d.title },
+      { value: d.description },
+      { value: d.instructor_name },
+      { value: (d.program_areas ?? []).join(",") },
+      { value: d.role },
+    ];
+  };
+
+  const audienceFields = () => {
+    const d = courseData.course_details;
+    return [
+      { value: d.audience_category },
+      // A מענה is open all year: it needs no opening date.
+      ...(d.course_type === "year_round" ? [] : [{ value: d.schedule.start_date }]),
+      { value: d.course_type },
+      { value: d.sector },
+      { value: d.gender_separation },
+    ];
+  };
+
+  const showMissingFields = () => {
+    requestAnimationFrame(() => {
+      document
+        .querySelector(".field-invalid")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    toast("חסרים שדות חובה (מוקפים באדום)", "error");
+  };
+
+  /** Shows what is wrong with the dates or hours; true when there is something to fix. */
+  const hasScheduleError = () => {
+    const s = courseData.course_details.schedule;
+    const error = scheduleError(s.start_date, s.end_date, s.time);
+    if (error) toast(error, "error");
+    return Boolean(error);
+  };
+
   const validateForm = (): boolean => {
     setShowValidation(true);
-    const d = courseData.course_details;
-    const fields = [
-      { value: d.title, label: "שם ההכשרה/התוכנית" },
-      { value: d.description, label: "תיאור הקורס" },
-      { value: d.audience_category, label: "קהל יעד" },
-      { value: d.schedule.start_date, label: "תאריך פתיחה" },
-      { value: d.instructor_name, label: "שם המדריך" },
-      { value: d.organization, label: "ארגון" },
-      { value: d.role, label: "תפקיד" },
-      { value: d.contact_phone, label: "טלפון ליצירת קשר" },
-      { value: d.course_type, label: "סוג קורס" },
-      { value: d.sector, label: "מגזר" },
-      { value: d.gender_separation, label: "הפרדה מגדרית" },
-    ];
-
-    const firstMissing = fields.find((field) => !field.value.trim());
-    if (firstMissing) {
-      // Defer scroll until red borders are painted.
-      requestAnimationFrame(() => {
-        document
-          .querySelector(".field-invalid")
-          ?.scrollIntoView({ behavior: "smooth", block: "center" });
-      });
-      alert("חסרים שדות חובה (מוקפים באדום)");
+    if (missingRequired(identityFields())) {
+      persistWizardStep(0);
+      showMissingFields();
+      return false;
+    }
+    if (missingRequired(audienceFields())) {
+      persistWizardStep(1);
+      showMissingFields();
+      return false;
+    }
+    if (hasScheduleError()) {
+      persistWizardStep(1);
       return false;
     }
     return true;
@@ -311,20 +426,20 @@ export function CourseForm() {
       "w-full rounded-lg border bg-white text-gray-900 focus:ring-2 focus:border-transparent outline-none transition-all",
       missing
         ? "border-red-500 focus:ring-red-400 field-invalid"
-        : "border-gray-200 focus:ring-primary",
+        : "border-gray-200 focus:ring-course",
       extra,
     ]
       .filter(Boolean)
       .join(" ");
   };
 
-  const generateBanner = async () => {
+  const generateBanner = async (revisionNote?: string) => {
     if (!validateForm()) return;
 
     const prefs = courseData.design_preferences;
 
     if (prefs.source === "upload" && !prefs.uploaded_flyer_url) {
-      alert("יש להעלות פלאייר / תמונה לפני המשך");
+      toast("יש להעלות פלאייר / תמונה לפני המשך", "error");
       return;
     }
 
@@ -353,6 +468,12 @@ export function CourseForm() {
       return;
     }
 
+    // Only the logos or the course details changed: reuse the saved scene (no new AI picture).
+    const reuseSceneUrl =
+      !revisionNote && canReuseScene(prefs, courseData.generated_assets)
+        ? courseData.generated_assets.background_url
+        : undefined;
+
     // Cancel any previous in-flight generation before starting a new one.
     bannerAbortRef.current?.abort();
     const abortController = new AbortController();
@@ -380,12 +501,15 @@ export function CourseForm() {
             prefs.source === "upload"
               ? prefs.uploaded_flyer_thumb_url || ""
               : "",
-          background_url: "",
-          background_thumb_url: "",
+          background_url: reuseSceneUrl ? prev.generated_assets.background_url : "",
+          background_thumb_url: reuseSceneUrl ? prev.generated_assets.background_thumb_url : "",
           session_id:
             prefs.source === "upload"
               ? prev.generated_assets.session_id
               : undefined,
+          // A plain generation gives a fresh correction round; a correction spends it.
+          // Putting the logos or details on the same scene again keeps the state as it was.
+          revision_used: reuseSceneUrl ? prev.generated_assets.revision_used : false,
         },
       };
       saveToStorage(updated);
@@ -400,7 +524,7 @@ export function CourseForm() {
         body: JSON.stringify({
           course: {
             title_he: courseData.course_details.title,
-            subtitle_he: courseData.course_details.description.slice(0, 80),
+            subtitle_he: (courseData.course_details.subtitle ?? "").trim(),
             duration: courseData.course_details.duration,
             schedule: {
               ...courseData.course_details.schedule,
@@ -410,8 +534,16 @@ export function CourseForm() {
               ),
             },
             location: courseData.course_details.location,
+            description: courseData.course_details.description,
+            course_type: courseData.course_details.course_type,
+            audience_category: courseData.course_details.audience_category,
+            age_range: courseData.course_details.age_range,
+            sector: courseData.course_details.sector,
+            gender_separation: courseData.course_details.gender_separation,
           },
           design: prefs,
+          revision: revisionNote ? { note: revisionNote } : undefined,
+          recompose: reuseSceneUrl ? { sceneUrl: reuseSceneUrl } : undefined,
           branding: {
             logos: courseData.branding.logos || [],
             colors: {
@@ -419,7 +551,12 @@ export function CourseForm() {
               accent: courseData.branding.theme.overrides.accent,
             },
           },
-          sessionId: courseData.generated_assets.session_id,
+          // Fresh session for every AI generation. Reusing the old one overwrote the same
+          // storage path, and the long-cached URL kept showing the previous image.
+          sessionId:
+            prefs.source === "upload"
+              ? courseData.generated_assets.session_id
+              : undefined,
         }),
       });
 
@@ -435,6 +572,7 @@ export function CourseForm() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let gotResult = false;
 
       while (true) {
         if (abortController.signal.aborted) {
@@ -463,6 +601,7 @@ export function CourseForm() {
             } else if (event.type === "retry") {
               setBannerStatus(event.message);
             } else if (event.type === "result" && event.ok) {
+              gotResult = true;
               const { banner, bannerThumb, background, backgroundThumb, sessionId, colors } = event;
 
               setCourseData((prev) => {
@@ -475,6 +614,10 @@ export function CourseForm() {
                     background_url: background,
                     background_thumb_url: backgroundThumb,
                     session_id: sessionId,
+                    revision_used: reuseSceneUrl
+                      ? Boolean(prev.generated_assets.revision_used)
+                      : Boolean(revisionNote),
+                    scene_sig: sceneSignature(prefs),
                   },
                   branding: {
                     ...prev.branding,
@@ -502,6 +645,10 @@ export function CourseForm() {
           }
         }
       }
+      // The connection can close without a picture and without an error (timeout): say so.
+      if (!gotResult && !abortController.signal.aborted) {
+        throw new Error("לא נוצרה תמונה. לחצו שוב על יצירת באנר, או העלו תמונה משלכם.");
+      }
     } catch (error) {
       const isAbort =
         (error instanceof DOMException && error.name === "AbortError") ||
@@ -513,7 +660,7 @@ export function CourseForm() {
         setBannerError("");
       } else {
         console.error("Banner generation error:", error);
-        const msg = error instanceof Error ? error.message : "Unknown error";
+        const msg = hebrewError(error, "יצירת הבאנר נכשלה. נסו שוב, או העלו תמונה משלכם.");
         setBannerError(msg);
         setBannerStatus("");
         setBannerProgress(0);
@@ -534,7 +681,7 @@ export function CourseForm() {
     const assets = courseData.generated_assets;
 
     if (prefs.source === "upload" && !prefs.uploaded_flyer_url) {
-      alert("יש להעלות פלאייר / תמונה לפני המשך");
+      toast("יש להעלות פלאייר / תמונה לפני המשך", "error");
       return;
     }
 
@@ -555,54 +702,95 @@ export function CourseForm() {
         };
         setIsSaving(true);
         saveToStorage(updated);
+        persistWizardStep(2);
         router.push("/create/config");
         return;
       }
-    } else if (!assets.banner_url && !assets.background_url) {
+    } else if (!assets.banner_url && (reopened || !assets.background_url)) {
       const ok = confirm(
-        "עדיין לא נוצרו באנר/רקע. להמשיך בכל זאת לדף ההגדרות?"
+        "עדיין אין תמונה לבאנר.\nבטוחים שרוצים להמשיך בלי תמונה?"
       );
       if (!ok) return;
     }
 
     setIsSaving(true);
     saveToStorage(courseData);
+    persistWizardStep(2);
 
     // Navigate to config page
     router.push("/create/config");
+  };
+
+  // A copy of an earlier activity: say what is left to do.
+  const reopened = Boolean((courseData as { reopened_from?: string }).reopened_from);
+
+  const advanceWizard = () => {
+    if (wizardStep === 0) {
+      setShowValidation(true);
+      if (missingRequired(identityFields())) {
+        showMissingFields();
+        return;
+      }
+      goToWizardStep(1);
+      return;
+    }
+    if (wizardStep === 1) {
+      setShowValidation(true);
+      if (missingRequired(audienceFields())) {
+        showMissingFields();
+        return;
+      }
+      if (hasScheduleError()) return;
+      goToWizardStep(2);
+      return;
+    }
+    goToNextStep();
   };
 
   // Show loading state until client-side hydration is complete
   if (!isMounted) {
     return (
       <div className="flex items-center justify-center py-20">
-        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-course border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 items-start">
+    <div>
+      <CreateWizardProgress step={(wizardStep + 1) as 1 | 2 | 3} />
+      <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 items-start">
       {/* Form Section */}
       <div className="flex-1 w-full lg:w-2/3 space-y-8">
-        <form className="space-y-8">
-          {/* Course Details */}
+        <form className="space-y-8" onSubmit={(e) => e.preventDefault()}>
+          {reopened && !courseData.generated_assets.banner_url && (
+            <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm p-4">
+              {wizardStep < 2
+                ? "פתחתם שוב מענה קודם: הכל הועתק וניתן לשינוי. בחרו תאריכים חדשים, ובשלב העיצוב עדכנו את הבאנר."
+                : canReuseScene(courseData.design_preferences, courseData.generated_assets)
+                  ? "לחצו על \"צור\" למטה: אותה תמונה תקבל את התאריכים, הפרטים והלוגואים החדשים."
+                  : "הבאנר הקודם לא הועתק כי התאריך הישן כתוב בתוכו. צרו תמונה חדשה או העלו אחת."}
+            </p>
+          )}
+
+          {wizardStep < 2 && (
           <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-200">
             <div className="mb-8">
               <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                פרטי ההכשרה
+                {wizardStep === 0 ? "פרטי המענה" : "קהל ולוח זמנים"}
               </h1>
               <p className="text-gray-500">
-                מלא את הפרטים הבסיסיים של ההכשרה/התוכנית. פרטים אלו יופיעו בדף
-                הקורס ובחומרי השיווק.
+                {wizardStep === 0
+                  ? "מלא את הפרטים הבסיסיים של המענה. פרטים אלו יופיעו בדף המענה ובחומרי השיווק."
+                  : "מי משתתף, מתי ואיפה מתקיים המענה."}
               </p>
             </div>
 
             <div className="space-y-6">
-              {/* Title */}
+              <div className={wizardStep === 0 ? "space-y-6" : "hidden"}>
               <label className="flex flex-col gap-2">
                 <span className="text-sm font-semibold text-gray-900">
-                  שם ההכשרה/התוכנית <span className="text-red-500">*</span>
+                  שם המענה <span className="text-red-500">*</span>
                 </span>
                 <input
                   type="text"
@@ -617,10 +805,34 @@ export function CourseForm() {
                 />
               </label>
 
+              {/* Flyer subtitle: separate from the description, which stays on the website */}
+              <label className="flex flex-col gap-2">
+                <span className="text-sm font-semibold text-gray-900">
+                  כותרת משנה לפלאייר
+                </span>
+                <span className="text-xs text-gray-500">
+                  משפט קצר שמופיע מתחת לכותרת בפלאייר. אפשר להשאיר ריק.
+                </span>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={courseData.course_details.subtitle ?? ""}
+                  onChange={(e) => updateCourseDetails("subtitle", e.target.value)}
+                  className={fieldClass(
+                    courseData.course_details.subtitle ?? "",
+                    "h-12 px-4 placeholder:text-gray-400"
+                  )}
+                  placeholder="למשל: מרחב בטוח בטבע"
+                />
+              </label>
+
               {/* Description */}
               <label className="flex flex-col gap-2">
                 <span className="text-sm font-semibold text-gray-900">
-                  תיאור הקורס <span className="text-red-500">*</span>
+                  תיאור המענה <span className="text-red-500">*</span>
+                </span>
+                <span className="text-xs text-gray-500">
+                  מופיע בדף הנחיתה באתר, לא בפלאייר.
                 </span>
                 <textarea
                   value={courseData.course_details.description}
@@ -631,17 +843,23 @@ export function CourseForm() {
                     courseData.course_details.description,
                     "p-4 resize-none placeholder:text-gray-400"
                   )}
-                  placeholder="פרט על מה נלמד בקורס, למי הוא מתאים ומה הערך המוסף..."
+                  placeholder="פרט על המענה: מה קורה בו, למי הוא מתאים ומה הערך המוסף..."
                   rows={4}
                   required
                 />
               </label>
 
+              </div>
+
+              <div className={wizardStep === 1 ? "space-y-6" : "hidden"}>
               {/* Dates */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <label className="flex flex-col gap-2">
                   <span className="text-sm font-semibold text-gray-900">
-                    תאריך פתיחה <span className="text-red-500">*</span>
+                    תאריך פתיחה{" "}
+                    {courseData.course_details.course_type !== "year_round" && (
+                      <span className="text-red-500">*</span>
+                    )}
                   </span>
                   <input
                     type="date"
@@ -651,8 +869,21 @@ export function CourseForm() {
                       courseData.course_details.schedule.start_date,
                       "h-12 px-4"
                     )}
-                    required
+                    required={courseData.course_details.course_type !== "year_round"}
                   />
+                  {courseData.course_details.course_type === "year_round" && (
+                    <span className="text-xs text-gray-400">
+                      מענה פתוח כל השנה: אפשר להשאיר ריק ולמלא רק ימים, שעות, איש קשר וכתובת
+                    </span>
+                  )}
+                  {registrationState === "closed" && (
+                    <span
+                      role="status"
+                      className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2"
+                    >
+                      תאריך הפתיחה כבר עבר: הדף יסומן &quot;ההרשמה נסגרה&quot; ולא יציג טופס הרשמה. אפשר להוסיף נרשמים ידנית בעמוד &quot;נרשמים&quot; של המענה.
+                    </span>
+                  )}
                 </label>
 
                 <label className="flex flex-col gap-2">
@@ -663,11 +894,27 @@ export function CourseForm() {
                     type="date"
                     value={courseData.course_details.schedule.end_date}
                     onChange={(e) => updateSchedule("end_date", e.target.value)}
-                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all"
                   />
                   <span className="text-xs text-gray-400">
                     ניתן להשאיר ריק אם התוכנית פתוחה על השנה
                   </span>
+                  {isEndDateBeforeStart(
+                    courseData.course_details.schedule.start_date,
+                    courseData.course_details.schedule.end_date
+                  ) && (
+                    <span role="alert" className="text-xs text-red-600">
+                      {END_DATE_ERROR}
+                    </span>
+                  )}
+                  {registrationState === "ended" && (
+                    <span
+                      role="status"
+                      className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-900 p-2"
+                    >
+                      תאריך הסיום כבר עבר. אפשר להעלות בדיעבד: הפעילות תסומן כהסתיימה והדף לא יציג טופס הרשמה. אפשר להוסיף נרשמים ידנית בעמוד &quot;נרשמים&quot;.
+                    </span>
+                  )}
                 </label>
               </div>
 
@@ -681,10 +928,12 @@ export function CourseForm() {
                   onChange={(e) =>
                     updateSchedule("interview_date", e.target.value)
                   }
-                  className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                  className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all"
                 />
               </label>
+              </div>
 
+              <div className={wizardStep === 0 ? "space-y-6" : "hidden"}>
               {/* Instructor / org metadata */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <label className="flex flex-col gap-2">
@@ -705,24 +954,11 @@ export function CourseForm() {
                     required
                   />
                 </label>
-                <label className="flex flex-col gap-2">
-                  <span className="text-sm font-semibold text-gray-900">
-                    ארגון <span className="text-red-500">*</span>
-                  </span>
-                  <input
-                    type="text"
-                    value={courseData.course_details.organization}
-                    onChange={(e) =>
-                      updateCourseDetails("organization", e.target.value)
-                    }
-                    className={fieldClass(
-                      courseData.course_details.organization,
-                      "h-12 px-4 placeholder:text-gray-400"
-                    )}
-                    placeholder="שם הארגון"
-                    required
-                  />
-                </label>
+                <ProgramAreaPicker
+                  required
+                  value={courseData.course_details.program_areas ?? []}
+                  onChange={updateProgramAreas}
+                />
                 <label className="flex flex-col gap-2">
                   <span className="text-sm font-semibold text-gray-900">
                     תפקיד <span className="text-red-500">*</span>
@@ -747,7 +983,7 @@ export function CourseForm() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <label className="flex flex-col gap-2">
                   <span className="text-sm font-semibold text-gray-900">
-                    טלפון ליצירת קשר <span className="text-red-500">*</span>
+                    טלפון ליצירת קשר
                   </span>
                   <input
                     type="tel"
@@ -755,12 +991,8 @@ export function CourseForm() {
                     onChange={(e) =>
                       updateCourseDetails("contact_phone", e.target.value)
                     }
-                    className={fieldClass(
-                      courseData.course_details.contact_phone,
-                      "h-12 px-4 placeholder:text-gray-400"
-                    )}
+                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all placeholder:text-gray-400"
                     placeholder="050-0000000"
-                    required
                   />
                 </label>
                 <label className="flex flex-col gap-2">
@@ -773,16 +1005,42 @@ export function CourseForm() {
                     onChange={(e) =>
                       updateCourseDetails("contact_email", e.target.value)
                     }
-                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all placeholder:text-gray-400"
+                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all placeholder:text-gray-400"
                     placeholder="name@example.com"
                   />
                 </label>
               </div>
+              <div className="flex items-start justify-between gap-4 rounded-xl border border-gray-200 bg-white p-4">
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">פרסום הפרטים גם באתר לנוער</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {courseData.course_details.show_contact_public !== false
+                      ? "דלוק: הטלפון של איש הקשר מופיע בדף המענה, יחד עם פרסום המענה."
+                      : "כבוי: הפרטים לא מוצגים לנוער. רכזים ומדריכים מחוברים רואים אותם."}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    אפשר לכתוב כאן גם את הפרטים של רכז או רכזת אחרים, ולא חובה להציג את הפרטים שלך.
+                  </p>
+                </div>
+                <Switch
+                  label="פרסום הפרטים גם באתר לנוער"
+                  checked={courseData.course_details.show_contact_public !== false}
+                  onChange={(checked) =>
+                    setCourseData((prev) => {
+                      const updated = { ...prev, course_details: { ...prev.course_details, show_contact_public: checked } };
+                      saveToStorage(updated);
+                      return updated;
+                    })
+                  }
+                />
+              </div>
+              </div>
 
+              <div className={wizardStep === 1 ? "space-y-6" : "hidden"}>
               {/* Course type */}
               <label className="flex flex-col gap-2">
                 <span className="text-sm font-semibold text-gray-900">
-                  סוג קורס <span className="text-red-500">*</span>
+                  סוג מענה <span className="text-red-500">*</span>
                 </span>
                 <select
                   value={courseData.course_details.course_type}
@@ -798,7 +1056,7 @@ export function CourseForm() {
                   )}
                   required
                 >
-                  <option value="">בחר סוג קורס</option>
+                  <option value="">בחר סוג מענה</option>
                   {COURSE_TYPE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
@@ -818,7 +1076,7 @@ export function CourseForm() {
                     onChange={(e) =>
                       updateCourseDetails("duration", e.target.value)
                     }
-                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none"
                   >
                     <option value="">לא צוין</option>
                     {Array.from({ length: 24 }, (_, i) => i + 1).map((num) => (
@@ -847,7 +1105,7 @@ export function CourseForm() {
                     required
                   >
                     <option value="">בחר קהל יעד</option>
-                    {AUDIENCE_CATEGORY_OPTIONS.map((opt) => (
+                    {COURSE_AUDIENCE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>
@@ -866,7 +1124,7 @@ export function CourseForm() {
                   onChange={(e) =>
                     updateCourseDetails("age_range", e.target.value)
                   }
-                  className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all placeholder:text-gray-400"
+                  className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all placeholder:text-gray-400"
                   placeholder="למשל: 16–18 / 18–25"
                 />
               </label>
@@ -901,7 +1159,7 @@ export function CourseForm() {
 
                 <label className="flex flex-col gap-2">
                   <span className="text-sm font-semibold text-gray-900">
-                    האם הקורס בהפרדה מגדרית?{" "}
+                    האם המענה בהפרדה מגדרית?{" "}
                     <span className="text-red-500">*</span>
                   </span>
                   <select
@@ -956,7 +1214,7 @@ export function CourseForm() {
                         }}
                         className={`w-12 h-12 rounded-lg border-2 font-semibold hover-chip ${
                           isSelected
-                            ? "bg-primary border-primary text-gray-900"
+                            ? "bg-course border-course text-gray-900"
                             : "bg-white border-gray-200 text-gray-600"
                         }`}
                       >
@@ -987,7 +1245,7 @@ export function CourseForm() {
                         : e.target.value;
                       updateSchedule("time", newTime);
                     }}
-                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all"
                   />
                 </label>
 
@@ -1009,8 +1267,13 @@ export function CourseForm() {
                         : e.target.value;
                       updateSchedule("time", newTime);
                     }}
-                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                    className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all"
                   />
+                  {isEndTimeNotAfterStart(courseData.course_details.schedule.time) && (
+                    <span role="alert" className="text-xs text-red-600">
+                      {END_TIME_ERROR}
+                    </span>
+                  )}
                 </label>
               </div>
 
@@ -1023,14 +1286,16 @@ export function CourseForm() {
                   onChange={(e) =>
                     updateCourseDetails("location", e.target.value)
                   }
-                  className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all placeholder:text-gray-400"
+                  className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all placeholder:text-gray-400"
                   placeholder="למשל: זום / תל אביב, דרך בגין 12"
                 />
               </label>
             </div>
+            </div>
           </div>
+          )}
 
-          {/* Design Preferences */}
+          {wizardStep === 2 && (
           <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-200">
             <div className="mb-8">
               <h2 className="text-xl font-bold text-gray-900 mb-2">
@@ -1048,6 +1313,10 @@ export function CourseForm() {
               />
 
               <DesignGuidePanel
+                textLength={
+                  courseData.course_details.title.length +
+                  (courseData.course_details.subtitle ?? "").length
+                }
                 prefs={courseData.design_preferences}
                 sessionId={courseData.generated_assets.session_id}
                 onChange={updateDesignPreferences}
@@ -1089,13 +1358,13 @@ export function CourseForm() {
                     <button
                       type="button"
                       onClick={() => void generateBanner()}
-                      className="px-5 h-11 bg-primary text-gray-900 text-sm font-bold rounded-lg shadow-sm shadow-primary/20 hover-nudge"
+                      className="av-btn av-btn-primary"
                     >
                       {courseData.design_preferences.source === "upload" &&
                       courseData.design_preferences.background_mode ===
                         "same_as_flyer"
                         ? "החל תמונה"
-                        : "צור עם AI"}
+                        : "צור"}
                     </button>
                   )}
                 </div>
@@ -1104,21 +1373,42 @@ export function CourseForm() {
                   courseData.design_preferences.background_mode ===
                     "same_as_flyer"
                     ? "התמונה שהעלית תשמש כבאנר וכרקע לדף הנחיתה."
-                    : "ניצור תמונות לפי פרטי הקורס והעדפות העיצוב שנבחרו."}
+                    : "ניצור תמונות לפי פרטי המענה והעדפות העיצוב שנבחרו."}
                 </p>
               </div>
             </div>
           </div>
+          )}
 
           {/* Actions */}
-          <div className="flex flex-col sm:flex-row items-center justify-end gap-4 pt-4">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4">
+            {wizardStep > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  goToWizardStep((wizardStep - 1) as CreateWizardStepIndex)
+                }
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 h-12 bg-white text-gray-900 text-base font-bold rounded-lg border border-gray-200 hover-nudge"
+              >
+                <span className="material-symbols-outlined">arrow_forward</span>
+                <span>חזור</span>
+              </button>
+            ) : (
+              <span />
+            )}
             <button
               type="button"
               disabled={isSaving}
-              onClick={goToNextStep}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 h-12 bg-primary text-gray-900 text-base font-bold rounded-lg shadow-sm shadow-primary/20 hover-nudge disabled:opacity-50"
+              onClick={advanceWizard}
+              className="av-btn av-btn-primary w-full sm:w-auto"
             >
-              <span>{isSaving ? "שומר..." : "הבא: הגדרות דף נחיתה"}</span>
+              <span>
+                {isSaving
+                  ? "שומר..."
+                  : wizardStep === 2
+                    ? "הבא: הגדרות דף נחיתה"
+                    : "הבא"}
+              </span>
               <span className="material-symbols-outlined rtl:rotate-180">
                 arrow_forward
               </span>
@@ -1127,11 +1417,25 @@ export function CourseForm() {
         </form>
       </div>
 
-      {/* Preview Section */}
+      {wizardStep === 2 && (
       <div className="w-full lg:w-1/3 lg:sticky lg:top-8">
         <BannerPreview
           bannerUrl={courseData.generated_assets.banner_url}
           backgroundUrl={courseData.generated_assets.background_url}
+          focus={focusFor(courseData.generated_assets)}
+          onFocusChange={(next) =>
+            setCourseData((prev) => {
+              const updated = {
+                ...prev,
+                generated_assets: {
+                  ...prev.generated_assets,
+                  background_focus: { url: prev.generated_assets.background_url ?? "", ...next },
+                },
+              };
+              saveToStorage(updated);
+              return updated;
+            })
+          }
           isLoading={isGenerating}
           status={bannerStatus}
           progress={bannerProgress}
@@ -1139,7 +1443,20 @@ export function CourseForm() {
           error={bannerError}
           onCancel={cancelBannerGeneration}
         />
+        <div className="mt-4">
+          <BannerRevision
+            used={Boolean(courseData.generated_assets.revision_used)}
+            hasBanner={
+              Boolean(courseData.generated_assets.banner_url) &&
+              courseData.design_preferences.source === "generate"
+            }
+            busy={isGenerating}
+            onSubmit={(note) => void generateBanner(note)}
+          />
+        </div>
       </div>
+      )}
+    </div>
     </div>
   );
 }

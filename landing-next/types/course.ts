@@ -29,13 +29,15 @@ export type CourseType = "one_time" | "training" | "year_round";
 export type GenderSeparation = "men_only" | "women_only" | "everyone";
 
 /** Community / audience sector shown on landings (extensible). */
-export type Sector = "haredi" | "east_jerusalem" | "general";
+export type Sector = "haredi" | "religious" | "east_jerusalem" | "general";
 
 /** Primary audience category for create flow (extensible). */
-export type AudienceCategory = "youth" | "young_adults";
+export type AudienceCategory = "youth" | "young_adults" | "guides";
 
 export interface CourseDetails {
   title: string;
+  /** Short line under the title on the flyer (the description stays on the website). */
+  subtitle?: string;
   description: string;
   duration: string;
   /** Display label derived from audience category, e.g. "נוער" */
@@ -45,9 +47,13 @@ export interface CourseDetails {
   location: string;
   instructor_name: string;
   organization: string;
+  /** Where in the youth-promotion division the activity comes from (multi-select). */
+  program_areas?: string[];
   role: string;
   contact_phone: string;
   contact_email: string;
+  /** Show the contact details on the public (youth) site. Missing = shown. */
+  show_contact_public?: boolean;
   course_type: CourseType | "";
   age_range: string;
   sector: Sector | "";
@@ -87,6 +93,8 @@ export interface DesignPreferences {
   /** Composition ids (currently single due to conflicts) */
   compositions: string[];
   color_mode: ColorMode;
+  /** Free creation (composition "free"): what the person wants, in their own words. */
+  free_brief?: string;
   manual_colors?: [string, string, string, string];
   palette_ids?: string[];
 }
@@ -101,7 +109,7 @@ export interface ThemeColors {
 
 export interface Branding {
   logo: Logo | null; // Deprecated - use logos instead
-  logos: Logo[]; // Up to 3 logos for banner integration
+  logos: Logo[]; // Up to 4 logos for banner integration
   theme: {
     theme_id: string;
     font_stack_id: string;
@@ -117,6 +125,8 @@ export interface Branding {
 }
 
 export interface GeneratedAssets {
+  /** Position of the landing background; `url` says which picture it was chosen for. */
+  background_focus?: { url: string; x: number; y: number; zoom: number };
   banner_url?: string;
   banner_thumb_url?: string;
   background_url?: string;
@@ -126,11 +136,26 @@ export interface GeneratedAssets {
    * Storage files from tmp/{sessionId}/ -> courses/{landingId}/.
    */
   session_id?: string;
+  /** The single AI correction round was used on the current banner. */
+  revision_used?: boolean;
+  /** Which design choices the saved scene (background image) was made with; see sceneSignature. */
+  scene_sig?: string;
 }
 
 export interface LandingConfig {
+  /** Send the registrant a confirmation email after registering (default off). */
+  notify_registrants?: boolean;
+  /** Remove the email field from the registration form. */
+  hide_email?: boolean;
+  /** Extra registration questions. */
+  custom_questions?: import("@/lib/landings/custom-questions").CustomQuestion[];
   extended_description: string;
   requires_interview: boolean;
+  /** Typed in the creation screen, saved to the activity right after it is created. */
+  interview_times?: import("@/lib/landings/interview-time").InterviewConfig;
+  interview_questions?: import("@/lib/landings/custom-questions").CustomQuestion[];
+  finish_questions?: import("@/lib/landings/custom-questions").CustomQuestion[];
+  follow_questions?: import("@/lib/landings/custom-questions").CustomQuestion[];
   referral_options: string[];
   /** Free-text FAQ shown on the landing page (optional). */
   faq_text?: string;
@@ -140,6 +165,10 @@ export interface LandingConfig {
   show_partner_logos?: boolean;
   /** External payment URL for a CTA on the landing (optional). */
   payment_link?: string;
+  /** When true the course is not listed in the gallery (link only). */
+  hidden?: boolean;
+  /** Email of an existing guide to add as co-guide on creation (optional). */
+  co_guide_email?: string;
 }
 
 /** Structured filter metadata for dashboard discoverability. */
@@ -164,10 +193,33 @@ export interface DashboardMetadata {
   gender_separation?: GenderSeparation | null;
 }
 
+/** "מאיפה בקידום?" choices. Stored as these labels. */
+export const PROGRAM_AREA_OPTIONS: string[] = [
+  "אזור דרום",
+  "אזור מערב",
+  "אזור מרכז",
+  "אזור צפון",
+  "אזור מזרח",
+  "תחום דתי לאומי",
+  "תחום התמכרויות",
+  "תחום עבודה קבוצתית (עירוני)",
+  'מקב"ץ',
+  "מענה",
+  "מדיה",
+  "השכלה",
+  "חדשנות",
+  "פיתוח מקצועי והדרכה",
+];
+
+export function cleanProgramAreas(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return PROGRAM_AREA_OPTIONS.filter((o) => value.includes(o));
+}
+
 export const COURSE_TYPE_OPTIONS: { value: CourseType; label: string }[] = [
   { value: "one_time", label: "אירועים (חד פעמי)" },
   { value: "training", label: "הכשרה/קבוצה" },
-  { value: "year_round", label: "קבוע (כל השנה)" },
+  { value: "year_round", label: "מענה (פתוח כל השנה)" },
 ];
 
 export const AUDIENCE_CATEGORY_OPTIONS: {
@@ -179,6 +231,18 @@ export const AUDIENCE_CATEGORY_OPTIONS: {
   { value: "young_adults", label: "צעירים", tag: "young_adults" },
 ];
 
+/**
+ * Audience choices in the create form. Includes "guides" (מדריכים), which is
+ * never offered as a gallery filter and never listed in the gallery.
+ */
+export const COURSE_AUDIENCE_OPTIONS: {
+  value: AudienceCategory;
+  label: string;
+}[] = [
+  ...AUDIENCE_CATEGORY_OPTIONS,
+  { value: "guides", label: "מדריכים" },
+];
+
 export const GENDER_SEPARATION_OPTIONS: {
   value: GenderSeparation;
   label: string;
@@ -188,38 +252,48 @@ export const GENDER_SEPARATION_OPTIONS: {
   { value: "everyone", label: "כולם" },
 ];
 
+/** Audiences that exist today. Used for filters and pickers. */
 export const TARGET_AUDIENCE_OPTIONS: { value: TargetAudienceTag; label: string }[] = [
   { value: "youth", label: "נוער" },
   { value: "young_adults", label: "צעירים" },
-  { value: "adults", label: "מבוגרים" },
-  { value: "seniors", label: "גיל הזהב" },
-  { value: "parents", label: "הורים" },
-  { value: "professionals", label: "אנשי מקצוע" },
-  { value: "students", label: "סטודנטים" },
-  { value: "general", label: "כללי" },
 ];
+
+/** Display names for every tag, including old ones that may still sit on old courses. */
+export const TARGET_AUDIENCE_LABELS: Record<string, string> = {
+  youth: "נוער",
+  young_adults: "צעירים",
+  adults: "מבוגרים",
+  seniors: "גיל הזהב",
+  parents: "הורים",
+  professionals: "אנשי מקצוע",
+  students: "סטודנטים",
+  general: "כללי",
+};
 
 export const SECTOR_OPTIONS: { value: Sector; label: string }[] = [
   { value: "haredi", label: "חרדים" },
+  { value: "religious", label: "דתי" },
   { value: "east_jerusalem", label: "מזרח העיר" },
   { value: "general", label: "כללי" },
 ];
 
-/** Gallery availability filter (replaces bare "open from" date). */
+/** Gallery activity filter. Date controls belong to open_from and active_range. */
 export type AvailabilityFilter =
   | "open"
   | "year_round"
   | "ended"
-  | "open_from";
+  | "open_from"
+  | "active_range";
 
 export const AVAILABILITY_FILTER_OPTIONS: {
   value: AvailabilityFilter;
   label: string;
 }[] = [
-  { value: "open", label: "פתוחים" },
-  { value: "year_round", label: "קבוע (כל השנה)" },
+  { value: "open", label: "פתוחים כעת" },
+  { value: "year_round", label: "מענה (פתוח כל השנה)" },
   { value: "ended", label: "הסתיימו" },
   { value: "open_from", label: "פתוחים מ-" },
+  { value: "active_range", label: "פעילים בטווח זמן" },
 ];
 
 /** Build legacy `schedule.dates` display string from structured dates. */
@@ -281,6 +355,7 @@ export const defaultCourseData: CourseData = {
     role: "",
     contact_phone: "",
     contact_email: "",
+    show_contact_public: true,
     course_type: "",
     age_range: "",
     sector: "",
