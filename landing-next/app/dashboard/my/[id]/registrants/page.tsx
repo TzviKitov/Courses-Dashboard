@@ -8,16 +8,16 @@ import { userCanManageLanding } from "@/lib/auth/admin";
 import { REGISTRATION_SELECT, REGISTRATION_SELECT_WITH_NOTES } from "@/lib/followups/access";
 import { viewerCanSeeSensitiveNotes } from "@/lib/security/sensitive-notes";
 import { CourseEditTabs } from "@/components/dashboard/CourseEditTabs";
-import {
-  computeFollowupDueDates,
-  isFormWindowOpen,
-} from "@/lib/followups/dates";
+import { OverviewTable } from "@/components/followups/OverviewTable";
+import { loadFollowup } from "@/lib/followups/store";
 import type {
   RegistrationAttachmentRow,
   RegistrationRow,
 } from "@/lib/supabase/types";
 import { formatSlot } from "@/lib/landings/interview-time";
 import { cleanQuestions } from "@/lib/landings/custom-questions";
+import { canSeeInterviewAnswers } from "@/lib/landings/interview-auth";
+import { interviewColumns, loadInterviewExport } from "@/lib/landings/interview-export";
 import { RegistrantsTable } from "./RegistrantsTable";
 
 export const dynamic = "force-dynamic";
@@ -74,6 +74,9 @@ export default async function RegistrantsPage({
     interviews[row.registration_id as string] = formatSlot(row.starts_at as string);
   }
 
+  // The same interview columns the Excel file gets (answers and notes only for who may see them).
+  const interview = interviewColumns(await loadInterviewExport(id), await canSeeInterviewAnswers(user, id, landing.owner_id));
+
   const [regsResult, attachmentsResult] = await Promise.all([
     admin
       .from("registrations")
@@ -88,28 +91,22 @@ export default async function RegistrantsPage({
       .eq("landing_id", id),
   ]);
 
-  const dues = computeFollowupDueDates(landing.start_date, landing.end_date);
+  const followup = await loadFollowup(user, id);
 
   return (
     <DashboardShell title="נרשמים למענה">
       <CourseEditTabs landingId={id} active="registrants" />
+      <div className="mb-6"><OverviewTable landingId={id} people={followup.people} /></div>
       <RegistrantsTable
         landingId={id}
         questions={cleanQuestions((landing.form as { customQuestions?: unknown } | null)?.customQuestions)}
         interviews={interviews}
+        interviewHeader={interview.header}
+        interviewRows={Object.fromEntries(((regsResult.data ?? []) as unknown as RegistrationRow[]).map((r) => [r.id, interview.row(r.id)]))}
+        interviewCards={(landing.form as { requiresInterview?: boolean } | null)?.requiresInterview === true}
         title={(landing.course as { title?: string })?.title ?? ""}
         items={(regsResult.data ?? []) as unknown as RegistrationRow[]}
         attachments={(attachmentsResult.data ?? []) as unknown as RegistrationAttachmentRow[]}
-        windows={{
-          form1: isFormWindowOpen(dues.form1),
-          form2: isFormWindowOpen(dues.form2),
-          form3: isFormWindowOpen(dues.form3),
-        }}
-        dueDates={{
-          form1: dues.form1?.toISOString().slice(0, 10) ?? null,
-          form2: dues.form2?.toISOString().slice(0, 10) ?? null,
-          form3: dues.form3?.toISOString().slice(0, 10) ?? null,
-        }}
         canViewNotes={canNotes}
       />
     </DashboardShell>

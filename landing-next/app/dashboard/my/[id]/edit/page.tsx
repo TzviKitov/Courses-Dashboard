@@ -1,3 +1,4 @@
+import { loadStageQuestions } from "@/lib/followups/questions";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -49,6 +50,10 @@ export default async function EditCoursePage({
   if (!landing || !(await userCanManageLanding(user, id, landing.owner_id))) {
     notFound();
   }
+
+  const stage = await loadStageQuestions(id);
+  // missing before the interview tables exist: then there are simply no questions yet
+  const { data: interview } = await getSupabaseAdmin().from("interview_settings").select("questions").eq("landing_id", id).maybeSingle();
 
   const course = (landing.course ?? {}) as Course;
   const schedule = course.schedule ?? {};
@@ -109,6 +114,11 @@ export default async function EditCoursePage({
       <EditCourseForm
         landingId={id}
         initial={initial}
+        initialInterviewQuestions={cleanQuestions(interview?.questions)}
+        initialStageQuestions={{
+          finish: stage.questions.filter((q) => q.stage === "finish" && q.only === null),
+          follow: stage.questions.filter((q) => q.stage === "follow" && q.only === null),
+        }}
         hiddenLocked={isNonGalleryAudience(course.audienceCategory)}
       />
     </DashboardShell>

@@ -6,8 +6,6 @@ import {
   REGISTRATION_FILE_MAX_BYTES,
   REGISTRATION_FILE_MAX_COUNT,
   REGISTRATION_FILES_BUCKET,
-  computeFollowupDueDates,
-  isFormWindowOpen,
 } from "@/lib/followups/dates";
 import {
   detectFileKind,
@@ -18,7 +16,7 @@ import { logAuditEvent } from "@/lib/security/audit";
 import { ATTACHMENT_LIST_SELECT } from "@/lib/security/sensitive-notes";
 
 /**
- * POST multipart: file upload for a registrant (form 1 attachments).
+ * POST multipart: file upload for a registrant (attached while deciding on acceptance).
  * DELETE ?attachmentId=...
  */
 export async function POST(
@@ -35,17 +33,6 @@ export async function POST(
   }
   const access = await requireLandingAccess(user, id);
   if ("error" in access) return access.error;
-
-  const dues = computeFollowupDueDates(
-    access.landing.start_date,
-    access.landing.end_date
-  );
-  if (!isFormWindowOpen(dues.form1)) {
-    return Response.json(
-      { success: false, error: "Attachments only when form 1 is open" },
-      { status: 403 }
-    );
-  }
 
   const admin = getSupabaseAdmin();
   const { data: reg } = await admin

@@ -1,12 +1,13 @@
 import Link from "next/link";
 
-type Tab = "edit" | "design" | "registrants" | "interviews" | "manage";
+type Tab = "edit" | "design" | "registrants" | "interviews" | "followup" | "manage";
 
 const TABS: { key: Tab; label: string; href: (id: string) => string }[] = [
   { key: "edit", label: "פרטי המענה, דף הנחיתה וההרשמה", href: (id) => `/dashboard/my/${id}/edit` },
   { key: "design", label: "באנר, תמונות ועיצוב", href: (id) => `/dashboard/my/${id}/design` },
   { key: "registrants", label: "נרשמים", href: (id) => `/dashboard/my/${id}/registrants` },
   { key: "interviews", label: "ראיונות", href: (id) => `/dashboard/my/${id}/interviews` },
+  { key: "followup", label: "קבלה, סיום ומעקב", href: (id) => `/dashboard/my/${id}/followup` },
   { key: "manage", label: "ניהול", href: (id) => `/dashboard/my/${id}` },
 ];
 

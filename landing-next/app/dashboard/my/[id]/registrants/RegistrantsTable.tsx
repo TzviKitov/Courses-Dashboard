@@ -22,11 +22,14 @@ interface RegistrantsTableProps {
   title: string;
   items: RegistrationRow[];
   attachments: RegistrationAttachmentRow[];
-  windows: { form1: boolean; form2: boolean; form3: boolean };
-  dueDates: { form1: string | null; form2: string | null; form3: string | null };
   canViewNotes?: boolean;
   /** Interview time per registration id, from the interview calendar. */
   interviews?: Record<string, string>;
+  /** The activity has interviews: link to each person's interview card. */
+  interviewCards?: boolean;
+  /** Interview time, state, answers and notes: a column each, one value list per registration. */
+  interviewHeader?: string[];
+  interviewRows?: Record<string, string[]>;
   /** The activity's own questions: each gets its own column. */
   questions?: CustomQuestion[];
 }
@@ -36,10 +39,11 @@ export function RegistrantsTable({
   title,
   items,
   attachments,
-  windows,
-  dueDates,
   canViewNotes = false,
   interviews = {},
+  interviewCards = false,
+  interviewHeader = [],
+  interviewRows = {},
   questions = [],
 }: RegistrantsTableProps) {
   const router = useRouter();
@@ -108,6 +112,11 @@ export function RegistrantsTable({
     a.click();
   };
 
+  const interviewLink = (regId: string) => (
+    <Link href={`/dashboard/my/${landingId}/interviews?reg=${encodeURIComponent(regId)}`} className="underline font-semibold whitespace-nowrap" style={{ color: "var(--brand-accent)" }}>
+      פתיחה
+    </Link>
+  );
   const cancelReg = (id: string) => {
     const reason = window.prompt("סיבת ביטול ההרשמה (חובה):");
     if (reason === null) return;
@@ -141,8 +150,8 @@ export function RegistrantsTable({
   const answersOf = (row: RegistrationRow) => {
     const { byId, rest } = splitAnswers(questions, row.notes);
     const interview = interviews[row.id];
-    const other = interview ? rest.split("\n").filter((l) => !l.startsWith("ראיון: ")).join("\n") : rest;
-    return { byId, rest: [interview, other].filter(Boolean).join("\n") };
+    const other = interview || interviewHeader.length ? rest.split("\n").filter((l) => !l.startsWith("ראיון: ")).join("\n") : rest;
+    return { byId, rest: [interviewHeader.length ? "" : interview, other].filter(Boolean).join("\n") };
   };
 
   return (
@@ -158,26 +167,15 @@ export function RegistrantsTable({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <FormLink
-            href={`/dashboard/my/${landingId}/forms/1`}
-            label="טופס 1 — קבלה"
-            open={windows.form1}
-            due={dueDates.form1}
-          />
-          <FormLink
-            href={`/dashboard/my/${landingId}/forms/2`}
-            label="טופס 2 — סיום"
-            open={windows.form2}
-            due={dueDates.form2}
-          />
-          <FormLink
-            href={`/dashboard/my/${landingId}/forms/3`}
-            label="טופס 3 — השמה"
-            open={windows.form3}
-            due={dueDates.form3}
-          />
+          <Link
+            href={`/dashboard/my/${landingId}/followup`}
+            className="px-3 py-1.5 text-xs font-medium rounded-md border hover-nudge"
+            style={{ borderColor: "var(--brand-accent)", background: "var(--brand-accent)", color: "#fff" }}
+          >
+            קבלה, סיום ומעקב
+          </Link>
           <a
-            href={`/api/landings/${landingId}/registrations?format=csv`}
+            href={`/api/landings/${landingId}/registrations?format=csv&notes=1`}
             className="px-3 py-1.5 text-xs font-medium rounded-md border hover-nudge"
             style={{ borderColor: "var(--brand-border)", color: "var(--brand-accent)" }}
           >
@@ -204,17 +202,13 @@ export function RegistrantsTable({
               <ManagementRecordCard
                 key={row.id}
                 title={
-                  row.user_id ? (
-                    <Link
-                      href={`/dashboard/my/learners/${row.user_id}`}
+                  <Link
+                      href={`/dashboard/my/${landingId}/registrants/${row.id}`}
                       className="underline hover-wiggle"
                       style={{ color: "var(--brand-accent)" }}
                     >
                       {row.full_name}
                     </Link>
-                  ) : (
-                    row.full_name
-                  )
                 }
                 actions={
                   <button
@@ -235,39 +229,8 @@ export function RegistrantsTable({
                     { label: "הפניה", value: row.referral || "—" },
                     ...questions.map((q) => ({ label: q.label, value: answersOf(row).byId[q.id] || "—" })),
                     { label: "ראיון / הערות", value: answersOf(row).rest || "—" },
-                    {
-                      label: "קבלה",
-                      value: (
-                        <StatusCell
-                          value={labelAcceptance(row.acceptance_status)}
-                          locked={!windows.form1}
-                          due={dueDates.form1}
-                        />
-                      ),
-                    },
-                    {
-                      label: "סיום",
-                      value: (
-                        <StatusCell
-                          value={labelCompletion(row.completion_status)}
-                          locked={!windows.form2}
-                          due={dueDates.form2}
-                        />
-                      ),
-                    },
-                    {
-                      label: "השמה",
-                      value: (
-                        <StatusCell
-                          value={labelPlacement(
-                            row.placement_status,
-                            row.placement_where
-                          )}
-                          locked={!windows.form3}
-                          due={dueDates.form3}
-                        />
-                      ),
-                    },
+                    ...interviewHeader.map((label, i) => ({ label, value: interviewRows[row.id]?.[i] ?? "" })).filter((item) => item.value),
+                    ...(interviewCards ? [{ label: "כרטיס ראיון", value: interviewLink(row.id) }] : []),
                   ]}
                 />
                 {canViewNotes ? (
@@ -302,10 +265,11 @@ export function RegistrantsTable({
                         <Th key={q.id}>{q.label}</Th>
                       ))}
                       <Th>ראיון / הערות</Th>
+                      {interviewHeader.map((label) => (
+                        <Th key={label}>{label}</Th>
+                      ))}
+                      {interviewCards && <Th>כרטיס ראיון</Th>}
                       <Th>הערות מדריך</Th>
-                      <Th>קבלה</Th>
-                      <Th>סיום</Th>
-                      <Th>השמה</Th>
                       <Th>קבצים</Th>
                       <Th>פעולות</Th>
                     </tr>
@@ -318,17 +282,13 @@ export function RegistrantsTable({
                         style={{ borderColor: "var(--brand-border)" }}
                       >
                         <Td>
-                          {row.user_id ? (
-                            <Link
-                              href={`/dashboard/my/learners/${row.user_id}`}
+                          <Link
+                              href={`/dashboard/my/${landingId}/registrants/${row.id}`}
                               className="underline hover-wiggle"
                               style={{ color: "var(--brand-accent)" }}
                             >
                               {row.full_name}
                             </Link>
-                          ) : (
-                            row.full_name
-                          )}
                         </Td>
                         <Td>{row.phone}</Td>
                         <Td>{row.email || "—"}</Td>
@@ -341,6 +301,12 @@ export function RegistrantsTable({
                         <Td className="max-w-[180px] truncate" title={answersOf(row).rest}>
                           {answersOf(row).rest || "—"}
                         </Td>
+                        {interviewHeader.map((label, i) => (
+                          <Td key={label} className="max-w-[220px] truncate" title={interviewRows[row.id]?.[i]}>
+                            {interviewRows[row.id]?.[i] || "—"}
+                          </Td>
+                        ))}
+                        {interviewCards && <Td>{interviewLink(row.id)}</Td>}
                         <Td>
                           {canViewNotes ? (
                             <NotesEditor
@@ -358,30 +324,6 @@ export function RegistrantsTable({
                           ) : (
                             "—"
                           )}
-                        </Td>
-                        <Td>
-                          <StatusCell
-                            value={labelAcceptance(row.acceptance_status)}
-                            locked={!windows.form1}
-                            due={dueDates.form1}
-                          />
-                        </Td>
-                        <Td>
-                          <StatusCell
-                            value={labelCompletion(row.completion_status)}
-                            locked={!windows.form2}
-                            due={dueDates.form2}
-                          />
-                        </Td>
-                        <Td>
-                          <StatusCell
-                            value={labelPlacement(
-                              row.placement_status,
-                              row.placement_where
-                            )}
-                            locked={!windows.form3}
-                            due={dueDates.form3}
-                          />
                         </Td>
                         <Td>
                           <FilesList
@@ -549,77 +491,6 @@ function FilesList({
       ))}
     </div>
   );
-}
-
-function FormLink({
-  href,
-  label,
-  open,
-  due,
-}: {
-  href: string;
-  label: string;
-  open: boolean;
-  due: string | null;
-}) {
-  if (!open) {
-    return (
-      <span
-        className="px-3 py-1.5 text-xs rounded-md border opacity-50 cursor-not-allowed"
-        style={{ borderColor: "var(--brand-border)", color: "var(--brand-text-muted)" }}
-        title={due ? `זמין מ-${due}` : "אין תאריך"}
-      >
-        {label} (נעול)
-      </span>
-    );
-  }
-  return (
-    <Link
-      href={href}
-      className="px-3 py-1.5 text-xs font-medium rounded-md text-white hover-nudge"
-      style={{ background: "var(--brand-accent)" }}
-    >
-      {label}
-    </Link>
-  );
-}
-
-function StatusCell({
-  value,
-  locked,
-  due,
-}: {
-  value: string;
-  locked: boolean;
-  due: string | null;
-}) {
-  return (
-    <span
-      className={`text-xs ${locked ? "opacity-40" : ""}`}
-      title={locked ? (due ? `מילוי מ-${due}` : "עדיין לא זמין") : undefined}
-    >
-      {value}
-      {locked ? " 🔒" : ""}
-    </span>
-  );
-}
-
-function labelAcceptance(v: RegistrationRow["acceptance_status"]) {
-  if (v === "accepted") return "התקבל";
-  if (v === "rejected") return "לא התקבל";
-  return "—";
-}
-
-function labelCompletion(v: RegistrationRow["completion_status"]) {
-  if (v === "completed") return "סיים";
-  if (v === "dropped") return "נשר";
-  return "—";
-}
-
-function labelPlacement(status: boolean | null, where: string | null) {
-  if (status === true) return where ? `כן — ${where}` : "כן";
-  if (status === false) return "לא";
-  return "—";
 }
 
 function Section({

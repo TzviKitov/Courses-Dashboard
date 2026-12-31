@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard";
 import { CourseEditTabs } from "@/components/dashboard/CourseEditTabs";
-import { InterviewCalendarEditor } from "@/components/dashboard/InterviewCalendarEditor";
+import { InterviewBoard } from "@/components/dashboard/InterviewBoard";
 import { userCanManageLanding } from "@/lib/auth/admin";
 import { assertPageAccess } from "@/lib/auth/guards";
 import { getCurrentUser } from "@/lib/supabase/ssr";
@@ -33,9 +33,9 @@ export default async function InterviewsPage({ params }: { params: Promise<{ id:
   const title = (landing.course as { title?: string } | null)?.title || "ללא כותרת";
 
   return (
-    <DashboardShell title={`ראיונות: ${title}`} subtitle="פותחים ימים ושעות, והנרשמים בוחרים מועד פנוי ביומן.">
+    <DashboardShell title={`ראיונות: ${title}`} subtitle="מאשרים, משבצים וממלאים את כרטיס הראיון.">
       <CourseEditTabs landingId={id} active="interviews" />
-      <InterviewCalendarEditor landingId={id} />
+      <InterviewBoard landingId={id} />
     </DashboardShell>
   );
 }

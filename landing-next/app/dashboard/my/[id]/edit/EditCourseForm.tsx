@@ -10,10 +10,10 @@ import {
   GENDER_SEPARATION_OPTIONS,
   SECTOR_OPTIONS,
 } from "@/types/course";
+import type { CustomQuestion } from "@/lib/landings/custom-questions";
 import { CustomQuestionsEditor } from "@/components/course/CustomQuestionsEditor";
 import { hebrewError } from "@/lib/client/hebrew-error";
 import { unusableQuestionMessage } from "@/lib/landings/custom-questions";
-import type { CustomQuestion } from "@/lib/landings/custom-questions";
 import { getRegistrationState } from "@/lib/landings/availability";
 import { ProgramAreaPicker } from "@/components/course/ProgramAreaPicker";
 
@@ -60,16 +60,23 @@ const areaClass =
 export function EditCourseForm({
   landingId,
   initial,
+  initialInterviewQuestions = [],
+  initialStageQuestions = { finish: [], follow: [] },
   hiddenLocked,
 }: {
   landingId: string;
   initial: EditCourseValues;
+  initialInterviewQuestions?: CustomQuestion[];
+  /** The guides' own questions everyone gets at completion and follow-up. */
+  initialStageQuestions?: Record<"finish" | "follow", CustomQuestion[]>;
   /** Courses for guides are always hidden. */
   hiddenLocked: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const [v, setV] = useState<EditCourseValues>(initial);
+  const [interviewQuestions, setInterviewQuestions] = useState(initialInterviewQuestions);
+  const [stageQuestions, setStageQuestions] = useState(initialStageQuestions);
   const [isPending, startTransition] = useTransition();
 
   const regState = getRegistrationState({
@@ -142,7 +149,10 @@ export function EditCourseForm({
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    const questionProblem = unusableQuestionMessage(v.customQuestions);
+    const questionProblem = unusableQuestionMessage(v.customQuestions) ||
+      unusableQuestionMessage(interviewQuestions) ||
+      unusableQuestionMessage(stageQuestions.finish) ||
+      unusableQuestionMessage(stageQuestions.follow);
     if (questionProblem) {
       toast(questionProblem, "error");
       return;
@@ -159,6 +169,23 @@ export function EditCourseForm({
         });
         const data = await r.json().catch(() => ({}));
         if (!r.ok || !data.success) throw new Error(data.error || "השמירה נכשלה");
+        if (JSON.stringify(interviewQuestions) !== JSON.stringify(initialInterviewQuestions)) {
+          const q = await fetch(`/api/landings/${landingId}/interview/questions`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ questions: interviewQuestions }),
+          });
+          if (!q.ok) throw new Error("פרטי המענה נשמרו, אבל שאלות הראיון לא. נסו לשמור שוב.");
+        }
+        for (const stage of ["finish", "follow"] as const) {
+          if (JSON.stringify(stageQuestions[stage]) === JSON.stringify(initialStageQuestions[stage])) continue;
+          const q = await fetch(`/api/landings/${landingId}/followup/questions`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ stage, questions: stageQuestions[stage], known: initialStageQuestions[stage].map((x) => x.id) }),
+          });
+          if (!q.ok) throw new Error("פרטי המענה נשמרו, אבל שאלות הסיום והמעקב לא. נסו לשמור שוב.");
+        }
         toast("השינויים נשמרו", "success");
         router.push(`/dashboard/my/${landingId}`);
         router.refresh();
@@ -271,6 +298,25 @@ export function EditCourseForm({
           "נדרש ראיון קבלה",
           "הנרשמים יבחרו מועד פנוי ביומן הראיונות (הימים והשעות מוגדרים בלשונית ראיונות)"
         )}
+        {v.requiresInterview && (
+          <div id="interview-questions" className="scroll-mt-24">
+            <span className="block text-sm font-semibold text-gray-900">שאלות לראיון</span>
+            <span className="block text-xs text-gray-500 mb-3">אותן שאלות לכל המועמדים. רק המדריכים רואים אותן, ובכל כרטיס יש גם הערות חופשיות.</span>
+            <CustomQuestionsEditor value={interviewQuestions} onChange={setInterviewQuestions} questionsOnly />
+          </div>
+        )}
+        {(
+          [
+            ["finish", "שאלות לסיום", "מה תרצו לתעד על כל משתתף בסוף המענה."],
+            ["follow", "שאלות להשמה / מעקב", "מה תרצו לדעת על כל משתתף כמה חודשים אחרי."],
+          ] as const
+        ).map(([stage, title, hint]) => (
+          <div key={stage} id={`${stage}-questions`} className="scroll-mt-24">
+            <span className="block text-sm font-semibold text-gray-900">{title}</span>
+            <span className="block text-xs text-gray-500 mb-3">{hint} אפשר להוסיף גם אחר כך, מתוך הכרטיס.</span>
+            <CustomQuestionsEditor value={stageQuestions[stage]} onChange={(next) => setStageQuestions((cur) => ({ ...cur, [stage]: next }))} questionsOnly />
+          </div>
+        ))}
         <div className="flex items-start justify-between gap-3">
           <span>
             <span className="block text-sm font-semibold text-gray-900">שליחת הודעת אישור לנרשמים</span>

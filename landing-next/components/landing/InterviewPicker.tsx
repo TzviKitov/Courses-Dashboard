@@ -17,6 +17,11 @@ interface Props {
   /** Tells the form whether there is a calendar at all (no slots = nothing to pick, nothing required). */
   onSlotCount: (count: number) => void;
   invalid?: boolean;
+  /** "No time suits me" */
+  unavailable: boolean;
+  onUnavailableChange: (next: boolean) => void;
+  note: string;
+  onNoteChange: (next: string) => void;
 }
 
 function israelDay(iso: string): string {
@@ -31,7 +36,7 @@ function israelTime(iso: string): string {
  * Interview calendar for the registration form: choose a day, then a free time. Taken times are
  * shown crossed out and cannot be chosen.
  */
-export function InterviewPicker({ landingId, value, onChange, onSlotCount, invalid }: Props) {
+export function InterviewPicker({ landingId, value, onChange, onSlotCount, invalid, unavailable, onUnavailableChange, note, onNoteChange }: Props) {
   const { t, lang } = useT();
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [day, setDay] = useState("");
@@ -132,7 +137,10 @@ export function InterviewPicker({ landingId, value, onChange, onSlotCount, inval
                   type="button"
                   disabled={!s.free}
                   aria-pressed={on}
-                  onClick={() => onChange(s.id)}
+                  onClick={() => {
+                    onUnavailableChange(false);
+                    onChange(s.id);
+                  }}
                   className="h-11 rounded-lg border text-sm tabular-nums"
                   style={{
                     borderColor: on ? "var(--color-success, #2E6B3A)" : "var(--color-border)",
@@ -151,8 +159,38 @@ export function InterviewPicker({ landingId, value, onChange, onSlotCount, inval
           <p className="text-sm" role="status">
             {chosen
               ? t("reg.interviewChosen", { when: formatSlot(chosen.startsAt, lang === "ar" ? "ar" : "he") })
-              : t("reg.interviewHint")}
+              : unavailable
+                ? t("reg.interviewNoneText")
+                : t("reg.interviewHint")}
           </p>
+          <button
+            type="button"
+            aria-pressed={unavailable}
+            onClick={() => {
+              onUnavailableChange(!unavailable);
+              if (!unavailable) onChange("");
+            }}
+            className="w-full min-h-11 rounded-lg border-2 text-sm font-semibold"
+            style={{
+              borderColor: unavailable ? "var(--color-primary)" : "var(--color-border)",
+              background: unavailable ? "color-mix(in srgb, var(--color-primary) 12%, transparent)" : "transparent",
+            }}
+          >
+            {unavailable ? "✓ " : ""}
+            {t("reg.interviewNone")}
+          </button>
+          {unavailable && (
+            <input
+              type="text"
+              value={note}
+              maxLength={300}
+              onChange={(e) => onNoteChange(e.target.value)}
+              placeholder={t("reg.interviewNotePlaceholder")}
+              aria-label={t("reg.interviewNotePlaceholder")}
+              className="w-full h-11 px-3 rounded-lg border text-sm bg-[var(--color-surface)]"
+              style={{ borderColor: "var(--color-border)" }}
+            />
+          )}
         </>
       )}
     </div>
