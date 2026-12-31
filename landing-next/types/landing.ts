@@ -41,9 +41,12 @@ export interface LandingPageData {
     courseType?: "one_time" | "training" | "year_round";
     instructorName?: string;
     organization?: string;
+    programAreas?: string[];
     role?: string;
     contactPhone?: string;
     contactEmail?: string;
+    /** false = the contact details are for signed-in staff only. Missing = shown (older pages). */
+    showContactPublicly?: boolean;
   };
 
   // Visual assets - URLs only (Supabase Storage). No base64.
@@ -51,6 +54,7 @@ export interface LandingPageData {
     backgroundUrl?: string;
     bannerUrl?: string;
     backgroundThumbUrl?: string;
+    backgroundFocus?: { x: number; y: number; zoom: number };
     bannerThumbUrl?: string;
     partnerLogos?: { id: string; name: string; url: string }[];
   };
@@ -66,7 +70,11 @@ export interface LandingPageData {
   form: {
     requiresInterview: boolean;
     referralOptions: string[];
+    /** The guide removed the email field from the registration form. */
+    hideEmail?: boolean;
     paymentLink?: string;
+    notifyRegistrants?: boolean;
+    customQuestions?: import("@/lib/landings/custom-questions").CustomQuestion[];
   };
 
   // Structured metadata for dashboard filtering

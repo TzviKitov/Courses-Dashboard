@@ -2,21 +2,38 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useId, useMemo, useState, useTransition } from "react";
 import type {
   RegistrationAttachmentRow,
   RegistrationRow,
 } from "@/lib/supabase/types";
 import { NotesGuidance } from "@/components/privacy/NotesGuidance";
+import {
+  ManagementRecordCard,
+  RecordMeta,
+  ResponsiveRecords,
+} from "@/components/dashboard/ResponsiveRecords";
+import { useToast } from "@/components/ui/Toast";
+import { localPhone } from "@/lib/auth/phone";
+import { splitAnswers, type CustomQuestion } from "@/lib/landings/custom-questions";
+import { ManualRegistrantForm } from "@/components/dashboard/ManualRegistrantForm";
+import { RegistrantFiles } from "@/components/dashboard/RegistrantFiles";
 
 interface RegistrantsTableProps {
   landingId: string;
   title: string;
   items: RegistrationRow[];
   attachments: RegistrationAttachmentRow[];
-  windows: { form1: boolean; form2: boolean; form3: boolean };
-  dueDates: { form1: string | null; form2: string | null; form3: string | null };
   canViewNotes?: boolean;
+  /** Interview time per registration id, from the interview calendar. */
+  interviews?: Record<string, string>;
+  /** The activity has interviews: link to each person's interview card. */
+  interviewCards?: boolean;
+  /** Interview time, state, answers and notes: a column each, one value list per registration. */
+  interviewHeader?: string[];
+  interviewRows?: Record<string, string[]>;
+  /** The activity's own questions: each gets its own column. */
+  questions?: CustomQuestion[];
 }
 
 export function RegistrantsTable({
@@ -24,13 +41,16 @@ export function RegistrantsTable({
   title,
   items,
   attachments,
-  windows,
-  dueDates,
   canViewNotes = false,
+  interviews = {},
+  interviewCards = false,
+  interviewHeader = [],
+  interviewRows = {},
+  questions = [],
 }: RegistrantsTableProps) {
   const router = useRouter();
+  const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState("");
   const [notesDraft, setNotesDraft] = useState<Record<string, string>>({});
 
   const { active, cancelled } = useMemo(() => {
@@ -57,7 +77,6 @@ export function RegistrantsTable({
     const value = notesDraft[id];
     if (value === undefined) return;
     startTransition(async () => {
-      setError("");
       const r = await fetch(`/api/landings/${landingId}/registrations`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -65,44 +84,27 @@ export function RegistrantsTable({
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setError(data.error || "שגיאה בשמירה");
+        toast(data.error || "שגיאה בשמירה", "error");
         return;
       }
+      toast("ההערה נשמרה", "success");
       router.refresh();
     });
   };
 
-  const downloadAttachment = async (
-    landing: string,
-    regId: string,
-    attachmentId: string,
-    fileName: string
-  ) => {
-    const r = await fetch(
-      `/api/landings/${landing}/registrations/${regId}/attachments?attachmentId=${attachmentId}`
-    );
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok || !data.url) {
-      setError(data.error || "ההורדה נכשלה");
-      return;
-    }
-    const a = document.createElement("a");
-    a.href = data.url;
-    a.download = fileName;
-    a.rel = "noopener";
-    a.target = "_blank";
-    a.click();
-  };
-
+  const interviewLink = (regId: string) => (
+    <Link href={`/dashboard/my/${landingId}/interviews?reg=${encodeURIComponent(regId)}`} className="underline font-semibold whitespace-nowrap" style={{ color: "var(--brand-accent)" }}>
+      פתיחה
+    </Link>
+  );
   const cancelReg = (id: string) => {
     const reason = window.prompt("סיבת ביטול ההרשמה (חובה):");
     if (reason === null) return;
     if (!reason.trim()) {
-      setError("חובה למלא סיבת ביטול");
+      toast("חובה למלא סיבת ביטול", "error");
       return;
     }
     startTransition(async () => {
-      setError("");
       const r = await fetch(`/api/landings/${landingId}/registrations`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -114,15 +116,27 @@ export function RegistrantsTable({
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setError(data.error || "שגיאה בביטול");
+        toast(data.error || "שגיאה בביטול", "error");
         return;
       }
+      toast("ההרשמה בוטלה", "success");
       router.refresh();
     });
   };
 
+  const filesOf = (rowId: string) => attsByReg.get(rowId) ?? [];
+
+  // The stored notes, split into one answer per question and the rest (interview time, free notes).
+  const answersOf = (row: RegistrationRow) => {
+    const { byId, rest } = splitAnswers(questions, row.notes);
+    const interview = interviews[row.id];
+    const other = interview || interviewHeader.length ? rest.split("\n").filter((l) => !l.startsWith("ראיון: ")).join("\n") : rest;
+    return { byId, rest: [interviewHeader.length ? "" : interview, other].filter(Boolean).join("\n") };
+  };
+
   return (
     <div className="space-y-6">
+      <ManualRegistrantForm landingId={landingId} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold" style={{ color: "var(--brand-text)" }}>
@@ -133,35 +147,15 @@ export function RegistrantsTable({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <FormLink
-            href={`/dashboard/my/${landingId}/forms/1`}
-            label="טופס 1 — קבלה"
-            open={windows.form1}
-            due={dueDates.form1}
-          />
-          <FormLink
-            href={`/dashboard/my/${landingId}/forms/2`}
-            label="טופס 2 — סיום"
-            open={windows.form2}
-            due={dueDates.form2}
-          />
-          <FormLink
-            href={`/dashboard/my/${landingId}/forms/3`}
-            label="טופס 3 — השמה"
-            open={windows.form3}
-            due={dueDates.form3}
-          />
+          <Link
+            href={`/dashboard/my/${landingId}/followup`}
+            className="px-3 py-1.5 text-xs font-medium rounded-md border hover-nudge"
+            style={{ borderColor: "var(--brand-accent)", background: "var(--brand-accent)", color: "#fff" }}
+          >
+            קבלה, סיום ומעקב
+          </Link>
           <a
-            href={`/api/landings/${landingId}/registrations?format=csv`}
-            onClick={(e) => {
-              if (
-                !window.confirm(
-                  "הייצוא כולל שמות וטלפונים. אין להוריד למחשב פרטי. להמשיך?"
-                )
-              ) {
-                e.preventDefault();
-              }
-            }}
+            href={`/api/landings/${landingId}/registrations?format=csv&notes=1`}
             className="px-3 py-1.5 text-xs font-medium rounded-md border hover-nudge"
             style={{ borderColor: "var(--brand-border)", color: "var(--brand-accent)" }}
           >
@@ -177,255 +171,271 @@ export function RegistrantsTable({
         </div>
       </div>
 
-      {error && (
-        <p className="text-sm" style={{ color: "#c43030" }}>
-          {error}
-        </p>
-      )}
-
       {canViewNotes && <NotesGuidance />}
 
       <Section title="נרשמים פעילים">
         {active.length === 0 ? (
           <Empty>אין נרשמים עדיין.</Empty>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[1100px]">
-              <thead style={{ background: "var(--brand-accent-soft)" }}>
-                <tr>
-                  <Th>שם</Th>
-                  <Th>טלפון</Th>
-                  <Th>אימייל</Th>
-                  <Th>הפניה</Th>
-                  <Th>זמינות לראיון</Th>
-                  <Th>הערות מדריך</Th>
-                  <Th>קבלה</Th>
-                  <Th>סיום</Th>
-                  <Th>השמה</Th>
-                  <Th>קבצים</Th>
-                  <Th>פעולות</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {active.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="border-t"
-                    style={{ borderColor: "var(--brand-border)" }}
+          <ResponsiveRecords
+            cards={active.map((row) => (
+              <ManagementRecordCard
+                key={row.id}
+                title={
+                  <Link
+                      href={`/dashboard/my/${landingId}/registrants/${row.id}`}
+                      className="underline hover-wiggle"
+                      style={{ color: "var(--brand-accent)" }}
+                    >
+                      {row.full_name}
+                    </Link>
+                }
+                actions={
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => cancelReg(row.id)}
+                    className="text-xs underline disabled:opacity-50 hover-wiggle"
+                    style={{ color: "#c43030" }}
                   >
-                    <Td>
-                      {row.user_id ? (
-                        <Link
-                          href={`/dashboard/my/learners/${row.user_id}`}
-                          className="underline hover-wiggle"
-                          style={{ color: "var(--brand-accent)" }}
-                        >
-                          {row.full_name}
-                        </Link>
-                      ) : (
-                        row.full_name
-                      )}
-                    </Td>
-                    <Td>{row.phone}</Td>
-                    <Td>{row.email || "—"}</Td>
-                    <Td>{row.referral || "—"}</Td>
-                    <Td className="max-w-[140px] truncate" title={row.notes ?? ""}>
-                      {row.notes || "—"}
-                    </Td>
-                    <Td>
-                      {canViewNotes ? (
-                      <div className="flex flex-col gap-1 min-w-[160px]">
-                        <textarea
-                          className="text-xs border rounded p-1 w-full"
-                          rows={2}
-                          maxLength={2000}
-                          defaultValue={row.instructor_notes ?? ""}
-                          onChange={(e) =>
-                            setNotesDraft((prev) => ({
-                              ...prev,
-                              [row.id]: e.target.value,
-                            }))
-                          }
-                          style={{
-                            borderColor: "var(--brand-border)",
-                            background: "var(--brand-surface)",
-                          }}
-                        />
-                        <button
-                          type="button"
-                          disabled={isPending || notesDraft[row.id] === undefined}
-                          onClick={() => saveNotes(row.id)}
-                          className="text-[11px] underline disabled:opacity-40 self-start hover-wiggle"
-                          style={{ color: "var(--brand-accent)" }}
-                        >
-                          שמור הערות
-                        </button>
-                      </div>
-                      ) : (
-                        "—"
-                      )}
-                    </Td>
-                    <Td>
-                      <StatusCell
-                        value={labelAcceptance(row.acceptance_status)}
-                        locked={!windows.form1}
-                        due={dueDates.form1}
-                      />
-                    </Td>
-                    <Td>
-                      <StatusCell
-                        value={labelCompletion(row.completion_status)}
-                        locked={!windows.form2}
-                        due={dueDates.form2}
-                      />
-                    </Td>
-                    <Td>
-                      <StatusCell
-                        value={labelPlacement(row.placement_status, row.placement_where)}
-                        locked={!windows.form3}
-                        due={dueDates.form3}
-                      />
-                    </Td>
-                    <Td>
-                      {(attsByReg.get(row.id) ?? []).map((att) => (
-                        <button
-                          key={att.id}
-                          type="button"
-                          className="block text-[11px] underline"
-                          style={{ color: "var(--brand-accent)" }}
-                          onClick={() => void downloadAttachment(landingId, row.id, att.id, att.file_name)}
-                        >
-                          {att.file_name}
-                        </button>
+                    בטל הרשמה
+                  </button>
+                }
+              >
+                <RecordMeta
+                  items={[
+                    { label: "טלפון", value: <span dir="ltr">{localPhone(row.phone)}</span> },
+                    { label: "אימייל", value: row.email || "—" },
+                    { label: "הפניה", value: row.referral || "—" },
+                    ...questions.map((q) => ({ label: q.label, value: answersOf(row).byId[q.id] || "—" })),
+                    { label: "ראיון / הערות", value: answersOf(row).rest || "—" },
+                    ...interviewHeader.map((label, i) => ({ label, value: interviewRows[row.id]?.[i] ?? "" })).filter((item) => item.value),
+                    ...(interviewCards ? [{ label: "כרטיס ראיון", value: interviewLink(row.id) }] : []),
+                  ]}
+                />
+                {canViewNotes ? (
+                  <NotesEditor
+                    defaultValue={row.instructor_notes ?? ""}
+                    draft={notesDraft[row.id]}
+                    pending={isPending}
+                    onDraft={(value) =>
+                      setNotesDraft((prev) => ({ ...prev, [row.id]: value }))
+                    }
+                    onSave={() => saveNotes(row.id)}
+                  />
+                ) : null}
+                <RegistrantFiles landingId={landingId} regId={row.id} name={row.full_name} files={filesOf(row.id)} />
+              </ManagementRecordCard>
+            ))}
+            table={
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm min-w-[1100px]">
+                  <thead style={{ background: "var(--brand-accent-soft)" }}>
+                    <tr>
+                      <Th>שם</Th>
+                      <Th>טלפון</Th>
+                      <Th>קבצים</Th>
+                      <Th>אימייל</Th>
+                      <Th>הפניה</Th>
+                      {questions.map((q) => (
+                        <Th key={q.id}>{q.label}</Th>
                       ))}
-                    </Td>
-                    <Td>
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => cancelReg(row.id)}
-                        className="text-xs underline disabled:opacity-50 hover-wiggle"
-                        style={{ color: "#c43030" }}
+                      <Th>ראיון / הערות</Th>
+                      {interviewHeader.map((label) => (
+                        <Th key={label}>{label}</Th>
+                      ))}
+                      {interviewCards && <Th>כרטיס ראיון</Th>}
+                      <Th>הערות מדריך</Th>
+                      <Th>פעולות</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {active.map((row) => (
+                      <tr
+                        key={row.id}
+                        className="border-t"
+                        style={{ borderColor: "var(--brand-border)" }}
                       >
-                        בטל הרשמה
-                      </button>
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        <Td>
+                          <Link
+                              href={`/dashboard/my/${landingId}/registrants/${row.id}`}
+                              className="underline hover-wiggle"
+                              style={{ color: "var(--brand-accent)" }}
+                            >
+                              {row.full_name}
+                            </Link>
+                        </Td>
+                        <Td>{localPhone(row.phone)}</Td>
+                        <Td>
+                          <RegistrantFiles landingId={landingId} regId={row.id} name={row.full_name} files={filesOf(row.id)} />
+                        </Td>
+                        <Td>{row.email || "—"}</Td>
+                        <Td>{row.referral || "—"}</Td>
+                        {questions.map((q) => (
+                          <Td key={q.id} className="min-w-[110px] max-w-[220px]">
+                            {answersOf(row).byId[q.id] || "—"}
+                          </Td>
+                        ))}
+                        <Td className="max-w-[180px] truncate" title={answersOf(row).rest}>
+                          {answersOf(row).rest || "—"}
+                        </Td>
+                        {interviewHeader.map((label, i) => (
+                          <Td key={label} className="max-w-[220px] truncate" title={interviewRows[row.id]?.[i]}>
+                            {interviewRows[row.id]?.[i] || "—"}
+                          </Td>
+                        ))}
+                        {interviewCards && <Td>{interviewLink(row.id)}</Td>}
+                        <Td>
+                          {canViewNotes ? (
+                            <NotesEditor
+                              defaultValue={row.instructor_notes ?? ""}
+                              draft={notesDraft[row.id]}
+                              pending={isPending}
+                              onDraft={(value) =>
+                                setNotesDraft((prev) => ({
+                                  ...prev,
+                                  [row.id]: value,
+                                }))
+                              }
+                              onSave={() => saveNotes(row.id)}
+                            />
+                          ) : (
+                            "—"
+                          )}
+                        </Td>
+                        <Td>
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => cancelReg(row.id)}
+                            className="text-xs underline disabled:opacity-50 hover-wiggle"
+                            style={{ color: "#c43030" }}
+                          >
+                            בטל הרשמה
+                          </button>
+                        </Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            }
+          />
         )}
       </Section>
 
       {cancelled.length > 0 && (
         <Section title="מבוטלים (לתיעוד)">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm opacity-60">
-              <thead>
-                <tr>
-                  <Th>שם</Th>
-                  <Th>טלפון</Th>
-                  <Th>סיבת ביטול</Th>
-                  <Th>תאריך ביטול</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {cancelled.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="border-t"
-                    style={{
-                      borderColor: "var(--brand-border)",
-                      background: "#f3f3f3",
-                    }}
-                  >
-                    <Td>
-                      <span className="line-through">{row.full_name}</span>
-                    </Td>
-                    <Td>{row.phone}</Td>
-                    <Td>{row.cancellation_reason || row.instructor_notes || "—"}</Td>
-                    <Td>{row.cancelled_at?.slice(0, 10) || "—"}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveRecords
+            cards={cancelled.map((row) => (
+              <ManagementRecordCard
+                key={row.id}
+                title={<span className="line-through">{row.full_name}</span>}
+              >
+                <RecordMeta
+                  items={[
+                    { label: "טלפון", value: <span dir="ltr">{localPhone(row.phone)}</span> },
+                    {
+                      label: "סיבת ביטול",
+                      value: row.cancellation_reason || row.instructor_notes || "—",
+                    },
+                    {
+                      label: "תאריך ביטול",
+                      value: row.cancelled_at?.slice(0, 10) || "—",
+                    },
+                  ]}
+                />
+                <RegistrantFiles landingId={landingId} regId={row.id} name={row.full_name} files={filesOf(row.id)} readOnly />
+              </ManagementRecordCard>
+            ))}
+            table={
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm opacity-60">
+                  <thead>
+                    <tr>
+                      <Th>שם</Th>
+                      <Th>טלפון</Th>
+                      <Th>סיבת ביטול</Th>
+                      <Th>תאריך ביטול</Th>
+                      <Th>קבצים</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cancelled.map((row) => (
+                      <tr
+                        key={row.id}
+                        className="border-t"
+                        style={{
+                          borderColor: "var(--brand-border)",
+                          background: "#f3f3f3",
+                        }}
+                      >
+                        <Td>
+                          <span className="line-through">{row.full_name}</span>
+                        </Td>
+                        <Td>{localPhone(row.phone)}</Td>
+                        <Td>
+                          {row.cancellation_reason || row.instructor_notes || "—"}
+                        </Td>
+                        <Td>{row.cancelled_at?.slice(0, 10) || "—"}</Td>
+                        <Td>
+                          <RegistrantFiles landingId={landingId} regId={row.id} name={row.full_name} files={filesOf(row.id)} readOnly />
+                        </Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            }
+          />
         </Section>
       )}
     </div>
   );
 }
 
-function FormLink({
-  href,
-  label,
-  open,
-  due,
+function NotesEditor({
+  defaultValue,
+  draft,
+  pending,
+  onDraft,
+  onSave,
 }: {
-  href: string;
-  label: string;
-  open: boolean;
-  due: string | null;
+  defaultValue: string;
+  draft: string | undefined;
+  pending: boolean;
+  onDraft: (value: string) => void;
+  onSave: () => void;
 }) {
-  if (!open) {
-    return (
-      <span
-        className="px-3 py-1.5 text-xs rounded-md border opacity-50 cursor-not-allowed"
-        style={{ borderColor: "var(--brand-border)", color: "var(--brand-text-muted)" }}
-        title={due ? `זמין מ-${due}` : "אין תאריך"}
+  const fieldId = useId();
+  return (
+    <div className="flex flex-col gap-1 min-w-[160px]">
+      <label className="sr-only" htmlFor={fieldId}>
+        הערות מדריך
+      </label>
+      <textarea
+        id={fieldId}
+        className="text-xs border rounded p-1 w-full"
+        rows={2}
+        maxLength={2000}
+        defaultValue={defaultValue}
+        onChange={(e) => onDraft(e.target.value)}
+        style={{
+          borderColor: "var(--brand-border)",
+          background: "var(--brand-surface)",
+        }}
+      />
+      <button
+        type="button"
+        disabled={pending || draft === undefined}
+        onClick={onSave}
+        className="text-[11px] underline disabled:opacity-40 self-start hover-wiggle"
+        style={{ color: "var(--brand-accent)" }}
       >
-        {label} (נעול)
-      </span>
-    );
-  }
-  return (
-    <Link
-      href={href}
-      className="px-3 py-1.5 text-xs font-medium rounded-md text-white hover-nudge"
-      style={{ background: "var(--brand-accent)" }}
-    >
-      {label}
-    </Link>
+        שמור הערות
+      </button>
+    </div>
   );
-}
-
-function StatusCell({
-  value,
-  locked,
-  due,
-}: {
-  value: string;
-  locked: boolean;
-  due: string | null;
-}) {
-  return (
-    <span
-      className={`text-xs ${locked ? "opacity-40" : ""}`}
-      title={locked ? (due ? `מילוי מ-${due}` : "עדיין לא זמין") : undefined}
-    >
-      {value}
-      {locked ? " 🔒" : ""}
-    </span>
-  );
-}
-
-function labelAcceptance(v: RegistrationRow["acceptance_status"]) {
-  if (v === "accepted") return "התקבל";
-  if (v === "rejected") return "לא התקבל";
-  return "—";
-}
-
-function labelCompletion(v: RegistrationRow["completion_status"]) {
-  if (v === "completed") return "סיים";
-  if (v === "dropped") return "נשר";
-  return "—";
-}
-
-function labelPlacement(status: boolean | null, where: string | null) {
-  if (status === true) return where ? `כן — ${where}` : "כן";
-  if (status === false) return "לא";
-  return "—";
 }
 
 function Section({

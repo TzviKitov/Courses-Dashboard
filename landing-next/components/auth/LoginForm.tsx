@@ -16,7 +16,7 @@ export function LoginForm({
   const [error, setError] = useState<string | null>(notice || null);
   const [loading, setLoading] = useState(false);
 
-  const startOAuth = (provider: "google" | "azure") => {
+  const startOAuth = (provider: "google") => {
     window.location.href = `/auth/oauth?provider=${provider}&intent=login&redirect=${encodeURIComponent(redirectTo)}`;
   };
 
@@ -75,27 +75,25 @@ export function LoginForm({
     <div className="space-y-4">
       <form onSubmit={onSubmit} className="space-y-3">
         <div>
-          <label className="block text-sm font-medium mb-1">אימייל</label>
-          <input
+          <label htmlFor="login-email" className="block text-sm font-medium mb-1">אימייל</label>
+          <input id="login-email"
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full h-11 px-3 rounded-lg border"
-            style={{ borderColor: "var(--brand-border)" }}
+            className="av-input"
             dir="ltr"
             autoComplete="email"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">סיסמה</label>
-          <input
+          <label htmlFor="login-password" className="block text-sm font-medium mb-1">סיסמה</label>
+          <input id="login-password"
             type="password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full h-11 px-3 rounded-lg border"
-            style={{ borderColor: "var(--brand-border)" }}
+            className="av-input"
             dir="ltr"
             autoComplete="current-password"
           />
@@ -108,11 +106,19 @@ export function LoginForm({
         <button
           type="submit"
           disabled={loading}
-          className="w-full h-11 rounded-lg text-white font-semibold disabled:opacity-60"
-          style={{ background: "var(--brand-accent)" }}
+          className="av-btn av-btn-primary w-full"
         >
           {loading ? "מתחבר..." : "התחבר"}
         </button>
+        <p className="text-sm text-center">
+          <a
+            href="/auth/forgot-password"
+            className="underline"
+            style={{ color: "var(--brand-accent)" }}
+          >
+            שכחת סיסמה?
+          </a>
+        </p>
       </form>
 
       <div className="relative my-4">
@@ -134,19 +140,9 @@ export function LoginForm({
           type="button"
           disabled={loading}
           onClick={() => startOAuth("google")}
-          className="w-full h-11 rounded-lg border text-sm font-medium"
-          style={{ borderColor: "var(--brand-border)" }}
+          className="av-btn av-btn-ghost w-full"
         >
           המשך עם Google
-        </button>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => startOAuth("azure")}
-          className="w-full h-11 rounded-lg border text-sm font-medium"
-          style={{ borderColor: "var(--brand-border)" }}
-        >
-          המשך עם Microsoft
         </button>
       </div>
     </div>

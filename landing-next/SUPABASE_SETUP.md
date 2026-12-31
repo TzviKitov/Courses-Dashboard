@@ -44,6 +44,7 @@ course-media/
   courses/{landingId}/banner-thumb.webp
   courses/{landingId}/hero-full.webp
   courses/{landingId}/hero-thumb.webp
+  brand/logos/{id}.png
 ```
 
 The `tmp/` prefix is used during banner generation; on landing creation, files are moved to `courses/{landingId}/`.
@@ -112,6 +113,18 @@ If an earlier run failed on `(viewed_at::date)` index, re-run the full file — 
 
 Non-admins are redirected away from `/dashboard/admin` and receive `403` from `/api/admin/*`.
 
+## 6c. Brand logos library
+
+After `schema.sql`, run **`db/schema-logos.sql`** in the SQL Editor. It adds:
+
+- `brand_logos` — admin-managed logo catalog used in the create-course picker (banner + landing partners)
+- Seeds the existing static entries from `public/brand/logos.json` (URLs stay `/brand/logos/...` until replaced by an upload)
+- Public `SELECT` RLS; writes go through the service-role admin API
+
+Then open **ניהול → לוגואים** (`/dashboard/admin/logos`) to add or remove logos. Uploaded files are stored in the public `course-media` bucket under `brand/logos/{id}.png`.
+
+Until this SQL is applied, the picker keeps reading the static JSON file.
+
 ## 8. Follow-ups (registrants, forms, email)
 
 In **SQL Editor**, run `db/schema-followups.sql` (after schema.sql + schema-admin.sql). It adds:
@@ -131,7 +144,7 @@ Add to `.env.local` / Vercel:
 
 ```ini
 RESEND_API_KEY=re_...
-EMAIL_FROM="קורסים <noreply@your-verified-domain.com>"
+EMAIL_FROM="אבויויו <noreply@your-verified-domain.com>"
 CRON_SECRET=long-random-string
 SECURITY_ALERT_EMAIL=
 FORMS_REQUIRE_AUTH=false
@@ -182,13 +195,13 @@ Remove `APPS_SCRIPT_URL` from Vercel if present.
 Supabase → **Authentication → Email Templates → Confirm signup**.
 Set subject and body (HTML) to something like:
 
-**Subject:** אימות מייל — CourseFlow
+**Subject:** אימות מייל — אבויויו
 
 **Body:**
 
 ```html
 <h2>שלום {{ .Data.display_name }}</h2>
-<p>קיבלנו בקשה להרשמת מדריך ב־CourseFlow.</p>
+<p>קיבלנו בקשה להרשמת מדריך ב־אבויויו.</p>
 <p>כדי לאמת שכתובת המייל שלך תקינה, לחץ/י על הקישור:</p>
 <p><a href="{{ .ConfirmationURL }}">אימות המייל והמשך להרשמה</a></p>
 <p>אם לא ביקשת להירשם — אפשר להתעלם מהודעה זו.</p>
@@ -207,7 +220,7 @@ Two registration models (pick one):
 
 **Do not** use single-tenant + your personal Default Directory + a work email from another org — Microsoft will error that the user is not in that tenant (exactly: “אינו קיים בדייר Default Directory”).
 
-App access is still gated in CourseFlow by the **Microsoft instructor allowlist** (Admin → Users), not by Azure alone.
+App access is still gated in אבויויו by the **Microsoft instructor allowlist** (Admin → Users), not by Azure alone.
 
 1. Supabase → **Authentication → Providers → Azure**: enable with Client ID/Secret from the Entra app registration.
 2. Match Tenant URL to the table above.
@@ -258,13 +271,15 @@ for this path.
 SMS_HOOK_SECRET=v1,whsec_xxxxxxxx
 SMS_PROVIDER_URL=https://sapi.itnewsletter.co.il/webservices/wssms.asmx
 SMS_PROVIDER_TOKEN=your-globalsms-api-key
+# If the key contains `$`, write it as `\$` in .env.local (Next.js expands $VAR).
+# Vercel dashboard values are stored raw — no escaping needed there.
 SMS_ORIGINATOR=0521234567
 SMS_ISRAEL_ONLY=true
 ```
 
 5. Without `SMS_PROVIDER_TOKEN`, the hook logs OTP to server logs (dev only).
 6. App sends destinations in local format `05XXXXXXXX`; enforces Israeli mobiles before OTP.
-7. SMS body (from the hook): `CourseFlow: קוד אימות להרשמה או התחברות: {otp}`
+7. SMS body (from the hook): `אבויויו: קוד אימות להרשמה או התחברות: {otp}`
 
 ### Admin capabilities
 
@@ -276,3 +291,28 @@ SMS_ISRAEL_ONLY=true
 
 `GET /api/learners/[userId]` — admin always; instructor only if `can_view_all_learners` **and** the learner registered to at least one of the instructor’s courses.
 
+
+## Google sign-in that works on municipal computers (direct Google flow)
+
+The municipality's web filter blocks `*.supabase.co`. Supabase's own Google flow sends the browser
+to `<project>.supabase.co/auth/v1/authorize` and back to `<project>.supabase.co/auth/v1/callback`,
+so it is blocked there. Now the site talks to Google itself: `/auth/oauth` → accounts.google.com,
+and Google posts an ID token back to `/auth/google/callback` (`response_type=id_token`,
+`response_mode=form_post`). The server signs in with `signInWithIdToken`, which checks Google's
+signature, the client ID and the nonce. The browser only sees this site and Google, and no client
+secret is involved.
+
+The Google client is Avuyoyo's own: Google Cloud project `avuyoyo-login` (account
+abuyoyo.curses@gmail.com), client `839548922223-j27ha46dgrk6c5d2orvnm4ejtbuenrg5`, published to
+production. Its Authorized redirect URIs are already set:
+`https://abuyoyo.youth-knowledge-center.work/auth/google/callback`,
+`https://courses-dashboard-eta.vercel.app/auth/google/callback`,
+`http://localhost:3000/auth/google/callback`.
+
+**Before deploying this**, in Supabase → Auth → Providers → Google → *Client IDs*, add that client
+ID after the existing one, comma-separated, and save (needs Owner/Admin on the Supabase org).
+Without it Supabase refuses the token and Google sign-in fails. *Skip nonce checks* stays off.
+
+Optional: `GOOGLE_CLIENT_ID` uses another client; `GOOGLE_DIRECT_SIGNIN=off` goes back to
+Supabase's own flow. Same buttons, same links, same roles and intents either way (the logic lives
+in `lib/auth/finish-sign-in.ts`, shared by both return routes).

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BecomeGuideButton } from "@/components/auth/BecomeGuideButton";
 import { RequestLearnersAccessButton } from "@/components/auth/RequestLearnersAccessButton";
 import {
   canCreateCourses,
@@ -9,7 +10,7 @@ import { getProfile } from "@/lib/auth/profiles";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 
 export const metadata = {
-  title: "ממתין לאישור | CourseFlow",
+  title: "ממתין לאישור",
 };
 
 export default async function PendingPage() {
@@ -43,30 +44,30 @@ export default async function PendingPage() {
       >
         {pending ? (
           <>
-            <h1 className="text-xl font-bold mb-2" style={{ color: "var(--brand-text)" }}>
-              מדריך/ה — ממתין/ה לאישור מנהל
-            </h1>
+            <h1 className="av-h2 mb-2">מדריך/ה — ממתין/ה לאישור מנהל</h1>
             <p className="text-sm mb-6" style={{ color: "var(--brand-text-muted)" }}>
               החשבון שלך אומת, אך עדיין אינו מדריך פעיל. מנהל המערכת יאשר את
-              ההרשמה; עד אז לא ניתן ליצור קורסים. אחרי האישור התחבר/י שוב עם
-              המייל והסיסמה.
+              ההרשמה; עד אז לא ניתן ליצור מענים. אחרי האישור נכנסים שוב כרגיל.
             </p>
           </>
         ) : (
           <>
-            <h1 className="text-xl font-bold mb-2" style={{ color: "var(--brand-text)" }}>
-              אין הרשאת מדריך פעילה
-            </h1>
-            <p className="text-sm mb-6" style={{ color: "var(--brand-text-muted)" }}>
-              החשבון מחובר אך אינו מורשה ליצור קורסים. פנה/י למנהל או הירשם כמדריך.
+            <h1 className="av-h2 mb-2">עוד צעד אחד</h1>
+            <p className="text-sm mb-4" style={{ color: "var(--brand-text-muted)" }}>
+              נכנסתם בהצלחה{user.email ? ` עם ${user.email}` : ""}, אבל החשבון עדיין לא רשום כמדריך. לוחצים כאן,
+              ומנהל המערכת מאשר.
             </p>
+            <p className="text-sm mb-4" style={{ color: "var(--brand-text-muted)" }}>
+              קיבלתם הזמנה במייל? התנתקו והיכנסו דרך הקישור שבמייל.
+            </p>
+            {!isInstructorActive && <BecomeGuideButton />}
           </>
         )}
 
         {showRequestAccess && (
           <div className="mb-6 text-right">
             <p className="text-sm mb-2" style={{ color: "var(--brand-text-muted)" }}>
-              לאחר אישור, ניתן לבקש גישה לנתוני נערים מכל הקורסים (רק לנערים שנרשמו לקורסים שלך).
+              לאחר אישור, ניתן לבקש גישה לנתוני נערים מכל המענים (רק לנערים שנרשמו למענים שלך).
             </p>
             <RequestLearnersAccessButton />
           </div>

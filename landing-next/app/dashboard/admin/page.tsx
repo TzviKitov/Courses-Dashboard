@@ -7,19 +7,23 @@ import { isSupabaseDbEnabled } from "@/lib/auth/guards";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ניהול מערכת | CourseFlow",
+  title: "ניהול מערכת",
 };
 
 function KpiCard({ label, value }: { label: string; value: number | string }) {
   return (
     <div
-      className="rounded-2xl border p-4"
-      style={{ borderColor: "var(--brand-border)", background: "var(--brand-surface)" }}
+      className="management-card border p-5"
+      style={{
+        borderColor: "var(--brand-border)",
+        background: "var(--brand-surface)",
+        boxShadow: "var(--brand-shadow)",
+      }}
     >
-      <p className="text-xs mb-1" style={{ color: "var(--brand-text-muted)" }}>
+      <p className="text-sm font-medium mb-2" style={{ color: "var(--brand-text-muted)" }}>
         {label}
       </p>
-      <p className="text-2xl font-bold tabular-nums" style={{ color: "var(--brand-text)" }}>
+      <p className="text-4xl leading-none font-bold tabular-nums" style={{ color: "var(--brand-text)" }}>
         {value}
       </p>
     </div>
@@ -47,7 +51,7 @@ export default async function AdminOverviewPage() {
   return (
     <DashboardShell
       title="ניהול מערכת"
-      subtitle="סקירת פעילות, קורסים ושימוש בפלטפורמה"
+      subtitle="סקירת פעילות, מענים ושימוש בפלטפורמה"
     >
       <AdminSubNav />
 
@@ -58,7 +62,7 @@ export default async function AdminOverviewPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-            <KpiCard label="סה״כ קורסים" value={stats.totalLandings} />
+            <KpiCard label="סה״כ מענים" value={stats.totalLandings} />
             <KpiCard label="יוצרים" value={stats.uniqueCreators} />
             <KpiCard label="לייקים" value={stats.totalLikes} />
             <KpiCard label="הרשמות" value={stats.totalRegistrations} />

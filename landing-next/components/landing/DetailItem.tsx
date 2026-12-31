@@ -8,13 +8,27 @@ interface DetailItemProps {
 
 export function DetailItem({ icon, label, value }: DetailItemProps) {
   return (
-    <div className="flex items-start gap-4">
-      <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-        <Icon name={icon} className="text-xl text-primary" />
+    <div
+      className="flex items-start gap-3 rounded-2xl p-4"
+      style={{
+        background: "var(--color-bg)",
+        border: "1px solid color-mix(in srgb, var(--primary) 14%, var(--color-border))",
+      }}
+    >
+      <div
+        aria-hidden
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+        style={{
+          backgroundColor: "color-mix(in srgb, var(--primary) 14%, var(--color-surface))",
+        }}
+      >
+        <Icon name={icon} className="text-xl text-course" />
       </div>
-      <div>
-        <p className="text-sm text-gray-500">{label}</p>
-        <p className="font-semibold text-gray-900">{value}</p>
+      <div className="min-w-0 pt-0.5">
+        <p className="text-sm font-semibold text-[var(--color-text)]">{label}</p>
+        <p className="mt-0.5 break-words leading-relaxed text-[var(--color-text-muted)]">
+          {value}
+        </p>
       </div>
     </div>
   );

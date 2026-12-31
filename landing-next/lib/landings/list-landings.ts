@@ -10,7 +10,11 @@ import type {
   Sector,
   TargetAudienceTag,
 } from "@/lib/supabase/types";
+import { sanitizeSearchQuery } from "@/lib/dashboard/filter-params";
+import { courseOverlapsDateRange } from "@/lib/dashboard/date-range";
 import type { AvailabilityFilter } from "@/types/course";
+import { isListedInGallery } from "@/lib/landings/visibility";
+import { toMediaPath } from "@/lib/ui/media-path";
 
 interface SupabaseLandingRow {
   id: string;
@@ -38,6 +42,10 @@ interface LocalLandingFile {
     description?: string;
     courseType?: string;
     genderSeparation?: string;
+    audienceCategory?: string;
+    location?: string;
+    instructorName?: string;
+    organization?: string;
     schedule?: { endDate?: string; startDate?: string };
   };
   assets: {
@@ -55,10 +63,16 @@ interface LocalLandingFile {
     gender_separation?: string | null;
   };
   createdAt?: string;
+  isPublic?: boolean;
 }
 
 function todayInIsrael(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
+}
+
+/** Page data carries /media/ paths, never the storage host (see lib/ui/media-path). */
+function mediaOrUndefined(url: string | undefined): string | undefined {
+  return url ? toMediaPath(url) : undefined;
 }
 
 function rowToSummary(row: SupabaseLandingRow): LandingsSummary {
@@ -66,8 +80,12 @@ function rowToSummary(row: SupabaseLandingRow): LandingsSummary {
     id: row.id,
     title: row.course?.title || "",
     description: row.course?.description || "",
-    bannerThumbUrl: row.assets?.bannerThumbUrl || row.assets?.bannerFullUrl,
+    bannerThumbUrl: mediaOrUndefined(
+      row.assets?.bannerThumbUrl || row.assets?.bannerFullUrl
+    ),
     startDate: row.start_date,
+    endDate: row.end_date,
+    courseType: row.course?.courseType || null,
     price: row.price,
     sector: row.sector,
     targetAudienceTags: row.target_audience_tags || [],
@@ -83,6 +101,8 @@ function localToSummary(landing: LocalLandingFile): LandingsSummary {
     description: landing.course?.description || "",
     bannerThumbUrl: landing.assets?.bannerThumbUrl || landing.assets?.bannerUrl,
     startDate: landing.metadata?.start_date ?? null,
+    endDate: localEndDate(landing),
+    courseType: localCourseType(landing),
     price: landing.metadata?.price ?? null,
     sector: landing.metadata?.sector ?? null,
     targetAudienceTags: landing.metadata?.target_audience_tags ?? [],
@@ -111,6 +131,22 @@ function localEndDate(landing: LocalLandingFile): string | null {
   );
 }
 
+function matchesSearchLocal(
+  summary: LandingsSummary,
+  raw: LocalLandingFile,
+  q: string
+): boolean {
+  const needle = q.toLocaleLowerCase("he");
+  const fields = [
+    summary.title,
+    summary.description,
+    raw.course?.location,
+    raw.course?.instructorName,
+    raw.course?.organization,
+  ];
+  return fields.some((field) => field?.toLocaleLowerCase("he").includes(needle));
+}
+
 function matchesAvailabilityLocal(
   startDate: string | null,
   endDate: string | null,
@@ -121,7 +157,11 @@ function matchesAvailabilityLocal(
   const today = todayInIsrael();
   switch (availability) {
     case "open":
-      return !endDate || endDate >= today;
+      // Not over, and not started yet (a מענה open all year stays open).
+      return (
+        (!endDate || endDate >= today) &&
+        (courseType === "year_round" || !startDate || startDate >= today)
+      );
     case "year_round":
       return courseType === "year_round";
     case "ended":
@@ -141,8 +181,11 @@ export interface ListLandingsParams {
   courseType?: string;
   availability?: string;
   from?: string;
+  dateFrom?: string;
+  dateTo?: string;
   to?: string;
   maxPrice?: string;
+  q?: string;
   sort?: string;
   limit?: number;
   offset?: number;
@@ -164,12 +207,16 @@ export async function listLandings(
     courseType,
     availability,
     from,
+    dateFrom,
+    dateTo,
     to,
     maxPrice,
+    q: rawQuery,
     sort = "recent",
     limit = 50,
     offset = 0,
   } = params;
+  const q = sanitizeSearchQuery(rawQuery);
   const cappedLimit = Math.min(limit, 200);
   const today = todayInIsrael();
 
@@ -180,27 +227,49 @@ export async function listLandings(
       .select(
         "id, course, assets, start_date, end_date, price, sector, target_audience_tags, created_at, likes_count"
       )
-      .eq("is_public", true);
+      .eq("is_public", true)
+      // Courses without an audience category (older ones) must stay listed.
+      .or("course->>audienceCategory.is.null,course->>audienceCategory.neq.guides");
 
     if (audience) query = query.contains("target_audience_tags", [audience]);
     if (sector) query = query.eq("sector", sector);
     if (gender) query = query.eq("course->>genderSeparation", gender);
     if (courseType) query = query.eq("course->>courseType", courseType);
     if (maxPrice) query = query.lte("price", Number(maxPrice));
+    if (q) {
+      const term = `*${q}*`;
+      query = query.or(
+        [
+          `course->>title.ilike.${term}`,
+          `course->>description.ilike.${term}`,
+          `course->>location.ilike.${term}`,
+          `course->>instructorName.ilike.${term}`,
+          `course->>organization.ilike.${term}`,
+        ].join(",")
+      );
+    }
 
     if (availability === "open") {
-      query = query.or(`end_date.is.null,end_date.gte.${today}`);
+      query = query
+        .or(`end_date.is.null,end_date.gte.${today}`)
+        .or(`start_date.is.null,start_date.gte.${today},course->>courseType.eq.year_round`);
     } else if (availability === "year_round") {
       query = query.eq("course->>courseType", "year_round");
     } else if (availability === "ended") {
       query = query.not("end_date", "is", null).lt("end_date", today);
     } else if (availability === "open_from" && from) {
       query = query.gte("start_date", from);
-    } else {
-      // Legacy / API: bare from/to still supported when no availability mode.
-      if (!availability && from) query = query.gte("start_date", from);
-      if (to) query = query.lte("start_date", to);
     }
+
+    if (dateFrom || dateTo) query = query.not("start_date", "is", null);
+    if (dateFrom) {
+      query = query.or(`end_date.is.null,end_date.gte.${dateFrom}`);
+    }
+    if (dateTo) query = query.lte("start_date", dateTo);
+
+    // Legacy API behavior for callers that still use bare from/to.
+    if (!availability && from) query = query.gte("start_date", from);
+    if (to) query = query.lte("start_date", to);
 
     if (sort === "popular") query = query.order("likes_count", { ascending: false });
     else if (sort === "starting_soon")
@@ -237,24 +306,41 @@ export async function listLandings(
   }
 
   const filtered = all.filter(({ summary, raw }) => {
+    if (
+      !isListedInGallery({
+        isPublic: raw.isPublic,
+        audienceCategory: raw.course?.audienceCategory,
+      })
+    )
+      return false;
     if (audience && !summary.targetAudienceTags.includes(audience as TargetAudienceTag))
       return false;
     if (sector && summary.sector !== sector) return false;
     if (gender && localGender(raw) !== gender) return false;
     if (courseType && localCourseType(raw) !== courseType) return false;
     if (maxPrice && (summary.price ?? Infinity) > Number(maxPrice)) return false;
+    if (q && !matchesSearchLocal(summary, raw, q)) return false;
 
     if (availability) {
-      return matchesAvailabilityLocal(
+      if (!matchesAvailabilityLocal(
         summary.startDate,
         localEndDate(raw),
         localCourseType(raw),
         availability as AvailabilityFilter,
         from
-      );
+      )) return false;
     }
 
-    if (from && (!summary.startDate || summary.startDate < from)) return false;
+    if (
+      !courseOverlapsDateRange(
+        summary.startDate,
+        localEndDate(raw),
+        dateFrom,
+        dateTo
+      )
+    ) return false;
+    if (!availability && from && (!summary.startDate || summary.startDate < from))
+      return false;
     if (to && (!summary.startDate || summary.startDate > to)) return false;
     return true;
   });

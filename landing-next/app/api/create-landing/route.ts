@@ -1,3 +1,6 @@
+import { cleanFocus, focusFor } from "@/lib/landing/focus";
+import { withHttps } from "@/lib/landing/with-https";
+import { scheduleError } from "@/lib/landings/schedule-check";
 import { NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
@@ -12,9 +15,18 @@ import {
   isSupabaseDbEnabled,
 } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/ssr";
-import { canCreateCourses } from "@/lib/auth/admin";
+import { rememberDetailsIfBlank } from "@/lib/auth/my-details";
+import { canCreateCourses, userCanManageLanding } from "@/lib/auth/admin";
+import { copyQuestions } from "@/lib/landings/reopen-questions";
 import { getProfile } from "@/lib/auth/profiles";
 import { getServerBaseUrlFromRequest } from "@/lib/server-base-url";
+import { grantCoGuide } from "@/lib/landings/co-guides";
+import { createCoGuideRequest } from "@/lib/landings/co-guide-requests";
+import { isAdmin } from "@/lib/auth/admin";
+import { getAuthOrigin } from "@/lib/supabase/ssr";
+import { resolveIsPublic } from "@/lib/landings/visibility";
+import { cleanProgramAreas } from "@/types/course";
+import { cleanQuestions } from "@/lib/landings/custom-questions";
 import type {
   LandingAssets,
   TargetAudienceTag,
@@ -34,6 +46,7 @@ const VALID_AUDIENCE_TAGS = new Set<TargetAudienceTag>([
 
 const VALID_SECTORS = new Set<Sector>([
   "haredi",
+  "religious",
   "east_jerusalem",
   "general",
 ]);
@@ -82,6 +95,7 @@ function normalizeStartDate(value: unknown): string | null {
 interface CourseData {
   course_details?: {
     title?: string;
+    subtitle?: string;
     description?: string;
     schedule?: {
       start_date?: string;
@@ -97,9 +111,11 @@ interface CourseData {
     audience_category?: string;
     instructor_name?: string;
     organization?: string;
+    program_areas?: string[];
     role?: string;
     contact_phone?: string;
     contact_email?: string;
+    show_contact_public?: boolean;
     course_type?: string;
     age_range?: string;
     sector?: string;
@@ -109,10 +125,12 @@ interface CourseData {
     banner_url?: string;
     banner_thumb_url?: string;
     background_url?: string;
+    background_focus?: { url: string; x: number; y: number; zoom: number };
     background_thumb_url?: string;
     /** sessionId returned by api/banner; used to move tmp/ -> courses/{id}/. */
     session_id?: string;
   };
+  design_preferences?: Record<string, unknown>;
   branding?: {
     logo?: {
       id?: string;
@@ -133,6 +151,9 @@ interface CourseData {
     };
   };
   landing_config?: {
+    notify_registrants?: boolean;
+    custom_questions?: unknown;
+    hide_email?: boolean;
     extended_description?: string;
     requires_interview?: boolean;
     referral_options?: string[];
@@ -140,6 +161,8 @@ interface CourseData {
     syllabus_text?: string;
     show_partner_logos?: boolean;
     payment_link?: string;
+    hidden?: boolean;
+    co_guide_email?: string;
   };
   /** Optional structured filter metadata (Wave 1+). */
   metadata?: {
@@ -188,6 +211,16 @@ export async function POST(req: Request) {
     const colors = branding.theme?.colors || {};
     const metadata = courseData.metadata || {};
 
+    // Checked before anything is moved in storage.
+    const dateError = scheduleError(
+      details.schedule?.start_date,
+      details.schedule?.end_date,
+      details.schedule?.time
+    );
+    if (dateError) {
+      return Response.json({ success: false, error: dateError }, { status: 400 });
+    }
+
     const fontFamily = branding.theme?.font_family || "Heebo";
 
     // Move banner/hero files from tmp/{sessionId} to courses/{landingId}/
@@ -215,6 +248,9 @@ export async function POST(req: Request) {
         backgroundThumbUrl: isPersistableUrl(assets.background_thumb_url) ? assets.background_thumb_url : undefined,
       };
     }
+
+    const focus = cleanFocus(focusFor(assets));
+    if (focus && finalAssets.backgroundFullUrl) finalAssets.backgroundFocus = focus;
 
     const startDate =
       details.schedule?.start_date ||
@@ -252,13 +288,37 @@ export async function POST(req: Request) {
       }
     }
 
+    // Remember which logos are on the banner (whether or not they also show on the page), so
+    // editing the banner later can start from them.
+    const bannerLogos = (branding.logos || [])
+      .filter(
+        (logo): logo is { id: string; name: string; url: string } =>
+          Boolean(logo?.id && logo?.name && logo?.url && isPersistableUrl(logo.url))
+      )
+      .map((logo) => ({ id: logo.id, name: logo.name, url: logo.url }));
+    if (bannerLogos.length > 0) {
+      finalAssets = { ...finalAssets, bannerLogos };
+    }
+
+    // Keep the design choices for "open again" (not for an uploaded flyer: that file is the design).
+    const design = courseData.design_preferences;
+    if (design?.source === "generate" && JSON.stringify(design).length < 20000) {
+      finalAssets = { ...finalAssets, design };
+    }
+
+    const isPublic = resolveIsPublic({
+      hidden: landingConfig.hidden,
+      audienceCategory: details.audience_category,
+    });
+
     const paymentLink =
       typeof landingConfig.payment_link === "string"
-        ? landingConfig.payment_link.trim()
+        ? withHttps(landingConfig.payment_link)
         : "";
 
     const courseRecord = {
       title: details.title || "",
+      subtitle: details.subtitle?.trim() || undefined,
       description: details.description || "",
       extendedDescription: landingConfig.extended_description || "",
       faqText: landingConfig.faq_text?.trim() || undefined,
@@ -281,9 +341,11 @@ export async function POST(req: Request) {
       courseType: courseType || undefined,
       instructorName: details.instructor_name || undefined,
       organization: details.organization || undefined,
+      programAreas: cleanProgramAreas(details.program_areas),
       role: details.role || undefined,
       contactPhone: details.contact_phone || undefined,
       contactEmail: details.contact_email || undefined,
+      showContactPublicly: details.show_contact_public !== false,
     };
 
     const themeRecord = {
@@ -301,9 +363,14 @@ export async function POST(req: Request) {
         "אחר",
       ],
       ...(paymentLink ? { paymentLink } : {}),
+      notifyRegistrants: landingConfig.notify_registrants === true,
+      customQuestions: cleanQuestions(landingConfig.custom_questions),
+      ...(landingConfig.hide_email ? { hideEmail: true } : {}),
     };
 
     // Primary path: Supabase DB (Wave 1+). Attach owner_id if a user is signed in.
+    let coGuideWarning: string | null = null;
+    let coGuideNote: string | null = null;
     let savedToDb = false;
     let saveError: string | null = null;
     if (isSupabaseDbEnabled()) {
@@ -318,7 +385,7 @@ export async function POST(req: Request) {
         return NextResponse.json(
           {
             success: false,
-            error: "רק מדריך מאושר או מנהל יכול ליצור קורס",
+            error: "רק מדריך מאושר או מנהל יכול ליצור מענה",
           },
           { status: 403 }
         );
@@ -326,7 +393,7 @@ export async function POST(req: Request) {
 
       const admin = getSupabaseAdmin();
       const profile = await getProfile(currentUser.id);
-      const { error } = await admin.from("landings").insert({
+      const landingRow = {
         id: landingId,
         course: courseRecord,
         assets: finalAssets,
@@ -334,18 +401,41 @@ export async function POST(req: Request) {
         form: formRecord,
         owner_id: currentUser.id,
         organization_id: profile?.organization_id ?? null,
-        is_public: true,
+        is_public: isPublic,
         start_date: normalizeStartDate(metadata.start_date || startDate),
         end_date: normalizeStartDate(endDate),
         price: normalizePrice(metadata.price),
         sector: courseSector,
         target_audience_tags: normalizeAudienceTags(metadata.target_audience_tags),
-      });
+      };
+      let { error } = await admin.from("landings").insert(landingRow);
+      if (!error) {
+        // The details typed here are remembered (only where nothing is saved yet) and filled in next time.
+        void rememberDetailsIfBlank(currentUser, {
+          name: details.instructor_name,
+          role: details.role,
+          phone: details.contact_phone,
+          email: details.contact_email,
+        });
+      }
+      // The "religious" sector needs db/schema-batch-1.sql. Until it is applied, the course is
+      // still created (the sector stays in the course data), only the gallery filter misses it.
+      if (error && courseSector === "religious" && /enum|sector_kind/i.test(error.message)) {
+        console.warn("sector_kind has no 'religious' value yet; saving the course without the column value");
+        ({ error } = await admin.from("landings").insert({ ...landingRow, sector: null }));
+      }
       if (error) {
         saveError = error.message;
         console.error("Supabase insert failed:", error);
       } else {
         savedToDb = true;
+        const reopenedFrom = (courseData as { reopened_from?: unknown }).reopened_from;
+        if (typeof reopenedFrom === "string") {
+          const { data: source } = await admin.from("landings").select("owner_id").eq("id", reopenedFrom).maybeSingle();
+          if (source && (await userCanManageLanding(currentUser, reopenedFrom, source.owner_id))) {
+            await copyQuestions(reopenedFrom, landingId).catch((e) => console.error("copy questions failed:", e));
+          }
+        }
         console.log(
           `Inserted landing into Supabase: ${landingId} (owner: ${currentUser?.id ?? "anonymous"})`
         );
@@ -355,6 +445,37 @@ export async function POST(req: Request) {
           landingId,
           sessionId: body.sessionId ?? null,
         });
+        if (landingConfig.co_guide_email?.trim()) {
+          // The course exists already; a co-guide problem must not fail creation.
+          if (isAdmin(currentUser)) {
+            const granted = await grantCoGuide({
+              landingId,
+              email: landingConfig.co_guide_email,
+              actorId: currentUser.id,
+              origin: getAuthOrigin(req),
+              req,
+            });
+            if (granted.ok) {
+              coGuideNote = granted.invited
+                ? "המדריך השותף נוסף ונשלחה לו הזמנה למייל."
+                : "המדריך השותף נוסף למענה.";
+            } else {
+              coGuideWarning = granted.error ?? "לא הצלחנו להוסיף את המדריך השותף.";
+            }
+          } else {
+            const requested = await createCoGuideRequest({
+              landingId,
+              email: landingConfig.co_guide_email,
+              requestedBy: currentUser.id,
+            });
+            if (requested.ok) {
+              coGuideNote = "הבקשה להזמנת המדריך השותף נשלחה לאישור מנהל.";
+            } else {
+              coGuideWarning = requested.error;
+            }
+          }
+          if (coGuideWarning) coGuideNote = coGuideWarning;
+        }
       }
     }
 
@@ -391,6 +512,7 @@ export async function POST(req: Request) {
         },
         theme: themeRecord,
         form: formRecord,
+        isPublic,
         metadata: {
           start_date: metadata.start_date || startDate || null,
           price: metadata.price ?? null,
@@ -442,6 +564,8 @@ export async function POST(req: Request) {
       success: true,
       landingId,
       url: `${baseUrl}/l/${landingId}`,
+      ...(coGuideNote ? { coGuideNote } : {}),
+      ...(coGuideWarning ? { coGuideWarning } : {}),
     });
   } catch (error) {
     console.error("Error creating landing page:", error);

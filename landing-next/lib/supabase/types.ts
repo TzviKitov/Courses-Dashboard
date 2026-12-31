@@ -10,7 +10,7 @@ export type TargetAudienceTag =
   | "students"
   | "general";
 
-export type Sector = "haredi" | "east_jerusalem" | "general";
+export type Sector = "haredi" | "religious" | "east_jerusalem" | "general";
 
 export type AcceptanceStatus = "accepted" | "rejected";
 export type CompletionStatus = "completed" | "dropped";
@@ -58,6 +58,24 @@ export interface LandingAssets {
   backgroundFullUrl?: string;
   backgroundThumbUrl?: string;
   partnerLogos?: { id: string; name: string; url: string }[];
+  /** The logos drawn on the banner, so the design editor can put them back when it redraws it. */
+  bannerLogos?: { id: string; name: string; url: string }[];
+  /** The design choices at creation, so "open again" starts from the same look. */
+  design?: Record<string, unknown>;
+  /** Which part of the background is seen on the landing page. */
+  backgroundFocus?: { x: number; y: number; zoom: number };
+}
+
+/** Row stored in the `brand_logos` table (admin-managed library). */
+export interface BrandLogoRow {
+  id: string;
+  name: string;
+  url: string;
+  storage_path: string | null;
+  tags: string[];
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
 }
 
 /** Row stored in the `likes` table. */
@@ -160,7 +178,7 @@ export interface LandingsListFilters {
   sector?: Sector;
   gender?: "men_only" | "women_only" | "everyone";
   courseType?: "one_time" | "training" | "year_round";
-  availability?: "open" | "year_round" | "ended" | "open_from";
+  availability?: "open" | "year_round" | "ended" | "open_from" | "active_range";
   /** ISO date - with availability=open_from, or legacy bare from. */
   from?: string;
   /** ISO date - only landings starting on or before this date. */
@@ -179,6 +197,8 @@ export interface LandingsSummary {
   description: string;
   bannerThumbUrl?: string;
   startDate: string | null;
+  endDate: string | null;
+  courseType: string | null;
   price: number | null;
   sector: Sector | null;
   targetAudienceTags: TargetAudienceTag[];

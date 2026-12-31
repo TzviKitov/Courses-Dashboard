@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SITE_NAME } from "@/constants/site";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { getProfile, updateProfile } from "@/lib/auth/profiles";
 import { getUserRole } from "@/lib/auth/types";
@@ -16,7 +17,8 @@ export async function POST(req: Request) {
   if (!user) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
-  if (getUserRole(user) !== "instructor") {
+  const role = getUserRole(user);
+  if (role !== "instructor" && role !== "admin") {
     return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
   }
 
@@ -77,7 +79,7 @@ export async function POST(req: Request) {
 
   const sent = await sendIsraeliSms({
     localPhone: local,
-    message: `CourseFlow: קוד כניסה למדריך: ${code}`,
+    message: `${SITE_NAME}: קוד כניסה למדריך: ${code}`,
   });
   if (!sent.ok) {
     return NextResponse.json(

@@ -9,8 +9,9 @@ import {
 import { hebrewAuthError } from "@/lib/auth/messages";
 import { normalizeIsraeliPhone } from "@/lib/auth/phone";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
-
-export function RegisterForm({ redirectTo }: { redirectTo: string }) {
+// redirectTo stays in the props for callers; sign-up continues on the pending page.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function RegisterForm(_props: { redirectTo: string }) {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -18,10 +19,6 @@ export function RegisterForm({ redirectTo }: { redirectTo: string }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [awaitingEmail, setAwaitingEmail] = useState(false);
-
-  const startOAuth = (provider: "google" | "azure") => {
-    window.location.href = `/auth/oauth?provider=${provider}&intent=instructor&redirect=${encodeURIComponent(redirectTo)}`;
-  };
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,6 +117,15 @@ export function RegisterForm({ redirectTo }: { redirectTo: string }) {
           >
             להתחבר כאן
           </Link>
+          {" "}
+          או{" "}
+          <Link
+            href="/auth/forgot-password"
+            className="font-medium underline"
+            style={{ color: "var(--brand-accent)" }}
+          >
+            לאפס סיסמה
+          </Link>
           .
         </p>
       </div>
@@ -130,53 +136,49 @@ export function RegisterForm({ redirectTo }: { redirectTo: string }) {
     <div className="space-y-4">
       <form onSubmit={onSubmit} className="space-y-3">
         <div>
-          <label className="block text-sm font-medium mb-1">שם משתמש (לתצוגה)</label>
-          <input
+          <label htmlFor="register-name" className="block text-sm font-medium mb-1">שם משתמש (לתצוגה)</label>
+          <input id="register-name"
             type="text"
             required
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            className="w-full h-11 px-3 rounded-lg border"
-            style={{ borderColor: "var(--brand-border)" }}
+            className="av-input"
             autoComplete="nickname"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">אימייל</label>
-          <input
+          <label htmlFor="register-email" className="block text-sm font-medium mb-1">אימייל</label>
+          <input id="register-email"
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full h-11 px-3 rounded-lg border"
-            style={{ borderColor: "var(--brand-border)" }}
+            className="av-input"
             dir="ltr"
             autoComplete="email"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">נייד (לאימות ב-SMS)</label>
-          <input
+          <label htmlFor="register-phone" className="block text-sm font-medium mb-1">נייד</label>
+          <input id="register-phone"
             type="tel"
             required
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            className="w-full h-11 px-3 rounded-lg border"
-            style={{ borderColor: "var(--brand-border)" }}
+            className="av-input"
             dir="ltr"
             autoComplete="tel"
             placeholder="05XXXXXXXX"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">סיסמה</label>
-          <input
+          <label htmlFor="register-password" className="block text-sm font-medium mb-1">סיסמה</label>
+          <input id="register-password"
             type="password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full h-11 px-3 rounded-lg border"
-            style={{ borderColor: "var(--brand-border)" }}
+            className="av-input"
             dir="ltr"
             autoComplete="new-password"
           />
@@ -190,32 +192,16 @@ export function RegisterForm({ redirectTo }: { redirectTo: string }) {
         <button
           type="submit"
           disabled={loading || !validation.ok}
-          className="w-full h-11 rounded-lg text-white font-semibold disabled:opacity-60"
-          style={{ background: "var(--brand-accent)" }}
+          className="av-btn av-btn-primary w-full"
         >
           {loading ? "נרשם..." : "הרשמה כמדריך"}
         </button>
       </form>
 
       <p className="text-xs" style={{ color: "var(--brand-text-muted)" }}>
-        ייתכן שיישלח מייל לאימות הכתובת. לאחר מכן תמתין/י לאישור מנהל. אחרי האישור
-        תידרש כניסה עם סיסמה וקוד SMS לנייד — בלי אפליקציית אימות.
+        הבקשה ממתינה לאישור מנהל, ואחרי
+        האישור נכנסים עם המייל והסיסמה.
       </p>
-
-      <div className="grid gap-2 pt-2">
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => startOAuth("azure")}
-          className="w-full h-11 rounded-lg border text-sm font-medium"
-          style={{ borderColor: "var(--brand-border)" }}
-        >
-          הרשמת מדריך עם Microsoft (אגף)
-        </button>
-        <p className="text-xs text-center" style={{ color: "var(--brand-text-muted)" }}>
-          Google אינו פותח הרשמת מדריך חדשה — רק קישור לחשבון קיים או התחברות.
-        </p>
-      </div>
     </div>
   );
 }

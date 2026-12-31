@@ -1,16 +1,44 @@
 "use client";
 
+import { FocusPicker } from "@/components/course/FocusPicker";
+import { focusStyle, type ImageFocus } from "@/lib/landing/focus";
 import { useState, useEffect } from "react";
+import { OptimizedImage } from "@/components/ui/OptimizedImage";
 
 interface BannerPreviewProps {
   bannerUrl?: string;
   backgroundUrl?: string;
+  /** Which part of the background the landing page shows; with onFocusChange it can be dragged. */
+  focus?: ImageFocus;
+  onFocusChange?: (next: ImageFocus) => void;
   isLoading?: boolean;
   status?: string;
   progress?: number;
   startTime?: number | null;
   error?: string;
   onCancel?: () => void;
+}
+
+function DownloadLink({
+  kind,
+  url,
+  label,
+}: {
+  kind: "banner" | "background";
+  url: string;
+  label: string;
+}) {
+  const qs = new URLSearchParams({ kind, url });
+  return (
+    <a
+      href={`/api/download-asset?${qs.toString()}`}
+      download
+      className="mt-3 inline-flex items-center gap-2 px-4 h-10 rounded-lg border border-gray-200 text-sm font-semibold text-gray-900 hover:bg-gray-50"
+    >
+      <span className="material-symbols-outlined" aria-hidden="true">download</span>
+      {label}
+    </a>
+  );
 }
 
 function ElapsedTimer({ startTime }: { startTime: number }) {
@@ -44,6 +72,8 @@ const STEPS = [
 export function BannerPreview({
   bannerUrl,
   backgroundUrl,
+  focus,
+  onFocusChange,
   isLoading,
   status,
   progress = 0,
@@ -55,12 +85,12 @@ export function BannerPreview({
     <div className="space-y-4">
       {/* Banner Preview */}
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
-        <h3 className="text-lg font-bold text-gray-900 mb-4">באנר הקורס</h3>
-        <div className="aspect-[16/9] rounded-xl overflow-hidden bg-gray-100 flex items-center justify-center">
+        <h3 className="text-lg font-bold text-gray-900 mb-4">באנר המענה</h3>
+        <div className="relative aspect-[16/9] rounded-xl overflow-hidden bg-gray-100 flex items-center justify-center">
           {isLoading ? (
             <div className="flex flex-col items-center gap-4 px-6 w-full">
               {/* Spinner */}
-              <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+              <div className="w-10 h-10 border-4 border-course border-t-transparent rounded-full animate-spin" />
 
               {/* Status message */}
               <p className="text-sm text-gray-600 font-medium text-center">
@@ -71,7 +101,7 @@ export function BannerPreview({
               <div className="w-full max-w-xs">
                 <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-primary rounded-full transition-all duration-700 ease-out"
+                    className="h-full bg-course rounded-full transition-all duration-700 ease-out"
                     style={{ width: `${progress}%` }}
                   />
                 </div>
@@ -93,7 +123,7 @@ export function BannerPreview({
                           isDone
                             ? "bg-green-500"
                             : isActive
-                              ? "bg-primary animate-pulse"
+                              ? "bg-course animate-pulse"
                               : "bg-gray-300"
                         }`}
                         title={step.label}
@@ -121,10 +151,12 @@ export function BannerPreview({
               )}
             </div>
           ) : bannerUrl ? (
-            <img
+            <OptimizedImage
               src={bannerUrl}
-              alt="Banner Preview"
-              className="w-full h-full object-cover"
+              alt="תצוגה מקדימה של באנר המענה"
+              fill
+              sizes="(max-width: 768px) 100vw, 640px"
+              className="object-cover"
             />
           ) : error ? (
             <div className="flex flex-col items-center gap-3 px-6 text-center">
@@ -139,22 +171,45 @@ export function BannerPreview({
             <p className="text-sm text-gray-400">לא נוצר באנר עדיין</p>
           )}
         </div>
+        {bannerUrl && !isLoading && (
+          <DownloadLink
+            kind="banner"
+            url={bannerUrl}
+            label="הורדת הפלאייר (PNG)"
+          />
+        )}
       </div>
 
       {/* Background Preview */}
       {(backgroundUrl || bannerUrl) && (
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
           <h3 className="text-lg font-bold text-gray-900 mb-4">תמונת רקע לדף נחיתה</h3>
-          <div className="aspect-[16/9] rounded-xl overflow-hidden bg-gray-100 flex items-center justify-center">
-            <img
-              src={backgroundUrl || bannerUrl}
-              alt="Background Preview"
-              className="w-full h-full object-cover"
+          {onFocusChange && backgroundUrl && !isLoading ? (
+            <FocusPicker key={backgroundUrl} src={backgroundUrl} value={focus} onChange={onFocusChange} />
+          ) : (
+            <>
+              <div className="relative aspect-[16/9] rounded-xl overflow-hidden bg-gray-100">
+            <OptimizedImage
+              src={backgroundUrl || bannerUrl || ""}
+              alt="תצוגה מקדימה של רקע דף הנחיתה"
+              fill
+              sizes="(max-width: 768px) 100vw, 640px"
+              className="object-cover"
+              style={focusStyle(focus)}
             />
           </div>
           <p className="text-xs text-gray-400 mt-2">
             תמונה זו תשמש כרקע ה-Hero בדף הנחיתה
           </p>
+            </>
+          )}
+          {backgroundUrl && !isLoading && (
+            <DownloadLink
+              kind="background"
+              url={backgroundUrl}
+              label="הורדת תמונת הרקע (PNG)"
+            />
+          )}
         </div>
       )}
     </div>

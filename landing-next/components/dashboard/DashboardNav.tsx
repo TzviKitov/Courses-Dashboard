@@ -7,17 +7,28 @@ import {
   getUserStatus,
 } from "@/lib/auth/types";
 import { getCurrentUser } from "@/lib/supabase/ssr";
+import { tr } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n/server";
+import { NavLink } from "./NavLink";
 
-export async function DashboardNav() {
+export async function DashboardNav({
+  theme = "management",
+}: {
+  theme?: "public" | "management";
+}) {
   const user = await getCurrentUser();
+  // public header only; signed-in staff controls below stay Hebrew
+  const lang = theme === "public" ? await getLang() : "he";
   const authAvailable = isSupabaseAuthAvailable();
   const pendingInstructor = Boolean(user && isPendingInstructor(user));
   const role = getUserRole(user);
+  const isRegisteredStudent = role === "student";
   const status = getUserStatus(user);
-  const kindLabel =
-    user && role
-      ? accountKindLabelHe(role, status ?? "active")
-      : null;
+  const kindLabel = !user || !role
+    ? null
+    : isRegisteredStudent
+      ? "משתמש רשום"
+      : accountKindLabelHe(role, status ?? "active");
 
   const myCoursesHref =
     authAvailable && !user
@@ -26,32 +37,30 @@ export async function DashboardNav() {
         ? "/auth/pending"
         : "/dashboard/my";
 
+  const hideOnMobile = theme === "management" || Boolean(user);
+  const staffLinkClass = hideOnMobile ? "av-nav-link hidden md:inline-flex" : "av-nav-link";
+
   return (
-    <nav className="flex items-center gap-2" suppressHydrationWarning>
-      <Link
-        href="/dashboard"
-        className="px-3 py-2 text-sm font-medium rounded-md hover-wiggle"
-        style={{ color: "var(--brand-text)" }}
-      >
-        גלריה
-      </Link>
+    <nav className="flex items-center justify-end gap-1 sm:gap-2 flex-wrap ms-auto" aria-label={tr(lang, "nav.aria")} suppressHydrationWarning>
+      {/* On narrow phones the logo already leads to the gallery; the extra link cut the site name. */}
+      <NavLink href="/dashboard" className={`${staffLinkClass}${theme === "public" && !user ? " max-[420px]:hidden" : ""}`}>
+        {tr(lang, "nav.gallery")}
+      </NavLink>
       {authAvailable && user && isAdmin(user) && (
-        <Link
-          href="/dashboard/admin"
-          className="px-3 py-2 text-sm font-medium rounded-md hover-wiggle"
-          style={{ color: "var(--brand-text)" }}
-        >
+        <NavLink href="/dashboard/admin" prefix className={staffLinkClass}>
           ניהול
-        </Link>
+        </NavLink>
       )}
-      {authAvailable && (
-        <Link
-          href={myCoursesHref}
-          className="px-3 py-2 text-sm font-medium rounded-md hover-wiggle"
-          style={{ color: "var(--brand-text)" }}
-        >
-          {pendingInstructor ? "סטטוס הרשמה" : "הקורסים שלי"}
-        </Link>
+      {authAvailable && (theme === "management" || Boolean(user)) && (
+        isRegisteredStudent ? (
+          <NavLink href="/auth/pending" className="av-nav-link">
+            אני מדריך/ה
+          </NavLink>
+        ) : (
+          <NavLink href={myCoursesHref} prefix={myCoursesHref.startsWith("/dashboard/my")} className={staffLinkClass}>
+            {pendingInstructor ? "סטטוס הרשמה" : "המענים שלי"}
+          </NavLink>
+        )
       )}
       {authAvailable && user && (
         <>
@@ -61,7 +70,7 @@ export async function DashboardNav() {
           >
             <span
               className="text-xs truncate w-full text-left"
-              style={{ color: "var(--brand-text-muted)" }}
+              style={{ color: "var(--color-text-muted)" }}
               dir="ltr"
             >
               {user.email ?? user.phone ?? "מחובר"}
@@ -71,8 +80,11 @@ export async function DashboardNav() {
                 className="text-[11px] font-semibold leading-tight"
                 style={{
                   color: pendingInstructor
-                    ? "#b45309"
-                    : "var(--brand-text-muted)",
+                    ? "var(--color-on-accent)"
+                    : "var(--color-text-muted)",
+                  background: pendingInstructor ? "var(--color-accent)" : undefined,
+                  borderRadius: pendingInstructor ? "var(--radius-sm)" : undefined,
+                  paddingInline: pendingInstructor ? "6px" : undefined,
                 }}
               >
                 {kindLabel}
@@ -82,26 +94,19 @@ export async function DashboardNav() {
           {pendingInstructor && (
             <Link
               href="/auth/pending"
-              className="px-2 py-1 text-[11px] font-semibold rounded-md sm:hidden"
+              className="px-3 min-h-12 inline-flex items-center text-sm font-semibold rounded-md sm:hidden"
               style={{
-                background: "#fff7ed",
-                color: "#b45309",
-                border: "1px solid #fdba74",
+                background: "var(--color-accent)",
+                color: "var(--color-on-accent)",
               }}
             >
               ממתין לאישור
             </Link>
           )}
           <form action="/auth/sign-out" method="post">
-            <button
-              type="submit"
-              className="px-3 py-2 text-sm font-medium rounded-md border hover-nudge"
-              style={{
-                borderColor: "var(--brand-border)",
-                color: "var(--brand-text-muted)",
-              }}
-            >
-              התנתק
+            <button type="submit" className="av-btn av-btn-ghost" aria-label="התנתק">
+              <span className="material-symbols-rounded md:hidden" aria-hidden style={{ fontSize: 20 }}>logout</span>
+              <span className="hidden md:inline">התנתק</span>
             </button>
           </form>
         </>
@@ -110,35 +115,30 @@ export async function DashboardNav() {
         <>
           <Link
             href={signInRedirectUrl("/dashboard")}
-            className="px-3 py-2 text-sm font-medium rounded-md border hover-nudge"
-            style={{
-              borderColor: "var(--brand-border)",
-              color: "var(--brand-text-muted)",
-            }}
+            className="av-btn av-btn-ghost"
           >
-            התחבר
+            {theme === "public" ? tr(lang, "nav.staffLogin") : "התחבר"}
           </Link>
-          <Link
-            href="/auth/register"
-            className="px-3 py-2 text-sm font-medium rounded-md border hover-nudge"
-            style={{
-              borderColor: "var(--brand-border)",
-              color: "var(--brand-text-muted)",
-            }}
-          >
-            הרשמת מדריך
-          </Link>
+          {theme === "management" && (
+            <Link
+              href="/auth/register"
+              className="av-btn av-btn-ghost"
+            >
+              הרשמת מדריך
+            </Link>
+          )}
         </>
       )}
-      {(!authAvailable || !user || canCreateCourses(user)) && (
+      {(theme === "management" || Boolean(user)) &&
+        (!authAvailable || !user || canCreateCourses(user)) && (
         <Link
           href="/create"
-          className="px-4 py-2 text-sm font-bold rounded-md text-white hover-nudge"
-          style={{ background: "var(--brand-accent)" }}
+          className={`av-btn av-btn-primary ${hideOnMobile ? "hidden md:inline-flex" : ""}`}
         >
-          צור קורס חדש
+          <span className="material-symbols-rounded" aria-hidden style={{ fontSize: 20 }}>add</span>
+          צור מענים
         </Link>
-      )}
+        )}
     </nav>
   );
 }

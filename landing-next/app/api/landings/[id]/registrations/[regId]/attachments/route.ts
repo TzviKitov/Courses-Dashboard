@@ -6,8 +6,6 @@ import {
   REGISTRATION_FILE_MAX_BYTES,
   REGISTRATION_FILE_MAX_COUNT,
   REGISTRATION_FILES_BUCKET,
-  computeFollowupDueDates,
-  isFormWindowOpen,
 } from "@/lib/followups/dates";
 import {
   detectFileKind,
@@ -18,7 +16,7 @@ import { logAuditEvent } from "@/lib/security/audit";
 import { ATTACHMENT_LIST_SELECT } from "@/lib/security/sensitive-notes";
 
 /**
- * POST multipart: file upload for a registrant (form 1 attachments).
+ * POST multipart: add a file to a registrant, at any stage of the activity.
  * DELETE ?attachmentId=...
  */
 export async function POST(
@@ -35,17 +33,6 @@ export async function POST(
   }
   const access = await requireLandingAccess(user, id);
   if ("error" in access) return access.error;
-
-  const dues = computeFollowupDueDates(
-    access.landing.start_date,
-    access.landing.end_date
-  );
-  if (!isFormWindowOpen(dues.form1)) {
-    return Response.json(
-      { success: false, error: "Attachments only when form 1 is open" },
-      { status: 403 }
-    );
-  }
 
   const admin = getSupabaseAdmin();
   const { data: reg } = await admin
@@ -66,7 +53,7 @@ export async function POST(
 
   if ((count ?? 0) >= REGISTRATION_FILE_MAX_COUNT) {
     return Response.json(
-      { success: false, error: `Max ${REGISTRATION_FILE_MAX_COUNT} files per registrant` },
+      { success: false, error: `אפשר לצרף עד ${REGISTRATION_FILE_MAX_COUNT} קבצים לכל נרשם` },
       { status: 400 }
     );
   }
@@ -78,13 +65,13 @@ export async function POST(
   }
   if (!REGISTRATION_ALLOWED_MIME.has(file.type)) {
     return Response.json(
-      { success: false, error: "Only PDF, JPG, PNG allowed" },
+      { success: false, error: "אפשר לצרף רק PDF, JPG או PNG" },
       { status: 400 }
     );
   }
   if (file.size > REGISTRATION_FILE_MAX_BYTES) {
     return Response.json(
-      { success: false, error: "File too large (max 10MB)" },
+      { success: false, error: "הקובץ גדול מדי" },
       { status: 400 }
     );
   }
@@ -269,7 +256,8 @@ export async function GET(
 
   return Response.json({
     success: true,
-    url: signed.data.signedUrl,
+    // Added by hand: the library's own `download` option encodes a Hebrew name twice.
+    url: `${signed.data.signedUrl}&download=${encodeURIComponent(att.file_name)}`,
     fileName: att.file_name,
   });
 }
