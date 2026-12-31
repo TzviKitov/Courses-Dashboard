@@ -42,7 +42,8 @@ export async function DashboardNav({
 
   return (
     <nav className="flex items-center justify-end gap-1 sm:gap-2 flex-wrap ms-auto" aria-label={tr(lang, "nav.aria")} suppressHydrationWarning>
-      <NavLink href="/dashboard" className={staffLinkClass}>
+      {/* On narrow phones the logo already leads to the gallery; the extra link cut the site name. */}
+      <NavLink href="/dashboard" className={`${staffLinkClass}${theme === "public" && !user ? " max-[420px]:hidden" : ""}`}>
         {tr(lang, "nav.gallery")}
       </NavLink>
       {authAvailable && user && isAdmin(user) && (

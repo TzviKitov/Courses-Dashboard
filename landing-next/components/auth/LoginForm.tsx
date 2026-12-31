@@ -75,8 +75,8 @@ export function LoginForm({
     <div className="space-y-4">
       <form onSubmit={onSubmit} className="space-y-3">
         <div>
-          <label className="block text-sm font-medium mb-1">אימייל</label>
-          <input aria-label="אימייל"
+          <label htmlFor="login-email" className="block text-sm font-medium mb-1">אימייל</label>
+          <input id="login-email"
             type="email"
             required
             value={email}
@@ -87,8 +87,8 @@ export function LoginForm({
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">סיסמה</label>
-          <input aria-label="סיסמה"
+          <label htmlFor="login-password" className="block text-sm font-medium mb-1">סיסמה</label>
+          <input id="login-password"
             type="password"
             required
             value={password}
