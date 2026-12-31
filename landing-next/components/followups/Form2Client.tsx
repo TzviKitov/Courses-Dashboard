@@ -56,7 +56,7 @@ export function Form2Client({
 
   if (!open) {
     return (
-      <LockedNotice title="טופס 2 — סיום קורס" dueDate={dueDate} backHref={backHref} />
+      <LockedNotice title="טופס 2 — סיום מענה" dueDate={dueDate} backHref={backHref} />
     );
   }
 
@@ -105,7 +105,7 @@ export function Form2Client({
         style={{ borderColor: "var(--brand-border)", background: "var(--brand-surface)" }}
       >
         <h3 className="font-bold text-sm" style={{ color: "var(--brand-text)" }}>
-          חוות דעת ספק (ברמת קורס)
+          חוות דעת ספק (ברמת המענה)
         </h3>
         <RatingRow
           label="עד כמה היה מקצועי? (1–5)"

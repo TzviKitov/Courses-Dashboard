@@ -94,7 +94,7 @@ function Example({ id }: { id: CompositionId }) {
           <path d="M90 78 C90 66 106 66 106 78 Z" fill="#33485F" />
           <rect x="6" y="5" width="26" height="9" rx="3" fill="#FFF8E6" opacity="0.85" />
           <rect x="38" y="9" width="84" height="26" rx="6" fill="#08121E" opacity="0.5" />
-          <text x="80" y="22" textAnchor="middle" fontSize="11" fontWeight="700" fill="#FFF" direction="rtl">שם הקורס</text>
+          <text x="80" y="22" textAnchor="middle" fontSize="11" fontWeight="700" fill="#FFF" direction="rtl">שם המענה</text>
           <text x="80" y="31" textAnchor="middle" fontSize="6" fill="#FFF" opacity="0.9" direction="rtl">כותרת משנה קצרה</text>
           <rect x="44" y="79" width="72" height="8" rx="4" fill="#08121E" opacity="0.8" />
           <text x="80" y="85" textAnchor="middle" fontSize="5.5" fontWeight="700" fill="#FFF" direction="rtl">02.01.2027 • 4 מפגשים</text>
@@ -109,7 +109,7 @@ function Example({ id }: { id: CompositionId }) {
             <path d="M44 90 C48 56 64 50 80 50 C96 50 112 56 116 90 Z" fill="#8895A0" />
           </g>
           <rect x="30" y="28" width="100" height="34" rx="7" fill="#08121E" opacity="0.5" />
-          <text x="80" y="46" textAnchor="middle" fontSize="15" fontWeight="800" fill="#FFF" direction="rtl">שם הקורס</text>
+          <text x="80" y="46" textAnchor="middle" fontSize="15" fontWeight="800" fill="#FFF" direction="rtl">שם המענה</text>
           <text x="80" y="57" textAnchor="middle" fontSize="6.5" fill="#FFF" opacity="0.92" direction="rtl">משפט קצר וחד</text>
           <rect x="6" y="5" width="26" height="9" rx="3" fill="#FFF8E6" opacity="0.85" />
           <rect x="44" y="79" width="72" height="8" rx="4" fill="#08121E" opacity="0.8" />
@@ -129,7 +129,7 @@ function Example({ id }: { id: CompositionId }) {
           <rect width="160" height="90" fill="url(#free-sky)" />
           <circle cx="118" cy="30" r="20" fill="#FFF3D6" opacity="0.35" />
           <path d="M0 72 L40 44 L72 66 L108 40 L160 70 L160 90 L0 90 Z" fill="#14183A" opacity="0.85" />
-          <text x="80" y="30" textAnchor="middle" fontSize="15" fontWeight="800" fill="#FFF" direction="rtl">שם הקורס</text>
+          <text x="80" y="30" textAnchor="middle" fontSize="15" fontWeight="800" fill="#FFF" direction="rtl">שם המענה</text>
           <text x="80" y="41" textAnchor="middle" fontSize="6.5" fill="#FFF" opacity="0.92" direction="rtl">עיצוב חופשי של פלאייר שלם</text>
           <rect x="46" y="76" width="68" height="8" rx="4" fill="#FFF" opacity="0.92" />
           <text x="80" y="82" textAnchor="middle" fontSize="5.5" fontWeight="700" fill="#14183A" direction="rtl">תאריכים • שעות • מקום</text>

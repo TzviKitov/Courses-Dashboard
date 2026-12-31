@@ -113,7 +113,7 @@ export function applyCourseEdits(
 
   if (edits.title !== undefined) {
     const title = text(edits.title, 120);
-    if (!title) return { ok: false, error: "חסרה כותרת לקורס" };
+    if (!title) return { ok: false, error: "חסרה כותרת למענה" };
     course.title = title;
   }
   setOptional(course, "subtitle", text(edits.subtitle, 80));

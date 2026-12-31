@@ -86,7 +86,7 @@ export function AdminLogosPanel() {
   };
 
   const removeLogo = async (logo: LogoRow) => {
-    if (!confirm(`להסיר את "${logo.name}" מהספרייה? יוצרי קורסים לא יוכלו לבחור אותו יותר.`)) {
+    if (!confirm(`להסיר את "${logo.name}" מהספרייה? יוצרי מענים לא יוכלו לבחור אותו יותר.`)) {
       return;
     }
     setRemovingId(logo.id);
@@ -202,7 +202,7 @@ export function AdminLogosPanel() {
 
       {items.length === 0 ? (
         <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>
-          אין לוגואים בספרייה. הוסיפו לוגו כדי שיוצרי קורסים יוכלו לבחור אותו.
+          אין לוגואים בספרייה. הוסיפו לוגו כדי שיוצרי מענים יוכלו לבחור אותו.
         </p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

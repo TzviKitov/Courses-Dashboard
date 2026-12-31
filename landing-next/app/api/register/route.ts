@@ -2,6 +2,7 @@ import { attachRegistration, claimSlot, countFreeSlots, formatSlot, releaseSlot,
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { ensureProfile } from "@/lib/auth/profiles";
+import { getUserRole } from "@/lib/auth/types";
 import { normalizeIsraeliPhone } from "@/lib/auth/phone";
 import { logAuditEvent } from "@/lib/security/audit";
 import { normalizeReferral } from "@/lib/landing/referral";
@@ -19,22 +20,8 @@ interface RegisterPayload {
   /** The interview slot the person picked (when the activity has an interview calendar). */
   interviewSlotId?: string;
   birthYear?: number;
-  parentName?: string;
-  parentPhone?: string;
-  parentConsent?: boolean;
   marketingOptIn?: boolean;
   answers?: unknown;
-}
-
-/** Any real-looking number: mobile (normalised), landline or foreign. A parent must not be turned away over the format. */
-function plausiblePhone(value: unknown): string {
-  const raw = typeof value === "string" ? value.trim() : "";
-  return normalizeIsraeliPhone(raw) || (raw.replace(/\D/g, "").length >= 7 ? raw : "");
-}
-
-function currentAgeFromBirthYear(year: number): number {
-  const now = new Date();
-  return now.getUTCFullYear() - year;
 }
 
 /**
@@ -75,26 +62,12 @@ export async function POST(req: Request) {
     );
   }
 
-  const age = currentAgeFromBirthYear(birthYear);
-  const isMinor = age < 18;
-  if (isMinor) {
-    const parentName =
-      typeof body.parentName === "string" ? body.parentName.trim() : "";
-    const parentPhone = plausiblePhone(body.parentPhone);
-    if (!parentName || !parentPhone || !body.parentConsent) {
-      return Response.json(
-        {
-          success: false,
-          error:
-            "לקטינים נדרשים שם הורה, טלפון הורה, והסכמה מפורשת לתיעוד התנהגות בפעילות",
-        },
-        { status: 400 }
-      );
-    }
-  }
-
-  // No account is needed to register. A signed-in person is still linked to the registration.
+  // No account is needed to register. A signed-in person is still linked to the registration,
+  // except a guide or admin: they are filling the form for someone else, so their account and
+  // email must not end up on that person's registration.
   const user = await getCurrentUser();
+  const role = getUserRole(user);
+  const registrant = role === "instructor" || role === "admin" ? null : user;
 
   let landing: { start_date: string | null; end_date: string | null; course: unknown; form: unknown } | null = null;
   if (isSupabaseDbEnabled()) {
@@ -144,7 +117,7 @@ export async function POST(req: Request) {
     if (!slotId) {
       return Response.json({ success: false, error: "בחרו מועד לראיון", code: "INTERVIEW_REQUIRED" }, { status: 400 });
     }
-    claimedSlot = await claimSlot(slotId, body.landingId, user?.id ?? crypto.randomUUID());
+    claimedSlot = await claimSlot(slotId, body.landingId, registrant?.id ?? crypto.randomUUID());
     if (!claimedSlot) {
       return Response.json(
         { success: false, error: "המועד כבר נתפס. בחרו מועד אחר", code: "SLOT_TAKEN" },
@@ -158,7 +131,7 @@ export async function POST(req: Request) {
   const email =
     typeof body.email === "string" && body.email.trim()
       ? body.email.trim()
-      : user?.email || null;
+      : registrant?.email || null;
 
   if (user) {
     await ensureProfile({
@@ -186,9 +159,6 @@ export async function POST(req: Request) {
   if (isSupabaseDbEnabled()) {
     try {
       const admin = getSupabaseAdmin();
-      const parentPhoneNorm = isMinor
-        ? plausiblePhone(body.parentPhone) || null
-        : null;
       const { data: inserted, error } = await admin.from("registrations").insert({
         landing_id: body.landingId,
         full_name: body.fullName.trim(),
@@ -196,11 +166,8 @@ export async function POST(req: Request) {
         email,
         referral: normalizeReferral(body.referral),
         notes: composeNotes(body.notes, [interviewText, answersText].filter(Boolean).join("\n")),
-        user_id: user?.id ?? null,
+        user_id: registrant?.id ?? null,
         birth_year: birthYear,
-        parent_name: isMinor ? String(body.parentName).trim() : null,
-        parent_phone: parentPhoneNorm,
-        parent_consent_at: isMinor ? new Date().toISOString() : null,
         marketing_opt_in: Boolean(body.marketingOptIn),
       }).select("id").maybeSingle();
       if (error) {

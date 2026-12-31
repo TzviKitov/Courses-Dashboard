@@ -1,7 +1,7 @@
 export const COURSE_CREATE_STEP_KEY = "courseCreateStep";
 
 export const CREATE_WIZARD_STEPS = [
-  { id: 1, label: "פרטי הקורס" },
+  { id: 1, label: "פרטי המענה" },
   { id: 2, label: "קהל ולוח זמנים" },
   { id: 3, label: "עיצוב ובאנר" },
   { id: 4, label: "הגדרות דף נחיתה" },

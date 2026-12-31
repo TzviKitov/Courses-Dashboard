@@ -86,7 +86,7 @@ export function LogoPicker({ selectedLogos, onSelect }: LogoPickerProps) {
           </span>
           <button
             type="button"
-            className="text-sm font-bold text-course hover-wiggle"
+            className="text-sm font-bold text-gray-900 underline decoration-2 underline-offset-4 decoration-[var(--primary)] hover-wiggle"
             onClick={() => setIsModalOpen(true)}
           >
             בחר לוגואים מספרייה

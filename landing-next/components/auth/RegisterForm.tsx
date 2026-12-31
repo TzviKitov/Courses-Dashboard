@@ -137,7 +137,7 @@ export function RegisterForm(_props: { redirectTo: string }) {
       <form onSubmit={onSubmit} className="space-y-3">
         <div>
           <label className="block text-sm font-medium mb-1">שם משתמש (לתצוגה)</label>
-          <input
+          <input aria-label="שם משתמש (לתצוגה)"
             type="text"
             required
             value={displayName}
@@ -148,7 +148,7 @@ export function RegisterForm(_props: { redirectTo: string }) {
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">אימייל</label>
-          <input
+          <input aria-label="אימייל"
             type="email"
             required
             value={email}
@@ -160,7 +160,7 @@ export function RegisterForm(_props: { redirectTo: string }) {
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">נייד</label>
-          <input
+          <input aria-label="נייד"
             type="tel"
             required
             value={phone}
@@ -173,7 +173,7 @@ export function RegisterForm(_props: { redirectTo: string }) {
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">סיסמה</label>
-          <input
+          <input aria-label="סיסמה"
             type="password"
             required
             value={password}

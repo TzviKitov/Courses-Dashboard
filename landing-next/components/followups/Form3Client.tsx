@@ -87,7 +87,7 @@ export function Form3Client({
     <div className="space-y-6">
       <Header
         title={`טופס 3 — ${title || "השמה"}`}
-        subtitle="השמה לכל נרשם ומשוב כללי לקורס."
+        subtitle="השמה לכל נרשם ומשוב כללי למענה."
         backHref={backHref}
       />
       <NotesGuidance />
@@ -96,7 +96,7 @@ export function Form3Client({
         className="rounded-xl border p-4 space-y-3"
         style={{ borderColor: "var(--brand-border)", background: "var(--brand-surface)" }}
       >
-        <h3 className="font-bold text-sm">משוב כללי (ברמת קורס)</h3>
+        <h3 className="font-bold text-sm">משוב כללי (ברמת המענה)</h3>
         <textarea
           className="w-full text-sm border rounded p-2"
           rows={3}

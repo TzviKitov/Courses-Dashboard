@@ -2,7 +2,7 @@ import { CourseForm } from "@/components/course";
 
 export const metadata = {
   title: "צור מענים",
-  description: "צור הכשרה, קבוצה, אירוע או מענה חדש עם דף נחיתה מותאם אישית",
+  description: "צור מענה, הכשרה או אירוע חדש עם דף נחיתה מותאם אישית",
 };
 
 export default function CreateCoursePage() {
