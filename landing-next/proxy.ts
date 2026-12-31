@@ -14,6 +14,7 @@ import {
   isDisabledUser,
 } from "@/lib/auth/session-policy";
 import { getUserRole } from "@/lib/auth/types";
+import { buildCsp, newNonce } from "@/lib/security/csp";
 import { LANG_COOKIE, LANG_COOKIE_MAX_AGE, LANG_HEADER, isArPath, isFreshEntry, stripArPrefix } from "@/lib/i18n/lang";
 
 function redirectPreservingCookies(
@@ -37,14 +38,37 @@ function redirectPreservingCookies(
  *
  * Note: file is named `proxy.ts` (Next.js 16+) - previously known as
  * `middleware.ts`. See https://nextjs.org/docs/messages/middleware-to-proxy.
+ *
+ * Every response leaves with an enforced CSP carrying a per-request nonce. The policy also goes on
+ * the request, so Next stamps its own scripts, and `x-nonce` lets the root layout stamp ours.
  */
 export async function proxy(request: NextRequest) {
+  const nonce = newNonce();
+  const csp = buildCsp(nonce, {
+    dev: process.env.NODE_ENV !== "production",
+    // Sign-out is a form post that redirects to the canonical address, which can differ from the one
+    // being visited; browsers apply form-action to that redirect as well.
+    siteUrl: process.env.NEXT_PUBLIC_BASE_URL,
+  });
+  // Request headers for the page renderer, on every path that renders a page.
+  const forward = () => {
+    const headers = new Headers(request.headers);
+    headers.set("x-nonce", nonce);
+    headers.set("Content-Security-Policy", csp);
+    return headers;
+  };
+  const response = await route(request, forward);
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
+}
+
+async function route(request: NextRequest, forward: () => Headers): Promise<NextResponse> {
   // /ar and /ar/l/<id>: the public site in Arabic on a short address. Rewritten to the normal page,
   // with the language passed along, and remembered in the cookie so links inside stay Arabic.
   if (isArPath(request.nextUrl.pathname)) {
     const target = request.nextUrl.clone();
     target.pathname = stripArPrefix(request.nextUrl.pathname);
-    const forwarded = new Headers(request.headers);
+    const forwarded = forward();
     forwarded.set(LANG_HEADER, "ar");
     forwarded.set("x-pathname", target.pathname);
     const rewritten = NextResponse.rewrite(target, { request: { headers: forwarded } });
@@ -64,7 +88,7 @@ export async function proxy(request: NextRequest) {
     isFreshEntry(request.nextUrl.pathname, request.headers.get("sec-fetch-site")) &&
     request.cookies.get(LANG_COOKIE)?.value === "ar"
   ) {
-    const forwarded = new Headers(request.headers);
+    const forwarded = forward();
     forwarded.set(LANG_HEADER, "he");
     forwarded.set("x-pathname", request.nextUrl.pathname);
     const res = NextResponse.next({ request: { headers: forwarded } });
@@ -94,19 +118,19 @@ export async function proxy(request: NextRequest) {
     ) {
       return NextResponse.redirect(new URL("/dashboard", request.url));
     }
-    const response = NextResponse.next({ request });
+    const response = NextResponse.next({ request: { headers: forward() } });
     response.headers.set("x-pathname", pathname);
     return response;
   }
 
-  let response = NextResponse.next({ request });
+  let response = NextResponse.next({ request: { headers: forward() } });
   response.headers.set("x-pathname", pathname);
 
   const supabase = createServerClient(url, anonKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (cookiesToSet) => {
-        response = NextResponse.next({ request });
+        response = NextResponse.next({ request: { headers: forward() } });
         response.headers.set("x-pathname", pathname);
         for (const { name, value, options } of cookiesToSet) {
           response.cookies.set(name, value, options);
