@@ -1,4 +1,6 @@
+import { cleanFocus, focusFor } from "@/lib/landing/focus";
 import { withHttps } from "@/lib/landing/with-https";
+import { scheduleError } from "@/lib/landings/schedule-check";
 import { NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
@@ -123,6 +125,7 @@ interface CourseData {
     banner_url?: string;
     banner_thumb_url?: string;
     background_url?: string;
+    background_focus?: { url: string; x: number; y: number; zoom: number };
     background_thumb_url?: string;
     /** sessionId returned by api/banner; used to move tmp/ -> courses/{id}/. */
     session_id?: string;
@@ -208,6 +211,16 @@ export async function POST(req: Request) {
     const colors = branding.theme?.colors || {};
     const metadata = courseData.metadata || {};
 
+    // Checked before anything is moved in storage.
+    const dateError = scheduleError(
+      details.schedule?.start_date,
+      details.schedule?.end_date,
+      details.schedule?.time
+    );
+    if (dateError) {
+      return Response.json({ success: false, error: dateError }, { status: 400 });
+    }
+
     const fontFamily = branding.theme?.font_family || "Heebo";
 
     // Move banner/hero files from tmp/{sessionId} to courses/{landingId}/
@@ -235,6 +248,9 @@ export async function POST(req: Request) {
         backgroundThumbUrl: isPersistableUrl(assets.background_thumb_url) ? assets.background_thumb_url : undefined,
       };
     }
+
+    const focus = cleanFocus(focusFor(assets));
+    if (focus && finalAssets.backgroundFullUrl) finalAssets.backgroundFocus = focus;
 
     const startDate =
       details.schedule?.start_date ||

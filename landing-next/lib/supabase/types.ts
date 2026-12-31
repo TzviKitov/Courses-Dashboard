@@ -62,6 +62,8 @@ export interface LandingAssets {
   bannerLogos?: { id: string; name: string; url: string }[];
   /** The design choices at creation, so "open again" starts from the same look. */
   design?: Record<string, unknown>;
+  /** Which part of the background is seen on the landing page. */
+  backgroundFocus?: { x: number; y: number; zoom: number };
 }
 
 /** Row stored in the `brand_logos` table (admin-managed library). */

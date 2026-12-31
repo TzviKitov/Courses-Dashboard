@@ -33,9 +33,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const questions = form.customQuestions ?? [];
   const [birthYear, setBirthYear] = useState("");
-  const [parentName, setParentName] = useState("");
-  const [parentPhone, setParentPhone] = useState("");
-  const [parentConsent, setParentConsent] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [showValidation, setShowValidation] = useState(false);
   // A fast double tap must not register twice (the button only greys out after a re-render).
@@ -66,8 +63,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
     const yearNow = new Date().getFullYear();
     const ageOk =
       Number.isInteger(yearNum) && yearNum >= yearNow - 100 && yearNum <= yearNow - 3;
-    const age = ageOk ? yearNow - yearNum : null;
-    const minor = age !== null && age < 18;
 
     const answerMissing = questions.some((q) => {
       if (!q.required) return false;
@@ -100,11 +95,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       return;
     }
 
-    if (minor && (!parentName.trim() || !parentPhone.trim() || !parentConsent)) {
-      toast(t("reg.toastMinor"), "error");
-      return;
-    }
-
     if (sending.current) return;
     sending.current = true;
     setFormState("submitting");
@@ -120,9 +110,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       interviewUnavailable: unavailable || undefined,
       interviewNote: unavailable ? interviewNote.trim() || undefined : undefined,
       birthYear: Number(birthYear),
-      parentName: parentName.trim() || undefined,
-      parentPhone: parentPhone.trim() || undefined,
-      parentConsent,
       marketingOptIn,
       answers,
     };
@@ -346,41 +333,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           dir="ltr"
         />
       </div>
-
-      {Number(birthYear) > 0 &&
-        new Date().getFullYear() - Number(birthYear) < 18 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
-            <p className="text-sm font-semibold text-amber-900">{t("reg.parentTitle")}</p>
-            <input
-              value={parentName}
-              onChange={(e) => setParentName(e.target.value)}
-              placeholder={t("reg.parentName")}
-              className="w-full h-11 px-3 rounded-lg border border-amber-300"
-            />
-            <input
-              value={parentPhone}
-              onChange={(e) => setParentPhone(e.target.value)}
-              placeholder={t("reg.parentPhone")}
-              className="w-full h-11 px-3 rounded-lg border border-amber-300"
-              dir="ltr"
-            />
-            <label className="flex items-start gap-2 text-xs text-amber-950">
-              <input
-                type="checkbox"
-                checked={parentConsent}
-                onChange={(e) => setParentConsent(e.target.checked)}
-                className="mt-0.5"
-              />
-              <span>
-                {t("reg.parentConsent")}
-                <a href="/privacy" className="underline" target="_blank" rel="noreferrer">
-                  {t("reg.privacyPolicy")}
-                </a>
-                .
-              </span>
-            </label>
-          </div>
-        )}
 
       <label className="flex items-start gap-2 text-sm text-gray-700">
         <input

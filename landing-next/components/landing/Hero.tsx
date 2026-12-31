@@ -1,14 +1,16 @@
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
 import { tr, type Lang } from "@/lib/i18n";
+import { focusStyle, type ImageFocus } from "@/lib/landing/focus";
 
 interface HeroProps {
   title: string;
   description: string;
   backgroundUrl?: string;
   lang?: Lang;
+  focus?: ImageFocus;
 }
 
-export function Hero({ title, description, backgroundUrl, lang = "he" }: HeroProps) {
+export function Hero({ title, description, backgroundUrl, lang = "he", focus }: HeroProps) {
   return (
     <section className="relative h-[48vh] min-h-[360px] max-h-[640px] overflow-hidden">
       {/* Background image or gradient fallback */}
@@ -20,6 +22,7 @@ export function Hero({ title, description, backgroundUrl, lang = "he" }: HeroPro
           priority
           sizes="100vw"
           className="object-cover"
+          style={focusStyle(focus)}
         />
       ) : (
         <div className="absolute inset-0 bg-gradient-to-br from-gray-700 to-gray-900" />

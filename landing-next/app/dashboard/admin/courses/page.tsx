@@ -73,7 +73,7 @@ export default async function AdminCoursesPage() {
                 </a>
               }
               subtitle={item.description}
-              badge={<VisibilityBadge isPublic={item.isPublic} />}
+              badge={<VisibilityBadge isPublic={item.isPublic} endDate={item.endDate} />}
               actions={
                 <div className="w-full space-y-2">
                   <MyCoursesActions landingId={item.id} isPublic={item.isPublic} />
@@ -152,7 +152,7 @@ export default async function AdminCoursesPage() {
                         {item.startDate || "—"}
                       </td>
                       <td className="p-3">
-                        <VisibilityBadge isPublic={item.isPublic} />
+                        <VisibilityBadge isPublic={item.isPublic} endDate={item.endDate} />
                       </td>
                       <td className="p-3 tabular-nums">{item.likesCount}</td>
                       <td className="p-3 tabular-nums">{item.registrationsCount}</td>

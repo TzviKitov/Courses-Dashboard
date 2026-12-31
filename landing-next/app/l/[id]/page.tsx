@@ -146,6 +146,7 @@ export default async function LandingPage({
             title={data.course.title}
             description={data.course.description}
             backgroundUrl={data.assets.backgroundUrl}
+            focus={data.assets.backgroundFocus}
             lang={lang}
           />
         </div>

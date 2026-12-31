@@ -54,6 +54,7 @@ export interface LandingPageData {
     backgroundUrl?: string;
     bannerUrl?: string;
     backgroundThumbUrl?: string;
+    backgroundFocus?: { x: number; y: number; zoom: number };
     bannerThumbUrl?: string;
     partnerLogos?: { id: string; name: string; url: string }[];
   };

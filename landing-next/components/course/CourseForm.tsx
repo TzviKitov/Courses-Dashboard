@@ -1,5 +1,6 @@
 "use client";
 
+import { focusFor } from "@/lib/landing/focus";
 import { hebrewError } from "@/lib/client/hebrew-error";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Switch } from "@/components/ui/Switch";
@@ -27,6 +28,13 @@ import { getFontById } from "@/constants/fonts";
 import { LogoPicker } from "./LogoPicker";
 import { BannerPreview } from "./BannerPreview";
 import { getRegistrationState } from "@/lib/landings/availability";
+import {
+  END_DATE_ERROR,
+  END_TIME_ERROR,
+  isEndDateBeforeStart,
+  isEndTimeNotAfterStart,
+  scheduleError,
+} from "@/lib/landings/schedule-check";
 import { ProgramAreaPicker } from "./ProgramAreaPicker";
 import { BannerRevision } from "./BannerRevision";
 import { DesignGuidePanel } from "./design/DesignGuidePanel";
@@ -385,6 +393,14 @@ export function CourseForm() {
     toast("חסרים שדות חובה (מוקפים באדום)", "error");
   };
 
+  /** Shows what is wrong with the dates or hours; true when there is something to fix. */
+  const hasScheduleError = () => {
+    const s = courseData.course_details.schedule;
+    const error = scheduleError(s.start_date, s.end_date, s.time);
+    if (error) toast(error, "error");
+    return Boolean(error);
+  };
+
   const validateForm = (): boolean => {
     setShowValidation(true);
     if (missingRequired(identityFields())) {
@@ -395,6 +411,10 @@ export function CourseForm() {
     if (missingRequired(audienceFields())) {
       persistWizardStep(1);
       showMissingFields();
+      return false;
+    }
+    if (hasScheduleError()) {
+      persistWizardStep(1);
       return false;
     }
     return true;
@@ -720,6 +740,7 @@ export function CourseForm() {
         showMissingFields();
         return;
       }
+      if (hasScheduleError()) return;
       goToWizardStep(2);
       return;
     }
@@ -756,12 +777,12 @@ export function CourseForm() {
           <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-200">
             <div className="mb-8">
               <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                {wizardStep === 0 ? "פרטי ההכשרה" : "קהל ולוח זמנים"}
+                {wizardStep === 0 ? "פרטי המענה" : "קהל ולוח זמנים"}
               </h1>
               <p className="text-gray-500">
                 {wizardStep === 0
-                  ? "מלא את הפרטים הבסיסיים של ההכשרה/התוכנית. פרטים אלו יופיעו בדף המענה ובחומרי השיווק."
-                  : "מי משתתף, מתי ואיפה מתקיימת ההכשרה."}
+                  ? "מלא את הפרטים הבסיסיים של המענה. פרטים אלו יופיעו בדף המענה ובחומרי השיווק."
+                  : "מי משתתף, מתי ואיפה מתקיים המענה."}
               </p>
             </div>
 
@@ -769,7 +790,7 @@ export function CourseForm() {
               <div className={wizardStep === 0 ? "space-y-6" : "hidden"}>
               <label className="flex flex-col gap-2">
                 <span className="text-sm font-semibold text-gray-900">
-                  שם ההכשרה/התוכנית <span className="text-red-500">*</span>
+                  שם המענה <span className="text-red-500">*</span>
                 </span>
                 <input
                   type="text"
@@ -878,6 +899,14 @@ export function CourseForm() {
                   <span className="text-xs text-gray-400">
                     ניתן להשאיר ריק אם התוכנית פתוחה על השנה
                   </span>
+                  {isEndDateBeforeStart(
+                    courseData.course_details.schedule.start_date,
+                    courseData.course_details.schedule.end_date
+                  ) && (
+                    <span role="alert" className="text-xs text-red-600">
+                      {END_DATE_ERROR}
+                    </span>
+                  )}
                   {registrationState === "ended" && (
                     <span
                       role="status"
@@ -1240,6 +1269,11 @@ export function CourseForm() {
                     }}
                     className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all"
                   />
+                  {isEndTimeNotAfterStart(courseData.course_details.schedule.time) && (
+                    <span role="alert" className="text-xs text-red-600">
+                      {END_TIME_ERROR}
+                    </span>
+                  )}
                 </label>
               </div>
 
@@ -1388,6 +1422,20 @@ export function CourseForm() {
         <BannerPreview
           bannerUrl={courseData.generated_assets.banner_url}
           backgroundUrl={courseData.generated_assets.background_url}
+          focus={focusFor(courseData.generated_assets)}
+          onFocusChange={(next) =>
+            setCourseData((prev) => {
+              const updated = {
+                ...prev,
+                generated_assets: {
+                  ...prev.generated_assets,
+                  background_focus: { url: prev.generated_assets.background_url ?? "", ...next },
+                },
+              };
+              saveToStorage(updated);
+              return updated;
+            })
+          }
           isLoading={isGenerating}
           status={bannerStatus}
           progress={bannerProgress}

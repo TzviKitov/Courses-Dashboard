@@ -1,3 +1,4 @@
+import { isRegistrationClosed } from "@/lib/landings/availability";
 import type { ReactNode } from "react";
 
 /**
@@ -103,16 +104,17 @@ export function RecordMeta({
   );
 }
 
-export function VisibilityBadge({ isPublic }: { isPublic: boolean }) {
+export function VisibilityBadge({ isPublic, endDate }: { isPublic: boolean; endDate?: string | null }) {
+  const ended = isPublic && Boolean(endDate) && isRegistrationClosed(endDate);
   return (
     <span
       className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium"
       style={{
-        background: isPublic ? "var(--brand-accent-soft)" : "#fff5ef",
-        color: isPublic ? "var(--brand-accent)" : "#7a4a1d",
+        background: ended ? "#eeeeee" : isPublic ? "var(--brand-accent-soft)" : "#fff5ef",
+        color: ended ? "#4a4a4a" : isPublic ? "var(--brand-accent)" : "#7a4a1d",
       }}
     >
-      {isPublic ? "פעיל" : "מוסתר"}
+      {ended ? "הסתיים" : isPublic ? "פעיל" : "מוסתר"}
     </span>
   );
 }

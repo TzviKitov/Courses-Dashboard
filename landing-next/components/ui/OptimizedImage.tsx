@@ -18,6 +18,7 @@ type OptimizedImageProps = {
   alt: string;
   className?: string;
   sizes?: string;
+  style?: React.CSSProperties;
   priority?: boolean;
   onLoad?: (event: React.SyntheticEvent<HTMLImageElement>) => void;
 } & (
@@ -31,6 +32,7 @@ export function OptimizedImage({
   alt,
   className,
   sizes,
+  style,
   priority,
   onLoad,
   fill,
@@ -41,7 +43,7 @@ export function OptimizedImage({
     if (fill) {
       return (
         // eslint-disable-next-line @next/next/no-img-element -- blob/data/SVG cannot use the optimizer
-        <img src={safeImgSrc(src)} alt={alt} className={`absolute inset-0 h-full w-full ${className ?? ""}`} />
+        <img src={safeImgSrc(src)} alt={alt} className={`absolute inset-0 h-full w-full ${className ?? ""}`} style={style} />
       );
     }
 
@@ -68,6 +70,7 @@ export function OptimizedImage({
         priority={priority}
         onLoad={onLoad}
         className={className}
+        style={style}
       />
     );
   }
