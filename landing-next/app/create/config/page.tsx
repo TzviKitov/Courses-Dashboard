@@ -201,6 +201,7 @@ export default function LandingConfigPage() {
     hide_email?: boolean;
     landing_font_mode?: LandingFontMode;
     landing_font_id?: string;
+    background_focus?: { url: string; x: number; y: number; zoom: number };
   }) => {
     if (!courseData) return;
 
@@ -212,6 +213,9 @@ export default function LandingConfigPage() {
 
     const updated: CourseData = {
       ...courseData,
+      ...(overrides?.background_focus
+        ? { generated_assets: { ...courseData.generated_assets, background_focus: overrides.background_focus } }
+        : {}),
       design_preferences: {
         ...courseData.design_preferences,
         fonts: {
@@ -883,20 +887,7 @@ export default function LandingConfigPage() {
               bannerUrl={assets?.banner_url}
               backgroundUrl={assets?.background_url}
               focus={focusFor(assets)}
-              onFocusChange={(next) =>
-                setCourseData((prev) => {
-                  if (!prev) return prev;
-                  const updated = {
-                    ...prev,
-                    generated_assets: {
-                      ...prev.generated_assets,
-                      background_focus: { url: prev.generated_assets.background_url ?? "", ...next },
-                    },
-                  };
-                  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-                  return updated;
-                })
-              }
+              onFocusChange={(next) => persistFontAndConfig({ background_focus: { url: assets?.background_url ?? "", ...next } })}
             />
           </div>
         </div>
