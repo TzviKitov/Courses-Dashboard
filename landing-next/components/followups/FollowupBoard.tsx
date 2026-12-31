@@ -13,6 +13,7 @@ import {
   questionsFor,
   followText,
   inStage,
+  stageOrder,
   isFilled,
   type ActivityField,
   type Participant,
@@ -24,6 +25,8 @@ import type { FollowupState } from "@/lib/followups/store";
 import { Choice, TextField, muted, panel, strong, type Save } from "./fields";
 import { StageQuestions } from "./StageQuestions";
 import { Suppliers } from "./Suppliers";
+import { SharedQuestions } from "./SharedQuestions";
+import { InterviewPerson, InterviewSetup, useInterview } from "@/components/dashboard/InterviewSection";
 import type { QuestionType } from "@/lib/landings/custom-questions";
 
 export interface ProviderHeader {
@@ -39,8 +42,6 @@ export interface FileRow {
   registration_id: string;
   file_name: string;
 }
-
-type AcceptTab = "waiting" | "accepted" | "rejected";
 
 function Chip({ bg, color = "#2B2418", children }: { bg: string; color?: string; children: React.ReactNode }) {
   return <span className="inline-block shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: bg, color }}>{children}</span>;
@@ -65,7 +66,6 @@ export function FollowupBoard({
   files: initialFiles,
   initialStage,
   initialPerson,
-  interviews,
 }: {
   landingId: string;
   header: ProviderHeader;
@@ -73,7 +73,6 @@ export function FollowupBoard({
   files: FileRow[];
   initialStage: Stage;
   initialPerson: string | null;
-  interviews: boolean;
 }) {
   const { toast } = useToast();
   const [stored, setData] = useState(initial);
@@ -84,7 +83,7 @@ export function FollowupBoard({
   const [signedOut, setSignedOut] = useState(false);
   const [stage, setStage] = useState<Stage>(initialStage);
   const [open, setOpen] = useState<string | null>(initialPerson);
-  const [tab, setTab] = useState<AcceptTab>("waiting");
+  const interview = useInterview(landingId);
   const [picked, setPicked] = useState<string[]>([]);
   const [files, setFiles] = useState(initialFiles);
   const base = `/api/landings/${encodeURIComponent(landingId)}/followup`;
@@ -325,10 +324,11 @@ export function FollowupBoard({
           <p className="text-sm" style={muted}>
             {person.phone && <a className="underline" href={`tel:${person.phone}`}><bdi>{person.phone}</bdi></a>}{" "}
             · <Link className="underline" href={`/dashboard/my/${landingId}/registrants/${person.id}`}>כל הפרטים מכל השלבים</Link>
-            {interviews && stage === "accept" && <> · <Link className="underline" href={`/dashboard/my/${landingId}/interviews?reg=${person.id}`}>כרטיס הראיון</Link></>}
           </p>
           {others.length > 0 && <p role="status" className="mt-2 text-sm font-semibold" style={{ color: "#8A3FA0" }}>● {others.join(", ")} נמצא/ת עכשיו בכרטיס הזה</p>}
         </div>
+
+        {stage === "accept" && <InterviewPerson key={person.id} landingId={landingId} registrationId={person.id} interview={interview} />}
 
         <div key={`${stage}-${person.id}`} className="rounded-2xl border p-4 space-y-4" style={panel}>
           {stage === "follow" ? (
@@ -388,12 +388,29 @@ export function FollowupBoard({
     );
   }
 
-  const byTab: Record<AcceptTab, Participant[]> = {
-    waiting: people.filter((p) => !p.acceptance_status),
-    accepted: people.filter((p) => p.acceptance_status === "accepted"),
-    rejected: people.filter((p) => p.acceptance_status === "rejected"),
+  const shown = stageOrder(people, stage);
+  const stageChip = (p: Participant) => {
+    if (stage === "accept") {
+      if (p.acceptance_status === "accepted") return <Chip bg="#DCEFD9" color="#1F5129">התקבל/ה</Chip>;
+      return p.acceptance_status === "rejected" ? <Chip bg="#F4D3C8" color="#7A2410">לא התקבל/ה</Chip> : <Chip bg="#F6D58A" color="#4A3500">מחכה להחלטה</Chip>;
+    }
+    if (stage === "finish") {
+      if (p.completion_status === "completed") return <Chip bg="#DCEFD9" color="#1F5129">סיים/ה</Chip>;
+      return p.completion_status === "dropped" ? <Chip bg="#F4D3C8" color="#7A2410">נשר/ה</Chip> : <Chip bg="#F6D58A" color="#4A3500">עוד לא מולא</Chip>;
+    }
+    if (!isFilled(p, stage)) return <Chip bg="#F6D58A" color="#4A3500">עוד לא מולא</Chip>;
+    return <Chip bg="#DCEFD9" color="#1F5129">{followText(p)}</Chip>;
   };
-  const shown = stage === "accept" ? byTab[tab] : people;
+  const sharedQuestions = (questionStage: "finish" | "follow") =>
+    data.questions
+      .filter((q) => q.stage === questionStage && q.only === null)
+      .map(({ id, label, type, options, required }) => ({ id, label, type, options, required }));
+  const saveShared = (questionStage: "finish" | "follow") => (questions: unknown, known: string[]) =>
+    editQuestions(`${base}/questions`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ stage: questionStage, questions, known }),
+    });
   const filled = people.filter((p) => isFilled(p, stage)).length;
   const selected = picked.filter((id) => shown.some((p) => p.id === id));
 
@@ -428,23 +445,25 @@ export function FollowupBoard({
       )}
       {signIn}
       {providerBox}
-      {segment(STAGES.map((s) => ({ key: s, label: STAGE_LABEL[s] })), stage, (s) => {
+      {segment(STAGES.map((s) => ({ key: s, label: s === "accept" ? "ראיון וקבלה" : STAGE_LABEL[s] })), stage, (s) => {
         setStage(s);
+        if (s === "accept") void interview.load();
         setPicked([]);
         window.history.replaceState(null, "", address(s, null));
       })}
+      {stage === "accept" ? (
+        <InterviewSetup landingId={landingId} interview={interview} open={go} />
+      ) : (
+        <SharedQuestions
+          key={stage}
+          title={stage === "finish" ? "שאלות לסיום" : "שאלות להשמה / מעקב"}
+          hint="שאלות שמופיעות בכרטיס של כל משתתף."
+          saved={sharedQuestions(stage)}
+          onSave={saveShared(stage)}
+        />
+      )}
+      <h3 className="font-bold" style={strong}>משתתפים ({shown.length})</h3>
       <p className="text-sm" style={muted}>{filled} מתוך {people.length} מולאו</p>
-      {stage === "accept" &&
-        segment(
-          [
-            { key: "waiting", label: `ממתינים (${byTab.waiting.length})` },
-            { key: "accepted", label: `התקבלו (${byTab.accepted.length})` },
-            { key: "rejected", label: `לא (${byTab.rejected.length})` },
-          ],
-          tab,
-          setTab
-        )}
-
       {data.people.length === 0 && <p className="text-sm" style={muted}>אין נרשמים עדיין.</p>}
       {shown.map((p) => {
         const others = here(p.id);
@@ -459,11 +478,16 @@ export function FollowupBoard({
                 onChange={(e) => setPicked((cur) => (e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id)))}
               />
             )}
-            <div className="min-w-0 flex-1">
-              <div className="font-bold" style={strong}>{p.full_name}</div>
-              <div className="truncate text-sm" style={muted}>{others.length ? `● ${others.join(", ")} כאן עכשיו` : summary(p, stage)}</div>
+            {/* the name keeps its width; on a phone the buttons move below it */}
+            <div className="min-w-40 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="font-bold" style={strong}>{p.full_name}</div>
+                {stageChip(p)}
+              </div>
+              <div className="truncate text-sm" style={muted}>
+                {others.length ? `● ${others.join(", ")} כאן עכשיו` : [stage === "accept" ? interview.timeText(p.id) : "", summary(p, stage)].filter(Boolean).join(" · ")}
+              </div>
             </div>
-            {stage !== "accept" && (isFilled(p, stage) ? <Chip bg="#DCEFD9" color="#1F5129">מולא</Chip> : <Chip bg="#F6D58A" color="#4A3500">חסר</Chip>)}
             <div className="flex gap-2">
               {stage === "accept" && yesNo(p, true)}
               <button type="button" className="av-btn av-btn-ghost" onClick={() => go(p.id)}>לפתוח</button>

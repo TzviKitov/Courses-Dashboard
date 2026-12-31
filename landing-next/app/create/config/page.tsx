@@ -23,6 +23,8 @@ import { COURSE_CREATE_STEP_KEY } from "@/lib/course/create-wizard";
 import { useToast } from "@/components/ui/Toast";
 import { Switch } from "@/components/ui/Switch";
 import { CustomQuestionsEditor } from "@/components/course/CustomQuestionsEditor";
+import { InterviewTimes } from "@/components/dashboard/InterviewTimes";
+import { cleanInterviewConfig, type InterviewConfig } from "@/lib/landings/interview-time";
 import { unusableQuestionMessage, type CustomQuestion } from "@/lib/landings/custom-questions";
 import {
   HEBREW_FONTS,
@@ -61,11 +63,14 @@ export default function LandingConfigPage() {
   const [hidden, setHidden] = useState(false);
   const [coGuideEmail, setCoGuideEmail] = useState("");
   const [coGuideFocus, setCoGuideFocus] = useState(false);
-  const coGuideSuggestions = useStaffSuggestions(coGuideEmail, coGuideFocus);
+  const coGuideSuggestions = useStaffSuggestions(coGuideEmail, coGuideFocus, courseData?.course_details.program_areas);
   const [notifyRegistrants, setNotifyRegistrants] = useState(false);
   const [myContactEmail, setMyContactEmail] = useState("");
   const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
   const [requiresInterview, setRequiresInterview] = useState(false);
+  const [interviewTimes, setInterviewTimes] = useState<InterviewConfig>({ slotMinutes: 20, windows: [] });
+  const [interviewQuestions, setInterviewQuestions] = useState<CustomQuestion[]>([]);
+  const [stageQuestions, setStageQuestions] = useState<Record<"finish" | "follow", CustomQuestion[]>>({ finish: [], follow: [] });
   const [hideEmail, setHideEmail] = useState(false);
   const [landingFontMode, setLandingFontMode] = useState<LandingFontMode>("same");
   const [landingFontId, setLandingFontId] = useState("heebo");
@@ -120,6 +125,9 @@ export default function LandingConfigPage() {
       if (data.landing_config) {
         setExtendedDescription(data.landing_config.extended_description || "");
         setRequiresInterview(data.landing_config.requires_interview || false);
+        setInterviewTimes(data.landing_config.interview_times ?? { slotMinutes: 20, windows: [] });
+        setInterviewQuestions(data.landing_config.interview_questions ?? []);
+        setStageQuestions({ finish: data.landing_config.finish_questions ?? [], follow: data.landing_config.follow_questions ?? [] });
         setFaqText(data.landing_config.faq_text || "");
         setSyllabusText(data.landing_config.syllabus_text || "");
         setShowPartnerLogos(Boolean(data.landing_config.show_partner_logos));
@@ -172,6 +180,10 @@ export default function LandingConfigPage() {
     notify_registrants?: boolean;
     custom_questions?: CustomQuestion[];
     hide_email?: boolean;
+    interview_times?: InterviewConfig;
+    interview_questions?: CustomQuestion[];
+    finish_questions?: CustomQuestion[];
+    follow_questions?: CustomQuestion[];
   }) => ({
     extended_description: overrides?.extended_description ?? extendedDescription,
     requires_interview: overrides?.requires_interview ?? requiresInterview,
@@ -185,6 +197,10 @@ export default function LandingConfigPage() {
     notify_registrants: overrides?.notify_registrants ?? notifyRegistrants,
     custom_questions: overrides?.custom_questions ?? customQuestions,
     hide_email: overrides?.hide_email ?? hideEmail,
+    interview_times: overrides?.interview_times ?? interviewTimes,
+    interview_questions: overrides?.interview_questions ?? interviewQuestions,
+    finish_questions: overrides?.finish_questions ?? stageQuestions.finish,
+    follow_questions: overrides?.follow_questions ?? stageQuestions.follow,
   });
 
   const persistFontAndConfig = (overrides?: {
@@ -199,6 +215,10 @@ export default function LandingConfigPage() {
     notify_registrants?: boolean;
     custom_questions?: CustomQuestion[];
     hide_email?: boolean;
+    interview_times?: InterviewConfig;
+    interview_questions?: CustomQuestion[];
+    finish_questions?: CustomQuestion[];
+    follow_questions?: CustomQuestion[];
     landing_font_mode?: LandingFontMode;
     landing_font_id?: string;
     background_focus?: { url: string; x: number; y: number; zoom: number };
@@ -251,14 +271,42 @@ export default function LandingConfigPage() {
     notify_registrants?: boolean;
     custom_questions?: CustomQuestion[];
     hide_email?: boolean;
+    interview_times?: InterviewConfig;
+    interview_questions?: CustomQuestion[];
+    finish_questions?: CustomQuestion[];
+    follow_questions?: CustomQuestion[];
   }) => {
     persistFontAndConfig(overrides);
+  };
+
+  const saveActivityExtras = async (landingId: string): Promise<boolean> => {
+    const put = (path: string, body: unknown) =>
+      fetch(`/api/landings/${encodeURIComponent(landingId)}/${path}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).then(
+        (r) => r.ok,
+        () => false
+      );
+    const saves: Promise<boolean>[] = [];
+    const times = cleanInterviewConfig(interviewTimes);
+    if (requiresInterview && times.windows.length) saves.push(put("interview", { enabled: true, config: times }));
+    if (requiresInterview && interviewQuestions.length) saves.push(put("interview/questions", { questions: interviewQuestions }));
+    for (const stage of ["finish", "follow"] as const) {
+      if (stageQuestions[stage].length) saves.push(put("followup/questions", { stage, questions: stageQuestions[stage], known: [] }));
+    }
+    return (await Promise.all(saves)).every(Boolean);
   };
 
   const createLandingPage = async () => {
     if (!courseData) return;
 
-    const questionProblem = unusableQuestionMessage(customQuestions);
+    const questionProblem =
+      unusableQuestionMessage(customQuestions) ||
+      (requiresInterview ? unusableQuestionMessage(interviewQuestions) : null) ||
+      unusableQuestionMessage(stageQuestions.finish) ||
+      unusableQuestionMessage(stageQuestions.follow);
     if (questionProblem) {
       toast(questionProblem, "error");
       return;
@@ -335,6 +383,11 @@ export default function LandingConfigPage() {
       // the next "new course" starts empty instead of reusing the previous one.
       localStorage.removeItem(STORAGE_KEY);
       sessionStorage.removeItem(COURSE_CREATE_STEP_KEY);
+      // the times and questions belong to the activity, so they are saved once it exists
+      if (!(await saveActivityExtras(String(result.landingId)))) {
+        toast("המענה נוצר, אבל מועדי הראיון או חלק מהשאלות לא נשמרו. אפשר להשלים בעריכת המענה.", "error");
+        await new Promise((resolve) => setTimeout(resolve, 3500));
+      }
       if (result.coGuideNote) {
         toast(String(result.coGuideNote), result.coGuideWarning ? "error" : "success");
         await new Promise((resolve) => setTimeout(resolve, 2200));
@@ -596,7 +649,7 @@ export default function LandingConfigPage() {
                       נדרש ראיון קבלה
                     </p>
                     <p className="text-xs text-gray-500 mt-1">
-                      אם מופעל, הנרשמים יבחרו מועד פנוי ביומן (מגדירים ימים ושעות אחרי יצירת המענה)
+                      הנרשמים יבחרו מועד פנוי מתוך הזמנים שתפתחו כאן
                     </p>
                   </div>
                   <Switch
@@ -608,6 +661,53 @@ export default function LandingConfigPage() {
                     }}
                   />
                 </div>
+
+                {requiresInterview && (
+                  <div className="space-y-4 rounded-xl border border-gray-200 p-4">
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900 mb-2">מתי אתם פנויים לראיין?</p>
+                      <InterviewTimes
+                        value={interviewTimes}
+                        onChange={(next) => {
+                          setInterviewTimes(next);
+                          persistFontAndConfig({ interview_times: next });
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900">מה תשאלו בראיון?</p>
+                      <p className="text-xs text-gray-500 mb-3">לא חובה. אותן שאלות לכל המועמדים.</p>
+                      <CustomQuestionsEditor
+                        value={interviewQuestions}
+                        onChange={(next) => {
+                          setInterviewQuestions(next);
+                          persistFontAndConfig({ interview_questions: next });
+                        }}
+                        questionsOnly
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {(
+                  [
+                    ["finish", "שאלות לסיום", "מה תרצו לתעד על כל משתתף בסוף המענה. לא חובה."],
+                    ["follow", "שאלות להשמה / מעקב", "מה תרצו לדעת על כל משתתף כמה חודשים אחרי. לא חובה."],
+                  ] as const
+                ).map(([stage, label, hint]) => (
+                  <div key={stage}>
+                    <p className="text-sm font-semibold text-gray-900">{label}</p>
+                    <p className="text-xs text-gray-500 mb-3">{hint}</p>
+                    <CustomQuestionsEditor
+                      value={stageQuestions[stage]}
+                      onChange={(next) => {
+                        setStageQuestions((cur) => ({ ...cur, [stage]: next }));
+                        persistFontAndConfig(stage === "finish" ? { finish_questions: next } : { follow_questions: next });
+                      }}
+                      questionsOnly
+                    />
+                  </div>
+                ))}
 
                 {/* Co-guide */}
                 <div>
@@ -624,11 +724,12 @@ export default function LandingConfigPage() {
                       value={coGuideEmail}
                       onChange={(e) => setCoGuideEmail(e.target.value)}
                       onFocus={() => setCoGuideFocus(true)}
+                      onClick={() => setCoGuideFocus(true)}
                       onBlur={() => {
                         setCoGuideFocus(false);
                         updateLandingConfig();
                       }}
-                      placeholder="שם או מייל של מדריך"
+                      placeholder="בחרו מדריך או כתבו מייל"
                       dir="ltr"
                       autoComplete="off"
                       className="w-full h-12 px-4 rounded-lg border border-gray-200 bg-white text-gray-900 focus:ring-2 focus:ring-course focus:border-transparent outline-none transition-all placeholder:text-gray-400"

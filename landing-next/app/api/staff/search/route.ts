@@ -7,7 +7,7 @@ import { isSupabaseDbEnabled } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** Suggestions of existing guides for the co-guide invitation (staff only; name and email only). */
+/** Existing guides for the co-guide invitation (staff only; name, email and shared areas only). */
 export async function GET(req: Request) {
   if (!isSupabaseDbEnabled()) return Response.json({ success: true, items: [] });
   const user = await getCurrentUser();
@@ -23,9 +23,11 @@ export async function GET(req: Request) {
     throw err;
   }
 
-  const q = new URL(req.url).searchParams.get("q") ?? "";
+  const params = new URL(req.url).searchParams;
+  const q = params.get("q") ?? "";
+  const areas = params.getAll("area").slice(0, 30);
   try {
-    const items = await searchStaff(q.slice(0, 60), user.id);
+    const items = await searchStaff(q.slice(0, 60), user.id, areas);
     return Response.json({ success: true, items }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("staff search failed:", error);

@@ -26,6 +26,8 @@ interface CoGuidesPanelProps {
   isAdmin: boolean;
   /** Only the owner (or an admin) can add or remove. */
   canEdit: boolean;
+  /** The activity's areas and domains: guides who work there are listed first. */
+  areas: string[];
 }
 
 export function CoGuidesPanel({
@@ -34,6 +36,7 @@ export function CoGuidesPanel({
   pending,
   isAdmin,
   canEdit,
+  areas,
 }: CoGuidesPanelProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -41,7 +44,8 @@ export function CoGuidesPanel({
   const [name, setName] = useState("");
   // which field is being typed in, so the matching guides can be suggested under it
   const [focus, setFocus] = useState<"name" | "email" | null>(null);
-  const suggestions = useStaffSuggestions(focus === "name" ? name : email, focus !== null);
+  const found = useStaffSuggestions(focus === "name" ? name : email, focus !== null, areas);
+  const suggestions = found.filter((f) => !guides.some((g) => g.email?.toLowerCase() === f.email.toLowerCase()));
   const [isPending, startTransition] = useTransition();
   const [inviteLink, setInviteLink] = useState<string | null>(null);
 
@@ -155,8 +159,9 @@ export function CoGuidesPanel({
               value={name}
               onChange={(e) => setName(e.target.value)}
               onFocus={() => setFocus("name")}
+              onClick={() => setFocus("name")}
               onBlur={() => setFocus((f) => (f === "name" ? null : f))}
-              placeholder="שם המדריך (אופציונלי)"
+              placeholder="בחרו מדריך מהרשימה"
               maxLength={80}
               autoComplete="off"
               className="w-full h-12 px-4 rounded-lg border bg-white text-gray-900"
@@ -179,6 +184,7 @@ export function CoGuidesPanel({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onFocus={() => setFocus("email")}
+              onClick={() => setFocus("email")}
               onBlur={() => setFocus((f) => (f === "email" ? null : f))}
               placeholder="מייל של המדריך השותף"
               dir="ltr"

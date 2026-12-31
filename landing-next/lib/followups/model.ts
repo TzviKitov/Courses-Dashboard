@@ -117,6 +117,16 @@ export function followText(p: Participant): string {
   return p.placement_status === false ? "לא בהשמה" : "";
 }
 
+/** The order inside one tab: good news first, then still open, then the rest. */
+export function stageRank(p: Participant, stage: Stage): 0 | 1 | 2 {
+  if (stage === "accept") return p.acceptance_status === "accepted" ? 0 : p.acceptance_status === "rejected" ? 2 : 1;
+  if (stage === "finish") return p.completion_status === "completed" ? 0 : p.completion_status === "dropped" ? 2 : 1;
+  if (p.followup_outcomes?.some((o) => o !== "לא יודעים") || p.placement_status === true) return 0;
+  return !p.followup_outcomes?.length && p.placement_status === false ? 2 : 1;
+}
+
+export const stageOrder = <T extends Participant>(people: T[], stage: Stage): T[] => [...people].sort((a, b) => stageRank(a, stage) - stageRank(b, stage));
+
 /** Placed or continuing first, then finished, accepted and only registered; inside each, א-ב. */
 export function overviewOrder<T extends Participant>(people: T[]): T[] {
   const rank = (p: Participant) => {

@@ -1,41 +1,14 @@
-import { headers } from "next/headers";
-import { notFound } from "next/navigation";
-import { DashboardShell } from "@/components/dashboard";
-import { CourseEditTabs } from "@/components/dashboard/CourseEditTabs";
-import { InterviewBoard } from "@/components/dashboard/InterviewBoard";
-import { userCanManageLanding } from "@/lib/auth/admin";
-import { assertPageAccess } from "@/lib/auth/guards";
-import { getCurrentUser } from "@/lib/supabase/ssr";
-import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function InterviewsPage({ params }: { params: Promise<{ id: string }> }) {
+/** Interviews live in the first tab of the acceptance screen; old links and mails still work. */
+export default async function InterviewsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ reg?: string }>;
+}) {
   const { id } = await params;
-
-  if (!isSupabaseDbEnabled()) {
-    return (
-      <DashboardShell title="ראיונות">
-        <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>נדרש USE_SUPABASE_DB=true.</p>
-      </DashboardShell>
-    );
-  }
-
-  const pathname = (await headers()).get("x-pathname") ?? `/dashboard/my/${id}/interviews`;
-  await assertPageAccess(pathname);
-
-  const user = await getCurrentUser();
-  if (!user) return null;
-
-  const { data: landing } = await getSupabaseAdmin().from("landings").select("id, owner_id, course").eq("id", id).maybeSingle();
-  if (!landing || !(await userCanManageLanding(user, id, landing.owner_id))) notFound();
-
-  const title = (landing.course as { title?: string } | null)?.title || "ללא כותרת";
-
-  return (
-    <DashboardShell title={`ראיונות: ${title}`} subtitle="מאשרים, משבצים וממלאים את כרטיס הראיון.">
-      <CourseEditTabs landingId={id} active="interviews" />
-      <InterviewBoard landingId={id} />
-    </DashboardShell>
-  );
+  const { reg } = await searchParams;
+  redirect(`/dashboard/my/${encodeURIComponent(id)}/followup?tab=accept${reg ? `&reg=${encodeURIComponent(reg)}` : ""}`);
 }

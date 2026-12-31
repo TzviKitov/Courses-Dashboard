@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { MAX_LABEL, QUESTION_TYPE_LABEL, type QuestionType } from "@/lib/landings/custom-questions";
+import { CustomQuestionsEditor } from "@/components/course/CustomQuestionsEditor";
+import type { CustomQuestion, QuestionType } from "@/lib/landings/custom-questions";
 import { answerText, type Participant, type StageQuestion } from "@/lib/followups/model";
 import { Choice, TextField, border, muted, strong, type Save } from "./fields";
-
-const input = "w-full h-11 rounded-lg border bg-white px-3 text-base";
 
 /** The guides' own questions on a participant card, and adding one on the spot. */
 export function StageQuestions({
@@ -24,21 +23,26 @@ export function StageQuestions({
   remove: (question: StageQuestion) => void;
 }) {
   const [adding, setAdding] = useState(false);
-  const [label, setLabel] = useState("");
-  const [type, setType] = useState<QuestionType>("text");
-  const [options, setOptions] = useState("");
+  const [drafts, setDrafts] = useState<CustomQuestion[]>([]);
   const [everyone, setEveryone] = useState(true);
   const [busy, setBusy] = useState(false);
 
+  const start = () => {
+    setDrafts([{ id: "new", label: "", type: "text", options: [], required: false }]);
+    setAdding(true);
+  };
+
   const submit = async () => {
     setBusy(true);
-    const ok = await add({ label, type, options: type === "text" ? [] : options.split(",").map((o) => o.trim()).filter(Boolean) }, everyone);
+    let left = drafts.filter((q) => q.label.trim());
+    while (left.length) {
+      const { label, type, options } = left[0];
+      if (!(await add({ label, type, options }, everyone))) break;
+      left = left.slice(1);
+    }
     setBusy(false);
-    if (!ok) return;
-    setAdding(false);
-    setLabel("");
-    setOptions("");
-    setType("text");
+    setDrafts(left);
+    if (!left.length) setAdding(false);
   };
 
   return (
@@ -73,22 +77,16 @@ export function StageQuestions({
       })}
 
       {!adding ? (
-        <button type="button" className="av-btn av-btn-ghost w-full" onClick={() => setAdding(true)}>+ הוספת שאלה</button>
+        <button type="button" className="av-btn av-btn-ghost w-full" onClick={start}>+ הוספת שאלה</button>
       ) : (
-        <div className="space-y-2 rounded-xl border p-3" style={border}>
-          <input className={input} style={{ ...border, ...strong }} aria-label="השאלה החדשה" placeholder="כתבו את השאלה" maxLength={MAX_LABEL} value={label} onChange={(e) => setLabel(e.target.value)} />
-          <select className={input} style={{ ...border, ...strong }} aria-label="סוג תשובה" value={type} onChange={(e) => setType(e.target.value as QuestionType)}>
-            {(Object.keys(QUESTION_TYPE_LABEL) as QuestionType[]).map((t) => <option key={t} value={t}>{QUESTION_TYPE_LABEL[t]}</option>)}
-          </select>
-          {type !== "text" && (
-            <input className={input} style={{ ...border, ...strong }} aria-label="אפשרויות" placeholder="אפשרויות, מופרדות בפסיק" value={options} onChange={(e) => setOptions(e.target.value)} />
-          )}
+        <div className="space-y-3 rounded-xl border p-3" style={border}>
+          <CustomQuestionsEditor value={drafts} onChange={setDrafts} questionsOnly />
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="למי השאלה">
             <Choice on={everyone} onClick={() => setEveryone(true)}>לכולם</Choice>
             <Choice on={!everyone} onClick={() => setEveryone(false)}>רק ל{person.full_name}</Choice>
           </div>
           <div className="flex gap-2">
-            <button type="button" className="av-btn av-btn-primary" disabled={busy || !label.trim()} onClick={() => void submit()}>הוספה</button>
+            <button type="button" className="av-btn av-btn-primary" disabled={busy || !drafts.some((q) => q.label.trim())} onClick={() => void submit()}>שמירת השאלות</button>
             <button type="button" className="av-btn av-btn-ghost" onClick={() => setAdding(false)}>ביטול</button>
           </div>
         </div>

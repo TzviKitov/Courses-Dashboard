@@ -27,9 +27,14 @@ describe("suggestions for inviting a co-guide", () => {
     assert.ok(!all.includes("hayuti@example.org"));
     assert.equal(all.length, 1);
   });
-  it("needs at least 2 characters and returns at most 8", () => {
-    assert.deepEqual(matchStaff(rows, "ח"), []);
-    const many = Array.from({ length: 20 }, (_, i) => ({ id: String(i), display_name: `אבי ${i}`, role: "instructor", status: "active", email: `a${i}@x.org` })) as Parameters<typeof matchStaff>[0];
-    assert.equal(matchStaff(many, "אבי").length, 8);
+  it("lists everyone before typing, guides of the activity's areas first", () => {
+    const worked = new Map([["2", new Set(["אזור צפון", "חדשנות"])], ["3", new Set(["אזור צפון"])]]);
+    const out = matchStaff(rows, "", undefined, ["אזור צפון", "חדשנות"], worked);
+    assert.deepEqual(out.map((s) => s.email), ["haim@example.org", "dana.hay@example.org", "hayuti@example.org"]);
+    assert.deepEqual(out[0].shared, ["אזור צפון", "חדשנות"]);
+  });
+  it("returns at most 50", () => {
+    const many = Array.from({ length: 80 }, (_, i) => ({ id: String(i), display_name: `אבי ${i}`, role: "instructor", status: "active", email: `a${i}@x.org` })) as Parameters<typeof matchStaff>[0];
+    assert.equal(matchStaff(many, "אבי").length, 50);
   });
 });

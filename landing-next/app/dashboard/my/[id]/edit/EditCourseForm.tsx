@@ -12,6 +12,8 @@ import {
 } from "@/types/course";
 import type { CustomQuestion } from "@/lib/landings/custom-questions";
 import { CustomQuestionsEditor } from "@/components/course/CustomQuestionsEditor";
+import { InterviewTimes } from "@/components/dashboard/InterviewTimes";
+import { cleanInterviewConfig, type InterviewConfig } from "@/lib/landings/interview-time";
 import { hebrewError } from "@/lib/client/hebrew-error";
 import { unusableQuestionMessage } from "@/lib/landings/custom-questions";
 import { getRegistrationState } from "@/lib/landings/availability";
@@ -62,6 +64,7 @@ export function EditCourseForm({
   initial,
   initialInterviewQuestions = [],
   initialStageQuestions = { finish: [], follow: [] },
+  initialInterview = { slotMinutes: 20, windows: [] },
   hiddenLocked,
 }: {
   landingId: string;
@@ -69,6 +72,7 @@ export function EditCourseForm({
   initialInterviewQuestions?: CustomQuestion[];
   /** The guides' own questions everyone gets at completion and follow-up. */
   initialStageQuestions?: Record<"finish" | "follow", CustomQuestion[]>;
+  initialInterview?: InterviewConfig;
   /** Courses for guides are always hidden. */
   hiddenLocked: boolean;
 }) {
@@ -77,6 +81,7 @@ export function EditCourseForm({
   const [v, setV] = useState<EditCourseValues>(initial);
   const [interviewQuestions, setInterviewQuestions] = useState(initialInterviewQuestions);
   const [stageQuestions, setStageQuestions] = useState(initialStageQuestions);
+  const [interview, setInterview] = useState(initialInterview);
   const [isPending, startTransition] = useTransition();
 
   const regState = getRegistrationState({
@@ -169,6 +174,16 @@ export function EditCourseForm({
         });
         const data = await r.json().catch(() => ({}));
         if (!r.ok || !data.success) throw new Error(data.error || "השמירה נכשלה");
+        // only complete days are sent; the calendar rebuilds the free times from them
+        const times = cleanInterviewConfig(interview);
+        if (v.requiresInterview && JSON.stringify(times) !== JSON.stringify(cleanInterviewConfig(initialInterview))) {
+          const q = await fetch(`/api/landings/${landingId}/interview`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled: true, config: times }),
+          });
+          if (!q.ok) throw new Error("פרטי המענה נשמרו, אבל מועדי הראיון לא. נסו לשמור שוב.");
+        }
         if (JSON.stringify(interviewQuestions) !== JSON.stringify(initialInterviewQuestions)) {
           const q = await fetch(`/api/landings/${landingId}/interview/questions`, {
             method: "PUT",
@@ -296,13 +311,20 @@ export function EditCourseForm({
         {toggle(
           "requiresInterview",
           "נדרש ראיון קבלה",
-          "הנרשמים יבחרו מועד פנוי ביומן הראיונות (הימים והשעות מוגדרים בלשונית ראיונות)"
+          "הנרשמים יבחרו מועד פנוי מתוך הזמנים שתפתחו כאן"
         )}
         {v.requiresInterview && (
-          <div id="interview-questions" className="scroll-mt-24">
-            <span className="block text-sm font-semibold text-gray-900">שאלות לראיון</span>
+          <div id="interview-questions" className="scroll-mt-24 space-y-4 rounded-xl border border-gray-200 p-4">
+            <div>
+              <span className="block text-sm font-semibold text-gray-900 mb-2">מתי אתם פנויים לראיין?</span>
+              <InterviewTimes value={interview} onChange={setInterview} />
+              <span className="block text-xs text-gray-500 mt-2">מועדים שכבר נתפסו לא נמחקים, גם אם מסירים את היום.</span>
+            </div>
+            <div>
+            <span className="block text-sm font-semibold text-gray-900">מה תשאלו בראיון?</span>
             <span className="block text-xs text-gray-500 mb-3">אותן שאלות לכל המועמדים. רק המדריכים רואים אותן, ובכל כרטיס יש גם הערות חופשיות.</span>
             <CustomQuestionsEditor value={interviewQuestions} onChange={setInterviewQuestions} questionsOnly />
+            </div>
           </div>
         )}
         {(
