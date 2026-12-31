@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Karantina, Playpen_Sans_Hebrew, Rubik } from "next/font/google";
 import "material-symbols/rounded.css";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -100,10 +101,13 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const lang = await getPageLang();
+  // Set by proxy.ts. Reading it also makes every page render per request, which a
+  // nonce-based CSP requires (a cached page would carry a stale nonce).
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang={lang} dir="rtl" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBoot }} />
       </head>
       <body
         className={`${rubik.variable} ${rubikArabic.variable} ${karantina.variable} ${playpen.variable} antialiased min-h-screen`}
