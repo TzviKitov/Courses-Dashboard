@@ -1,5 +1,6 @@
 import { sendPasswordResetEmail } from "@/lib/email/auth-emails";
 import { buildSafeRecoveryLink } from "@/lib/auth/safe-link";
+import { createWelcomeToken } from "@/lib/auth/welcome-token";
 import { clientIpFromRequest } from "@/lib/security/request-meta";
 import {
   assertRateLimit,
@@ -47,7 +48,7 @@ export async function POST(req: Request) {
   });
 
   if (!linkErr && linkData) {
-    const actionLink = buildSafeRecoveryLink(origin, linkData);
+    const actionLink = buildSafeRecoveryLink(origin, linkData, linkData.user ? createWelcomeToken(linkData.user.id) : undefined);
     if (actionLink) {
       await sendPasswordResetEmail({ to: email, setPasswordUrl: actionLink });
     }

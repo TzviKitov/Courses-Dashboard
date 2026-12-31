@@ -76,7 +76,7 @@ export function WelcomeActions({ token, mode }: { token: string; mode: Mode }) {
           <a href="/auth/login" className="av-btn av-btn-primary w-full inline-flex justify-center">
             כניסה
           </a>
-          <a href="/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard" className="av-btn av-btn-ghost w-full inline-flex justify-center">
+          <a href={`/auth/oauth?provider=google&intent=login&redirect=%2Fdashboard&invite=${encodeURIComponent(token)}`} className="av-btn av-btn-ghost w-full inline-flex justify-center">
             כניסה עם Google
           </a>
           <div className="pt-2 border-t" style={{ borderColor: "var(--brand-border, #e2e8f0)" }}>
