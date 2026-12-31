@@ -1,57 +1,66 @@
-import { userCanManageLanding } from "@/lib/auth/admin";
 import { cleanInterviewConfig, syncSlots, type InterviewConfig } from "@/lib/landings/interview-slots";
-import { getCurrentUser } from "@/lib/supabase/ssr";
-import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
+import { learnerHistory, registrationDetails, type PersonRow } from "@/lib/landings/interview-person";
+import { authorizeInterviews } from "@/lib/landings/interview-auth";
+import { cleanQuestions } from "@/lib/landings/custom-questions";
 
 export const dynamic = "force-dynamic";
 
-async function authorize(id: string) {
-  if (!isSupabaseDbEnabled()) return { error: Response.json({ success: false, error: "שירות לא זמין" }, { status: 503 }) } as const;
-  const user = await getCurrentUser();
-  if (!user) return { error: Response.json({ success: false, error: "Unauthorized" }, { status: 401 }) } as const;
-  const admin = getSupabaseAdmin();
-  const { data: landing } = await admin.from("landings").select("owner_id, form").eq("id", id).maybeSingle();
-  if (!landing) return { error: Response.json({ success: false, error: "Not found" }, { status: 404 }) } as const;
-  if (!(await userCanManageLanding(user, id, landing.owner_id))) {
-    return { error: Response.json({ success: false, error: "Forbidden" }, { status: 403 }) } as const;
-  }
-  return { admin, landing } as const;
-}
-
-/** The guide's view: the saved days/hours, and every slot with who holds it. */
+/** The guide's view: days and hours, every slot, every registrant and where they stand. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const auth = await authorize(id);
+  const auth = await authorizeInterviews(id);
   if ("error" in auth) return auth.error;
-  const form = (auth.landing.form ?? {}) as { requiresInterview?: boolean; interview?: unknown };
-  const config = cleanInterviewConfig(form.interview);
-  const { data: slots, error } = await auth.admin
-    .from("interview_slots")
-    .select("id, starts_at, ends_at, booked_by, registration_id")
-    .eq("landing_id", id)
-    .order("starts_at", { ascending: true })
-    .limit(500);
-  if (error && !/does not exist|schema cache|42P01/i.test(error.message)) {
-    return Response.json({ success: false, error: error.message }, { status: 500 });
-  }
-  const regIds = (slots ?? []).map((s) => s.registration_id).filter(Boolean) as string[];
-  const names = new Map<string, { name: string; phone: string }>();
-  if (regIds.length) {
-    const { data: regs } = await auth.admin.from("registrations").select("id, full_name, phone").in("id", regIds);
-    for (const r of regs ?? []) names.set(r.id as string, { name: r.full_name as string, phone: r.phone as string });
-  }
+  const { admin, landing, user, canSeeAnswers } = auth;
+  const form = (landing.form ?? {}) as { requiresInterview?: boolean; interview?: unknown };
+  const [slotsRes, regsRes, recordsRes, settingsRes] = await Promise.all([
+    admin.from("interview_slots").select("*").eq("landing_id", id).order("starts_at", { ascending: true }).limit(500),
+    admin.from("registrations").select("id, full_name, phone, email, cancelled_at, created_at, user_id, notes, birth_year, referral, acceptance_status").eq("landing_id", id).order("created_at", { ascending: false }).limit(1000),
+    admin.from("interview_records").select("registration_id, unavailable, unavailable_note, answers").eq("landing_id", id),
+    admin.from("interview_settings").select("questions").eq("landing_id", id).maybeSingle(),
+  ]);
+  const errors = [slotsRes.error, regsRes.error, recordsRes.error, settingsRes.error].filter(Boolean);
+  const unexpected = errors.find((e) => !/does not exist|schema cache|42P01|42703/i.test(e!.message));
+  if (unexpected) return Response.json({ success: false, error: unexpected.message }, { status: 500 });
+
+  const records = new Map((recordsRes.data ?? []).map((r) => [r.registration_id as string, r]));
+  const slots = slotsRes.data ?? [];
+  const slotOf = new Map(slots.filter((s) => s.registration_id).map((s) => [s.registration_id as string, s.id as string]));
+  const active = (regsRes.data ?? []).filter((r) => !r.cancelled_at) as (PersonRow & { email: string | null })[];
+  const history = canSeeAnswers ? await learnerHistory(user, id, active) : new Map<string, string[]>();
+  const people = active
+    .map((r) => {
+      const record = records.get(r.id as string);
+      return {
+        id: r.id,
+        name: r.full_name,
+        phone: r.phone,
+        email: r.email,
+        slotId: slotOf.get(r.id as string) ?? null,
+        unavailable: record?.unavailable === true,
+        unavailableNote: (record?.unavailable_note as string | null) ?? null,
+        registration: canSeeAnswers ? registrationDetails(landing.form, r) : [],
+        history: history.get(r.id) ?? [],
+        acceptance: (r as { acceptance_status?: string | null }).acceptance_status ?? null,
+        answers: canSeeAnswers ? ((record?.answers as Record<string, string> | undefined) ?? {}) : {},
+      };
+    });
+
   return Response.json(
     {
       success: true,
       enabled: form.requiresInterview === true,
-      config,
-      tableReady: !error,
-      slots: (slots ?? []).map((s) => ({
+      config: cleanInterviewConfig(form.interview),
+      tableReady: errors.length === 0,
+      canSeeAnswers,
+      questions: cleanQuestions(settingsRes.data?.questions),
+      people,
+      slots: slots.map((s) => ({
         id: s.id,
         startsAt: s.starts_at,
         endsAt: s.ends_at,
         booked: Boolean(s.booked_by),
-        who: s.registration_id ? names.get(s.registration_id as string) ?? null : null,
+        registrationId: s.registration_id,
+        approved: Boolean(s.approved_at),
       })),
     },
     { headers: { "Cache-Control": "private, no-store" } }
@@ -61,7 +70,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 /** Save the days/hours (and optionally the on/off switch) and rebuild the free slots. */
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const auth = await authorize(id);
+  const auth = await authorizeInterviews(id);
   if ("error" in auth) return auth.error;
   let body: { config?: unknown; enabled?: unknown };
   try {

@@ -15,6 +15,12 @@ const LINKED_TABLES = [
   "landing_followups",
   "co_guide_requests",
   "likes",
+  // after registrations: they point to them
+  "interview_settings",
+  "interview_slots",
+  "interview_records",
+  "followup_questions",
+  "followup_answers",
 ] as const;
 
 type Row = Record<string, unknown>;
@@ -42,12 +48,18 @@ export async function snapshotLandings(ids: string[], deletedBy: string): Promis
 
     const tables: Record<string, Row[]> = {};
     for (const table of LINKED_TABLES) {
-      const { data, error: tableError } = await admin.from(table).select("*").eq("landing_id", id).limit(5000);
-      // a table that does not exist in this project has nothing to keep
-      if (tableError && !/does not exist|schema cache|42P01/i.test(tableError.message)) {
-        return `לא ניתן לשמור עותק (${table}): ${tableError.message}`;
+      // the database returns at most 1000 rows at a time
+      const rows: Row[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error: tableError } = await admin.from(table).select("*").eq("landing_id", id).range(from, from + 999);
+        // a table that does not exist in this project has nothing to keep
+        if (tableError && !/does not exist|schema cache|42P01/i.test(tableError.message)) {
+          return `לא ניתן לשמור עותק (${table}): ${tableError.message}`;
+        }
+        rows.push(...((data ?? []) as Row[]));
+        if ((data?.length ?? 0) < 1000) break;
       }
-      if (data?.length) tables[table] = data as Row[];
+      if (rows.length) tables[table] = rows;
     }
 
     const course = (landing as Row).course as { title?: string } | undefined;

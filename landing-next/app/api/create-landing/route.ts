@@ -14,7 +14,8 @@ import {
 } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { rememberDetailsIfBlank } from "@/lib/auth/my-details";
-import { canCreateCourses } from "@/lib/auth/admin";
+import { canCreateCourses, userCanManageLanding } from "@/lib/auth/admin";
+import { copyQuestions } from "@/lib/landings/reopen-questions";
 import { getProfile } from "@/lib/auth/profiles";
 import { getServerBaseUrlFromRequest } from "@/lib/server-base-url";
 import { grantCoGuide } from "@/lib/landings/co-guides";
@@ -412,6 +413,13 @@ export async function POST(req: Request) {
         console.error("Supabase insert failed:", error);
       } else {
         savedToDb = true;
+        const reopenedFrom = (courseData as { reopened_from?: unknown }).reopened_from;
+        if (typeof reopenedFrom === "string") {
+          const { data: source } = await admin.from("landings").select("owner_id").eq("id", reopenedFrom).maybeSingle();
+          if (source && (await userCanManageLanding(currentUser, reopenedFrom, source.owner_id))) {
+            await copyQuestions(reopenedFrom, landingId).catch((e) => console.error("copy questions failed:", e));
+          }
+        }
         console.log(
           `Inserted landing into Supabase: ${landingId} (owner: ${currentUser?.id ?? "anonymous"})`
         );

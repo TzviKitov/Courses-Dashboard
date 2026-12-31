@@ -26,6 +26,8 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const [referral, setReferral] = useState("");
   const [interviewSlotId, setInterviewSlotId] = useState("");
   const [slotCount, setSlotCount] = useState(0);
+  const [unavailable, setUnavailable] = useState(false);
+  const [interviewNote, setInterviewNote] = useState("");
   const [pickerKey, setPickerKey] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const questions = form.customQuestions ?? [];
@@ -57,7 +59,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
     setShowValidation(true);
 
     // With an interview calendar the person must pick a slot (no calendar, nothing to pick).
-    const interviewRequired = form.requiresInterview && slotCount > 0 && !interviewSlotId;
+    const interviewRequired = form.requiresInterview && slotCount > 0 && !interviewSlotId && !unavailable;
 
     const yearNum = Number(birthYear);
     const yearNow = new Date().getFullYear();
@@ -114,6 +116,8 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       referral: normalizeReferral(referral) ?? "",
       notes: "",
       interviewSlotId: interviewSlotId || undefined,
+      interviewUnavailable: unavailable || undefined,
+      interviewNote: unavailable ? interviewNote.trim() || undefined : undefined,
       birthYear: Number(birthYear),
       parentName: parentName.trim() || undefined,
       parentPhone: parentPhone.trim() || undefined,
@@ -159,7 +163,7 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           <path className="av-check-tick" d="M23 37l9 9 17-19" />
         </svg>
         <h3 className="text-xl font-bold text-gray-900 mb-2">{t("reg.successTitle")}</h3>
-        <p className="text-gray-600">{t("reg.successText")}</p>
+        <p className="text-gray-600">{t(interviewSlotId ? "reg.successSlot" : unavailable ? "reg.successNoSlot" : "reg.successText")}</p>
       </div>
     );
   }
@@ -258,7 +262,11 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           value={interviewSlotId}
           onChange={setInterviewSlotId}
           onSlotCount={setSlotCount}
-          invalid={showValidation && slotCount > 0 && !interviewSlotId}
+          invalid={showValidation && slotCount > 0 && !interviewSlotId && !unavailable}
+          unavailable={unavailable}
+          onUnavailableChange={setUnavailable}
+          note={interviewNote}
+          onNoteChange={setInterviewNote}
         />
       )}
 

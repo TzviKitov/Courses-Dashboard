@@ -10,6 +10,8 @@ import {
 import { RequestLearnersAccessButton } from "@/components/auth/RequestLearnersAccessButton";
 import { assertPageAccess } from "@/lib/auth/guards";
 import { isLastRegistrationDay } from "@/lib/landings/availability";
+import { dueMissing, participantsByLanding } from "@/lib/followups/missing";
+import { STAGE_LABEL } from "@/lib/followups/model";
 import { getProfile } from "@/lib/auth/profiles";
 import { getCurrentUser } from "@/lib/supabase/ssr";
 import { getSupabaseAdmin, isSupabaseDbEnabled } from "@/lib/supabase/server";
@@ -115,6 +117,12 @@ export default async function MyDashboardPage() {
     })
   );
 
+  // acceptance, completion or follow-up that is due and still missing
+  const participants = await participantsByLanding(items.map((item) => item.id));
+  const waiting = items.flatMap((item) =>
+    dueMissing(item.start_date, item.end_date, participants.get(item.id) ?? [], new Date(), item.course?.courseType).map((m) => ({ ...m, id: item.id, title: item.course?.title || "מענה" }))
+  );
+
   return (
     <DashboardShell
       title="המענים שלי"
@@ -163,6 +171,17 @@ export default async function MyDashboardPage() {
           </p>
         </div>
       ))}
+
+      {waiting.length > 0 && (
+        <section className="mb-6 rounded-xl border-2 p-4 space-y-2" style={{ borderColor: "#E0B100", background: "#FFF6D6", color: "#5A4500" }}>
+          <h2 className="font-bold">מחכה למילוי</h2>
+          {waiting.map((w) => (
+            <Link key={`${w.id}-${w.stage}`} href={`/dashboard/my/${w.id}/followup?tab=${w.stage}`} className="block min-h-11 rounded-lg bg-white px-3 py-2 text-sm underline" style={{ color: "var(--brand-text)" }}>
+              {w.title}: {STAGE_LABEL[w.stage]}, {w.count === 1 ? "משתתף אחד" : `${w.count} משתתפים`}
+            </Link>
+          ))}
+        </section>
+      )}
 
       <MyDetailsCard />
 

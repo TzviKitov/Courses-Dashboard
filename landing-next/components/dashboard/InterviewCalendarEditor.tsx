@@ -5,41 +5,24 @@ import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/ui/Toast";
 import {
   SLOT_LENGTHS,
-  formatSlot,
   generateSlots,
   type InterviewConfig,
   type InterviewWindow,
 } from "@/lib/landings/interview-time";
 
-interface SlotView {
-  id: string;
-  startsAt: string;
-  endsAt: string;
-  booked: boolean;
-  who: { name: string; phone: string } | null;
-}
-
 interface State {
   enabled: boolean;
   config: InterviewConfig;
-  slots: SlotView[];
   tableReady: boolean;
 }
 
 const EMPTY_WINDOW: InterviewWindow = { date: "", from: "16:00", to: "19:00" };
 
-function timeOf(iso: string): string {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
-}
-function dayOf(iso: string): string {
-  return new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", weekday: "long", day: "numeric", month: "numeric" }).format(new Date(iso));
-}
-
 /**
  * The guide's interview calendar: one switch, the days and hours that are open, the length of an
  * interview, and an overview of who took which time (a time can be freed with one tap).
  */
-export function InterviewCalendarEditor({ landingId }: { landingId: string }) {
+export function InterviewCalendarEditor({ landingId, onSaved }: { landingId: string; onSaved?: () => void }) {
   const { toast } = useToast();
   const [state, setState] = useState<State | null>(null);
   const [windows, setWindows] = useState<InterviewWindow[]>([]);
@@ -51,7 +34,7 @@ export function InterviewCalendarEditor({ landingId }: { landingId: string }) {
       .then((r) => r.json())
       .then((j) => {
         if (!j.success) throw new Error(j.error || "לא ניתן לטעון");
-        setState({ enabled: j.enabled, config: j.config, slots: j.slots, tableReady: j.tableReady });
+        setState({ enabled: j.enabled, config: j.config, tableReady: j.tableReady });
         setWindows(j.config.windows.length ? j.config.windows : [{ ...EMPTY_WINDOW }]);
         setSlotMinutes(j.config.slotMinutes);
       })
@@ -71,6 +54,7 @@ export function InterviewCalendarEditor({ landingId }: { landingId: string }) {
       if (!res.ok || !j.success) throw new Error(j.error || "השמירה נכשלה");
       toast(enabled ? "יומן הראיונות נשמר" : "הראיונות כובו", "success");
       load();
+      onSaved?.();
     } catch (e) {
       toast(e instanceof Error ? e.message : "השמירה נכשלה", "error");
     } finally {
@@ -78,29 +62,10 @@ export function InterviewCalendarEditor({ landingId }: { landingId: string }) {
     }
   };
 
-  const release = async (slot: SlotView) => {
-    if (!confirm(`לשחרר את ${formatSlot(slot.startsAt)}${slot.who ? ` (${slot.who.name})` : ""}? המועד יהיה פנוי להרשמה.`)) return;
-    const res = await fetch(`/api/landings/${encodeURIComponent(landingId)}/interview/release`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slotId: slot.id }),
-    });
-    if (res.ok) {
-      toast("המועד שוחרר", "success");
-      load();
-    } else toast("השחרור נכשל", "error");
-  };
-
   const preview = useMemo(
     () => generateSlots({ slotMinutes, windows: windows.filter((w) => w.date && w.to > w.from) }).length,
     [windows, slotMinutes]
   );
-
-  const byDay = useMemo(() => {
-    const map = new Map<string, SlotView[]>();
-    for (const s of state?.slots ?? []) map.set(dayOf(s.startsAt), [...(map.get(dayOf(s.startsAt)) ?? []), s]);
-    return [...map.entries()];
-  }, [state]);
 
   if (!state) return <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>טוען…</p>;
 
@@ -108,7 +73,6 @@ export function InterviewCalendarEditor({ landingId }: { landingId: string }) {
     setWindows((cur) => cur.map((w, k) => (k === i ? { ...w, ...patch } : w)));
   const box = "h-11 px-3 rounded-lg border bg-white text-sm";
   const border = { borderColor: "var(--brand-border)" };
-  const booked = state.slots.filter((s) => s.booked).length;
 
   return (
     <div className="space-y-6">
@@ -153,7 +117,7 @@ export function InterviewCalendarEditor({ landingId }: { landingId: string }) {
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <button type="button" className="av-btn av-btn-secondary" onClick={() => setWindows((cur) => [...cur, { ...EMPTY_WINDOW, date: cur[cur.length - 1]?.date ?? "" }])}>
+              <button type="button" className="av-btn av-btn-ghost" onClick={() => setWindows((cur) => [...cur, { ...EMPTY_WINDOW, date: cur[cur.length - 1]?.date ?? "" }])}>
                 הוספת יום
               </button>
               <label className="flex items-center gap-2 text-sm" style={{ color: "var(--brand-text)" }}>
@@ -176,42 +140,6 @@ export function InterviewCalendarEditor({ landingId }: { landingId: string }) {
             <p className="text-xs" style={{ color: "var(--brand-text-muted)" }}>
               מועדים שכבר נתפסו לא נמחקים, גם אם מסירים את היום.
             </p>
-          </section>
-
-          <section className="rounded-2xl border p-4 space-y-4" style={{ background: "var(--brand-surface)", ...border }}>
-            <h2 className="font-bold" style={{ color: "var(--brand-text)" }}>
-              היומן {state.slots.length > 0 ? `(${booked} תפוסים מתוך ${state.slots.length})` : ""}
-            </h2>
-            {byDay.length === 0 ? (
-              <p className="text-sm" style={{ color: "var(--brand-text-muted)" }}>עוד אין מועדים. שמרו ימים ושעות למעלה.</p>
-            ) : (
-              byDay.map(([day, list]) => (
-                <div key={day}>
-                  <div className="text-sm font-semibold mb-2" style={{ color: "var(--brand-text)" }}>{day}</div>
-                  <div className="flex flex-wrap gap-2">
-                    {list.map((s) =>
-                      s.booked ? (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => void release(s)}
-                          title="לחיצה משחררת את המועד"
-                          className="px-3 h-11 rounded-lg text-sm text-white"
-                          style={{ background: "var(--color-success, #2E6B3A)" }}
-                        >
-                          <bdi>{timeOf(s.startsAt)}</bdi>
-                          {s.who ? ` · ${s.who.name}` : ""}
-                        </button>
-                      ) : (
-                        <span key={s.id} className="px-3 h-11 inline-flex items-center rounded-lg border text-sm tabular-nums" style={border}>
-                          <bdi>{timeOf(s.startsAt)}</bdi>
-                        </span>
-                      )
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
           </section>
         </>
       )}

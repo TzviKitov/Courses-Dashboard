@@ -93,10 +93,10 @@ describe("follow-up due dates", () => {
     assert.equal(toIsoDate(dues.form3!), "2026-06-01");
   });
 
-  it("falls back to start + 3 months when end is missing", () => {
+  it("falls back to start + 4 months when end is missing", () => {
     const dues = computeFollowupDueDates("2026-01-01", null);
-    assert.equal(toIsoDate(dues.form2!), "2026-05-01");
-    assert.equal(toIsoDate(dues.form3!), "2026-07-01");
+    assert.equal(toIsoDate(dues.form2!), "2026-06-01");
+    assert.equal(toIsoDate(dues.form3!), "2026-08-01");
   });
 
   it("adds reminder window of 7 days", () => {
