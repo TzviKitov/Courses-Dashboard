@@ -257,7 +257,7 @@ export default async function MyDashboardPage() {
                 </Link>
               }
               subtitle={item.course?.description}
-              badge={<VisibilityBadge isPublic={item.is_public} />}
+              badge={<VisibilityBadge isPublic={item.is_public} endDate={item.end_date} />}
               actions={
                 <MyCoursesActions landingId={item.id} isPublic={item.is_public} />
               }
@@ -324,7 +324,7 @@ export default async function MyDashboardPage() {
                         {item.start_date || "—"}
                       </td>
                       <td className="p-3">
-                        <VisibilityBadge isPublic={item.is_public} />
+                        <VisibilityBadge isPublic={item.is_public} endDate={item.end_date} />
                       </td>
                       <td
                         className="p-3 tabular-nums"

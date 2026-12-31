@@ -439,13 +439,13 @@ export default function LandingConfigPage() {
             {/* Course Summary Card */}
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
               <h2 className="text-xl font-bold text-gray-900 mb-4">
-                סיכום ההכשרה
+                סיכום המענה
               </h2>
 
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-bold text-gray-900">
-                    {details.title || "שם ההכשרה/התוכנית"}
+                    {details.title || "שם המענה"}
                   </h3>
                   <p className="text-sm text-gray-500 mt-1">
                     {details.description}
@@ -526,13 +526,13 @@ export default function LandingConfigPage() {
               <div className="space-y-6">
                 {/* Extended Description */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">
+                  <label htmlFor="extended-description" className="block text-sm font-semibold text-gray-900 mb-2">
                     מידע נוסף על המענה
                   </label>
                   <p className="text-xs text-gray-500 mb-2">
                     שורה שמסתיימת בנקודתיים היא כותרת, ושורות שמתחילות ב־• יופיעו כמשבצות
                   </p>
-                  <textarea
+                  <textarea id="extended-description"
                     value={extendedDescription}
                     onChange={(e) => setExtendedDescription(e.target.value)}
                     onBlur={() => updateLandingConfig()}
@@ -551,14 +551,14 @@ export default function LandingConfigPage() {
 
                 {/* FAQ */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">
+                  <label htmlFor="faq" className="block text-sm font-semibold text-gray-900 mb-2">
                     שאלות נפוצות
                     <span className="text-gray-400 font-normal mr-1">(אופציונלי)</span>
                   </label>
                   <p className="text-xs text-gray-500 mb-2">
                     כל שאלה בשורה עם תשובה מתחתיה. בדף הן ייפתחו כרשימה
                   </p>
-                  <textarea
+                  <textarea id="faq"
                     value={faqText}
                     onChange={(e) => setFaqText(e.target.value)}
                     onBlur={() => updateLandingConfig()}
@@ -574,14 +574,14 @@ export default function LandingConfigPage() {
 
                 {/* Syllabus */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">
+                  <label htmlFor="syllabus" className="block text-sm font-semibold text-gray-900 mb-2">
                     סילבוס / שלבי התכנית
                     <span className="text-gray-400 font-normal mr-1">(אופציונלי)</span>
                   </label>
                   <p className="text-xs text-gray-500 mb-2">
                     כל שלב בשורה. שורות מתחת לשלב יופיעו כהסבר
                   </p>
-                  <textarea
+                  <textarea id="syllabus"
                     value={syllabusText}
                     onChange={(e) => setSyllabusText(e.target.value)}
                     onBlur={() => updateLandingConfig()}
@@ -624,14 +624,14 @@ export default function LandingConfigPage() {
 
                 {/* Payment link */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">
+                  <label htmlFor="payment-link" className="block text-sm font-semibold text-gray-900 mb-2">
                     לינק תשלום
                     <span className="text-gray-400 font-normal mr-1">(אופציונלי)</span>
                   </label>
                   <p className="text-xs text-gray-500 mb-2">
                     אם יוזן, יופיע כפתור תשלום בדף הנחיתה
                   </p>
-                  <input
+                  <input id="payment-link"
                     type="url"
                     value={paymentLink}
                     onChange={(e) => setPaymentLink(e.target.value)}
@@ -711,7 +711,7 @@ export default function LandingConfigPage() {
 
                 {/* Co-guide */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">
+                  <label htmlFor="co-guide-email" className="block text-sm font-semibold text-gray-900 mb-2">
                     מדריך שותף
                     <span className="text-gray-400 font-normal mr-1">(אופציונלי)</span>
                   </label>
@@ -719,7 +719,7 @@ export default function LandingConfigPage() {
                     מייל של המדריך. תישלח בקשה למנהל, ואחרי האישור המדריך יקבל הזמנה למייל ויוכל לנהל את המענה.
                   </p>
                   <div className="relative">
-                    <input
+                    <input id="co-guide-email"
                       type="email"
                       value={coGuideEmail}
                       onChange={(e) => setCoGuideEmail(e.target.value)}

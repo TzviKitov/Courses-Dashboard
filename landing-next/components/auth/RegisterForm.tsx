@@ -136,8 +136,8 @@ export function RegisterForm(_props: { redirectTo: string }) {
     <div className="space-y-4">
       <form onSubmit={onSubmit} className="space-y-3">
         <div>
-          <label className="block text-sm font-medium mb-1">שם משתמש (לתצוגה)</label>
-          <input
+          <label htmlFor="register-name" className="block text-sm font-medium mb-1">שם משתמש (לתצוגה)</label>
+          <input id="register-name"
             type="text"
             required
             value={displayName}
@@ -147,8 +147,8 @@ export function RegisterForm(_props: { redirectTo: string }) {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">אימייל</label>
-          <input
+          <label htmlFor="register-email" className="block text-sm font-medium mb-1">אימייל</label>
+          <input id="register-email"
             type="email"
             required
             value={email}
@@ -159,8 +159,8 @@ export function RegisterForm(_props: { redirectTo: string }) {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">נייד</label>
-          <input
+          <label htmlFor="register-phone" className="block text-sm font-medium mb-1">נייד</label>
+          <input id="register-phone"
             type="tel"
             required
             value={phone}
@@ -172,8 +172,8 @@ export function RegisterForm(_props: { redirectTo: string }) {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">סיסמה</label>
-          <input
+          <label htmlFor="register-password" className="block text-sm font-medium mb-1">סיסמה</label>
+          <input id="register-password"
             type="password"
             required
             value={password}

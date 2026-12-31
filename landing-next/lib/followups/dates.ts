@@ -84,7 +84,7 @@ export function formsRequireAuth(): boolean {
 }
 
 export const REGISTRATION_FILE_MAX_BYTES = 10 * 1024 * 1024;
-export const REGISTRATION_FILE_MAX_COUNT = 5;
+export const REGISTRATION_FILE_MAX_COUNT = 10;
 export const REGISTRATION_ALLOWED_MIME = new Set([
   "application/pdf",
   "image/jpeg",

@@ -25,7 +25,7 @@ import type { Sector, TargetAudienceTag } from "@/lib/supabase/types";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "תובנות הכשרות",
+  title: "תובנות מענים",
 };
 
 const SORT_OPTIONS: { value: CourseInsightSort; label: string }[] = [
@@ -104,7 +104,7 @@ export default async function AdminInsightsPage({
 
   return (
     <DashboardShell
-      title="תובנות הכשרות"
+      title="תובנות מענים"
       subtitle="ניתוח מענים, השמה ומדריכים לפי שנה / מגזר / קהל"
     >
       <AdminSubNav />

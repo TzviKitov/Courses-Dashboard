@@ -58,6 +58,8 @@ export async function claimInvite(token: string, user: User): Promise<boolean> {
     if (error) coFailed = true;
   }
   if (ownErr || coFailed) console.error("[claim-invite] courses were not fully moved", invitedId, user.id);
+  // The closed invitation leaves the co-guide lists, or the same person shows there twice.
+  else if (co?.length) await admin.from("landing_instructors").delete().eq("user_id", invitedId);
 
   logAuditEvent({
     actorId: user.id,

@@ -1,7 +1,7 @@
 "use client";
 
 import { hebrewError } from "@/lib/client/hebrew-error";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { normalizeReferral } from "@/lib/landing/referral";
 import { useT } from "@/lib/i18n/provider";
@@ -16,6 +16,7 @@ interface RegistrationFormProps {
 
 export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const { t } = useT();
+  const uid = useId(); // the form is rendered twice (sidebar and phone sheet)
   const { toast } = useToast();
   const [formState, setFormState] = useState<"idle" | "submitting" | "success">(
     "idle"
@@ -32,9 +33,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const questions = form.customQuestions ?? [];
   const [birthYear, setBirthYear] = useState("");
-  const [parentName, setParentName] = useState("");
-  const [parentPhone, setParentPhone] = useState("");
-  const [parentConsent, setParentConsent] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [showValidation, setShowValidation] = useState(false);
   // A fast double tap must not register twice (the button only greys out after a re-render).
@@ -65,8 +63,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
     const yearNow = new Date().getFullYear();
     const ageOk =
       Number.isInteger(yearNum) && yearNum >= yearNow - 100 && yearNum <= yearNow - 3;
-    const age = ageOk ? yearNow - yearNum : null;
-    const minor = age !== null && age < 18;
 
     const answerMissing = questions.some((q) => {
       if (!q.required) return false;
@@ -99,11 +95,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       return;
     }
 
-    if (minor && (!parentName.trim() || !parentPhone.trim() || !parentConsent)) {
-      toast(t("reg.toastMinor"), "error");
-      return;
-    }
-
     if (sending.current) return;
     sending.current = true;
     setFormState("submitting");
@@ -119,9 +110,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       interviewUnavailable: unavailable || undefined,
       interviewNote: unavailable ? interviewNote.trim() || undefined : undefined,
       birthYear: Number(birthYear),
-      parentName: parentName.trim() || undefined,
-      parentPhone: parentPhone.trim() || undefined,
-      parentConsent,
       marketingOptIn,
       answers,
     };
@@ -185,10 +173,10 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       <input type="hidden" name="course_id" value={landingId} />
 
       <div>
-        <label className={labelClass}>
+        <label htmlFor={`${uid}-full-name`} className={labelClass}>
           {t("reg.fullName")} <span className="text-red-500">*</span>
         </label>
-        <input
+        <input id={`${uid}-full-name`}
           type="text"
           name="full_name"
           value={fullName}
@@ -200,10 +188,10 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       </div>
 
       <div>
-        <label className={labelClass}>
+        <label htmlFor={`${uid}-phone`} className={labelClass}>
           {t("reg.phone")} <span className="text-red-500">*</span>
         </label>
-        <input
+        <input id={`${uid}-phone`}
           type="tel"
           name="phone"
           value={phone}
@@ -217,11 +205,11 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
 
       {!form.hideEmail && (
       <div>
-        <label className={labelClass}>
+        <label htmlFor={`${uid}-email`} className={labelClass}>
           {t("reg.email")}{" "}
           <span className="font-normal text-[var(--color-text-muted)]">{t("reg.optional")}</span>
         </label>
-        <input
+        <input id={`${uid}-email`}
           type="email"
           name="email"
           value={email}
@@ -234,21 +222,21 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       )}
 
       <div>
-        <label className={labelClass}>
+        <label htmlFor={`${uid}-referral`} className={labelClass}>
           {t("reg.referral")}
         </label>
-        <input
+        <input id={`${uid}-referral`}
           type="text"
           name="referral"
           maxLength={200}
-          list="referral-suggestions"
+          list={`${uid}-referrals`}
           value={referral}
           onChange={(e) => setReferral(e.target.value)}
           className={inputClass(false, "h-12 px-4 bg-white")}
           placeholder={t("reg.referralPlaceholder")}
           autoComplete="off"
         />
-        <datalist id="referral-suggestions">
+        <datalist id={`${uid}-referrals`}>
           {referralOptions.map((option) => (
             <option key={option} value={option} />
           ))}
@@ -329,10 +317,10 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
       })}
 
       <div>
-        <label className={labelClass}>
+        <label htmlFor={`${uid}-birth-year`} className={labelClass}>
           {t("reg.birthYear")} <span className="text-red-500">*</span>
         </label>
-        <input
+        <input id={`${uid}-birth-year`}
           type="number"
           inputMode="numeric"
           min={new Date().getFullYear() - 100}
@@ -345,41 +333,6 @@ export function RegistrationForm({ landingId, form }: RegistrationFormProps) {
           dir="ltr"
         />
       </div>
-
-      {Number(birthYear) > 0 &&
-        new Date().getFullYear() - Number(birthYear) < 18 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
-            <p className="text-sm font-semibold text-amber-900">{t("reg.parentTitle")}</p>
-            <input
-              value={parentName}
-              onChange={(e) => setParentName(e.target.value)}
-              placeholder={t("reg.parentName")}
-              className="w-full h-11 px-3 rounded-lg border border-amber-300"
-            />
-            <input
-              value={parentPhone}
-              onChange={(e) => setParentPhone(e.target.value)}
-              placeholder={t("reg.parentPhone")}
-              className="w-full h-11 px-3 rounded-lg border border-amber-300"
-              dir="ltr"
-            />
-            <label className="flex items-start gap-2 text-xs text-amber-950">
-              <input
-                type="checkbox"
-                checked={parentConsent}
-                onChange={(e) => setParentConsent(e.target.checked)}
-                className="mt-0.5"
-              />
-              <span>
-                {t("reg.parentConsent")}
-                <a href="/privacy" className="underline" target="_blank" rel="noreferrer">
-                  {t("reg.privacyPolicy")}
-                </a>
-                .
-              </span>
-            </label>
-          </div>
-        )}
 
       <label className="flex items-start gap-2 text-sm text-gray-700">
         <input
